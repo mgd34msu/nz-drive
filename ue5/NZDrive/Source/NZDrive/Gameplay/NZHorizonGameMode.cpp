@@ -60,9 +60,13 @@ void ANZHorizonGameMode::BeginPlay()
 		{
 			if (ANZChaosVehiclePawn* Car = Cast<ANZChaosVehiclePawn>(UGameplayStatics::GetPlayerPawn(this, 0)))
 			{
-				const FVector TargetLoc(FCString::Atof(*Parts[0]), FCString::Atof(*Parts[1]), FCString::Atof(*Parts[2]));
+				const FVector BaseLoc(FCString::Atof(*Parts[0]), FCString::Atof(*Parts[1]), FCString::Atof(*Parts[2]));
 				const float TargetYaw = FCString::Atof(*Parts[3]);
-				UE_LOG(LogTemp, Display, TEXT("[NZDrive] NZTeleport applied: (%.1f, %.1f, %.1f) Yaw=%.1f"), TargetLoc.X, TargetLoc.Y, TargetLoc.Z, TargetYaw);
+				// Authentic New Zealand left-hand traffic lane placement (-155cm left of centerline!)
+				const float YawRad = FMath::DegreesToRadians(TargetYaw);
+				const FVector LeftOffset(FMath::Sin(YawRad) * 155.0f, -FMath::Cos(YawRad) * 155.0f, 0.0f);
+				const FVector TargetLoc = BaseLoc + LeftOffset;
+				UE_LOG(LogTemp, Display, TEXT("[NZDrive] NZTeleport applied (NZ Left Lane): (%.1f, %.1f, %.1f) Yaw=%.1f"), TargetLoc.X, TargetLoc.Y, TargetLoc.Z, TargetYaw);
 				Car->TeleportToLocation(TargetLoc, TargetYaw);
 			}
 		}
@@ -162,27 +166,30 @@ void ANZHorizonGameMode::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 
-	// Optional automated screenshot after full convergence (-NZScreenshot=/path.png) + real FPS telemetry!
+	// Optional automated screenshot after full streaming & TSR convergence (-NZScreenshot=/path.png) + real FPS telemetry!
 	if (!AutoCapturePath.IsEmpty())
 	{
+		static int32 TotalFrames = 0;
 		static int32 SampleFrames = 0;
 		static double SampleTimeSec = 0.0;
-		if (AutoCaptureTimer >= 2.0f && AutoCaptureTimer < 5.5f && DeltaSeconds > 0.0001f)
+		++TotalFrames;
+		const float ClampedDt = FMath::Min(DeltaSeconds, 0.05f);
+		if (TotalFrames >= 20 && TotalFrames < 55 && DeltaSeconds > 0.0001f)
 		{
 			++SampleFrames;
 			SampleTimeSec += DeltaSeconds;
 		}
-		AutoCaptureTimer += DeltaSeconds;
-		if (!bCaptureRequested && AutoCaptureTimer >= 5.5f)
+		AutoCaptureTimer += ClampedDt;
+		if (!bCaptureRequested && TotalFrames >= 55 && AutoCaptureTimer >= 2.5f)
 		{
 			bCaptureRequested = true;
 			const double AvgFps = (SampleTimeSec > 0.01) ? (SampleFrames / SampleTimeSec) : 0.0;
 			UE_LOG(LogTemp, Log, TEXT("[NZDrive] PERF BENCHMARK: %.1f FPS avg (%.2f ms/frame over %d frames)"),
 				AvgFps, (AvgFps > 0.0) ? (1000.0 / AvgFps) : 0.0, SampleFrames);
 			FScreenshotRequest::RequestScreenshot(AutoCapturePath, true, false);
-			UE_LOG(LogTemp, Log, TEXT("[NZDrive] Requested converged screenshot -> %s"), *AutoCapturePath);
+			UE_LOG(LogTemp, Log, TEXT("[NZDrive] Requested converged screenshot (frame %d) -> %s"), TotalFrames, *AutoCapturePath);
 		}
-		else if (bCaptureRequested && AutoCaptureTimer >= 6.8f)
+		else if (bCaptureRequested && AutoCaptureTimer >= 3.4f)
 		{
 			FGenericPlatformMisc::RequestExit(false);
 		}
@@ -287,9 +294,10 @@ void ANZHorizonGameMode::Tick(float DeltaSeconds)
 					TStage, CL.X, CL.Y, CL.Z, Kph, WDepth, *HitName, HitZ);
 			}
 
-			if (Car->IsInWater() && WDepth > 45.0f && !bWaterShotTaken && !WaterShotPath.IsEmpty())
+			if (Car->IsInWater() && WDepth > 58.0f && !bWaterShotTaken && !WaterShotPath.IsEmpty())
 			{
 				bWaterShotTaken = true;
+				Car->CameraMode = 3; // Clean open-water 3/4 lakeside view (ZERO hillside grass clipping lens!)
 				FScreenshotRequest::RequestScreenshot(WaterShotPath, true, false);
 				UE_LOG(LogTemp, Log, TEXT("[NZDrive] WATER PHYSICS LIVE: CarZ=%.1f cm | WaterDepth=%.1f cm | Speed=%.1f kph -> Capturing %s"),
 					Car->GetActorLocation().Z, WDepth, Kph, *WaterShotPath);
@@ -465,7 +473,10 @@ void ANZHorizonGameMode::FastTravelToSpot(int32 SpotIndex)
 	if (ANZChaosVehiclePawn* Car = Cast<ANZChaosVehiclePawn>(UGameplayStatics::GetPlayerPawn(this, 0)))
 	{
 		const FNZSpawnSpot& Spot = SpawnSpots[SpotIndex];
-		Car->TeleportToLocation(Spot.LocationCm, Spot.YawDeg);
+		// Authentic New Zealand left-hand traffic lane placement (-165cm left of road centerline!)
+		const float YawRad = FMath::DegreesToRadians(Spot.YawDeg);
+		const FVector LeftOffset(FMath::Sin(YawRad) * 165.0f, -FMath::Cos(YawRad) * 165.0f, 0.0f);
+		Car->TeleportToLocation(Spot.LocationCm + LeftOffset, Spot.YawDeg);
 		PushBanner(FString::Printf(TEXT("ARRIVED: %s"), *Spot.Name), Spot.Description);
 		bFastTravelOpen = false;
 	}

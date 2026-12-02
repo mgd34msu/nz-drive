@@ -56,12 +56,13 @@ for spec in \
   grep -iE "PERF|FPS|Tracing Screenshot|Error:|vkQueueSubmit" "$SLOG" | tail -n 8 || true
 done
 
-echo "=== [3b] Capturing 4 $VER Civil-Engineering & Real-City Verification Shots ==="
+echo "=== [3b] Capturing 5 $VER Civil-Engineering & Real-City Verification Shots ==="
 for tspec in \
   "-327500/253300/35520/-6.0:ue5_${VER}_frankton_ysplit.png" \
   "-322400/252500/35540/-12.0:ue5_${VER}_frankton_roundabout.png" \
   "-300820/389600/32120/89.0:ue5_${VER}_kawarau_bridge.png" \
-  "-244500/210200/36060/-18.0:ue5_${VER}_queenstown_city.png"; do
+  "-812292/452037/34588/-50.3:ue5_${VER}_queenstown_city.png" \
+  "533244/-535760/40733/-102.7:ue5_${VER}_arrowtown_village.png"; do
   IFS=':' read -r tp fname <<< "$tspec"
   SLOG="/tmp/nz_${VER}_${fname%.png}.log"
   "$UE/Engine/Binaries/Linux/UnrealEditor" "$PROJ" /Game/Maps/Queenstown_CrownRange \

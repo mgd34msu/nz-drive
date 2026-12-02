@@ -10,7 +10,9 @@
 #include "Misc/FileHelper.h"
 #include "Engine/World.h"
 #include "Engine/StaticMesh.h"
+#include "Engine/SkeletalMesh.h"
 #include "Components/HierarchicalInstancedStaticMeshComponent.h"
+#include "Components/InstancedSkinnedMeshComponent.h"
 
 ALandscape* UNZLandscapeBuilder::ImportHeightmap16Bit(
 	UObject* WorldContextObject,
@@ -334,8 +336,8 @@ int32 UNZLandscapeBuilder::PopulateAlpineBiome(
 			++TotalPlaced;
 		}
 
-		// Natural Organic Alpine Forest Groves (clustered groves of pointed Douglas Fir conifers + tree_small_02!)
-		const int32 NumGroves = bHero ? 110 : 50;
+		// Lightweight distant filler conifer groves (hero & midground trees are real Quixel Megaplants!)
+		const int32 NumGroves = bHero ? 32 : 16;
 		for (int32 g = 0; g < NumGroves && TreeHISMs.Num() > 0; ++g)
 		{
 			const float GAng = Rng.FRandRange(0.0f, TWO_PI);
@@ -418,15 +420,15 @@ int32 UNZLandscapeBuilder::PopulateAlpineBiome(
 		}
 		if (!bNearScenic) continue;
 
-		// Dense solid overlapping carpet kissing the exact crushed-gravel shoulder edge (4.9m..18.5m, 0.00% clipping white edge line!)
-		for (int32 g = 0; g < 36 && GrassHISMs.Num() > 0; ++g)
+		// Dense solid overlapping carpet kissing the exact asphalt seal edge (4.15m..17.5m -> ZERO wide bare dirt strips!)
+		for (int32 g = 0; g < 40 && GrassHISMs.Num() > 0; ++g)
 		{
 			const float Ang = Rng.FRandRange(0.0f, TWO_PI);
-			// Inner shoulder ribbon (4.9m..7.4m) + mid verge (7.0m..11.5m) + sweeping outer fields (11.0m..18.5m)
-			const float Off = (g < 14) ? Rng.FRandRange(490.0f, 740.0f) : ((g < 25) ? Rng.FRandRange(700.0f, 1150.0f) : Rng.FRandRange(1100.0f, 1850.0f));
+			// Inner seal-edge ribbon (4.15m..6.5m) + mid verge (6.2m..10.5m) + sweeping outer fields (10.0m..17.5m)
+			const float Off = (g < 18) ? Rng.FRandRange(415.0f, 650.0f) : ((g < 29) ? Rng.FRandRange(620.0f, 1050.0f) : Rng.FRandRange(1000.0f, 1750.0f));
 			const float X = RP.X + FMath::Cos(Ang) * Off;
 			const float Y = RP.Y + FMath::Sin(Ang) * Off;
-			if (IsNearRoad(X, Y, 485.0f)) continue;
+			if (IsNearRoad(X, Y, 408.0f)) continue;
 
 			FVector Loc, Norm;
 			if (!TraceGround(X, Y, Loc, Norm)) continue;
@@ -468,10 +470,10 @@ int32 UNZLandscapeBuilder::PopulateAlpineBiome(
 				GIdx = Rng.RandRange(0, GrassHISMs.Num() - 1);
 			}
 			auto* HISM = GrassHISMs[GIdx];
-			const float EdgeT = FMath::Clamp((Off - 485.0f) / 360.0f, 0.0f, 1.0f);
+			const float EdgeT = FMath::Clamp((Off - 408.0f) / 340.0f, 0.0f, 1.0f);
 			// Realistic ankle-to-knee scale relative to a 1.2m-tall Ferrari (ZERO oversized giant grass blades!)
 			const float S = Rng.FRandRange(0.62f, 0.94f);
-			const float ZScale = S * FMath::Lerp(0.56f, 0.86f, EdgeT) * Rng.FRandRange(0.84f, 1.14f);
+			const float ZScale = S * FMath::Lerp(0.58f, 0.88f, EdgeT) * Rng.FRandRange(0.84f, 1.14f);
 			PlaceCentered(HISM, Loc, FRotator(Rng.FRandRange(-7.f, 7.f), Rng.FRandRange(0.f, 360.f), Rng.FRandRange(-7.f, 7.f)),
 				FVector(S, S, ZScale), 7.0f);
 			++TotalPlaced;
@@ -662,6 +664,275 @@ int32 UNZLandscapeBuilder::SpawnUrbanBuildingsHISM(
 	HISM->AddInstances(Transforms, false, true);
 	UE_LOG(LogTemp, Log, TEXT("[NZLandscapeBuilder] Spawned HISM '%s' with %d true 3D NZ building instances!"), *GroupLabel, Transforms.Num());
 	return Transforms.Num();
+#else
+	return 0;
+#endif
+}
+
+int32 UNZLandscapeBuilder::PopulateMegaplantsBiome(
+	UObject* WorldContextObject,
+	const TArray<FVector>& FocusCentersCm,
+	const TArray<FVector>& RoadExclusionPointsCm,
+	float LakeElevCm,
+	const TArray<USkeletalMesh*>& ConiferMeshes,
+	const TArray<USkeletalMesh*>& PoplarMeshes,
+	const TArray<USkeletalMesh*>& DeciduousMeshes,
+	const TArray<USkeletalMesh*>& UnderstoryMeshes)
+{
+#if WITH_EDITOR
+	if (!WorldContextObject) return 0;
+	UWorld* World = WorldContextObject->GetWorld();
+	if (!World) return 0;
+
+	FActorSpawnParameters SP;
+	SP.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	AActor* Host = World->SpawnActor<AActor>(AActor::StaticClass(), FVector::ZeroVector, FRotator::ZeroRotator, SP);
+	if (!Host) return 0;
+	Host->SetActorLabel(TEXT("NZ_QuixelMegaplants_Biome"));
+
+	USceneComponent* Root = NewObject<USceneComponent>(Host, TEXT("MegaplantsRoot"));
+	Root->SetMobility(EComponentMobility::Static);
+	Host->SetRootComponent(Root);
+	Host->AddInstanceComponent(Root);
+	Root->RegisterComponent();
+
+	// Spatial hash for fast road + urban building pad exclusion (50m cells)
+	constexpr float CellSize = 5000.0f;
+	TMap<FIntPoint, TArray<FVector2D>> ExclGrid;
+	ExclGrid.Reserve(RoadExclusionPointsCm.Num() / 2 + 128);
+	for (const FVector& P : RoadExclusionPointsCm)
+	{
+		const FIntPoint Key(FMath::FloorToInt(P.X / CellSize), FMath::FloorToInt(P.Y / CellSize));
+		ExclGrid.FindOrAdd(Key).Add(FVector2D(P.X, P.Y));
+	}
+
+	auto IsNearExcluded = [&](float X, float Y, float MinDistCm) -> bool
+	{
+		const float MinSq = MinDistCm * MinDistCm;
+		const int32 CX = FMath::FloorToInt(X / CellSize);
+		const int32 CY = FMath::FloorToInt(Y / CellSize);
+		const int32 RadCells = FMath::CeilToInt(MinDistCm / CellSize);
+		for (int32 dx = -RadCells; dx <= RadCells; ++dx)
+		{
+			for (int32 dy = -RadCells; dy <= RadCells; ++dy)
+			{
+				if (const TArray<FVector2D>* Bucket = ExclGrid.Find(FIntPoint(CX + dx, CY + dy)))
+				{
+					for (const FVector2D& Q : *Bucket)
+					{
+						if (FVector2D::DistSquared(FVector2D(X, Y), Q) < MinSq)
+						{
+							return true;
+						}
+					}
+				}
+			}
+		}
+		return false;
+	};
+
+	auto TraceGround = [&](float X, float Y, FVector& OutLoc, FVector& OutNorm) -> bool
+	{
+		FHitResult Hit;
+		FCollisionQueryParams QP(SCENE_QUERY_STAT(NZMegaplantsTrace), false);
+		if (World->LineTraceSingleByChannel(Hit, FVector(X, Y, 250000.0f), FVector(X, Y, -50000.0f), ECC_WorldStatic, QP))
+		{
+			if (Hit.GetActor() && Hit.GetActor()->IsA<ALandscapeProxy>())
+			{
+				OutLoc = Hit.ImpactPoint;
+				OutNorm = Hit.ImpactNormal;
+				return true;
+			}
+		}
+		return false;
+	};
+
+	auto MakeISMC = [&](const TArray<USkeletalMesh*>& Meshes, const TCHAR* Prefix, int32 MaxDrawDistCm, bool bCastShadow) -> TArray<UInstancedSkinnedMeshComponent*>
+	{
+		TArray<UInstancedSkinnedMeshComponent*> Out;
+		for (int32 i = 0; i < Meshes.Num(); ++i)
+		{
+			USkeletalMesh* SM = Meshes[i];
+			if (!SM) continue;
+			const FName CompName(*FString::Printf(TEXT("%s_%d"), Prefix, i));
+			UInstancedSkinnedMeshComponent* Comp = NewObject<UInstancedSkinnedMeshComponent>(Host, CompName);
+			Comp->SetMobility(EComponentMobility::Static);
+			Comp->SetSkinnedAsset(SM);
+			Comp->SetCastShadow(bCastShadow);
+			Comp->bCastContactShadow = false;
+			Comp->bAffectDistanceFieldLighting = false;
+			Comp->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			Comp->SetCullDistances(0, MaxDrawDistCm);
+			Comp->AttachToComponent(Root, FAttachmentTransformRules::KeepRelativeTransform);
+			Host->AddInstanceComponent(Comp);
+			Comp->RegisterComponent();
+			Out.Add(Comp);
+		}
+		return Out;
+	};
+
+	TArray<UInstancedSkinnedMeshComponent*> Conifers   = MakeISMC(ConiferMeshes,   TEXT("MP_Conifer"),   260000, true);
+	TArray<UInstancedSkinnedMeshComponent*> Poplars    = MakeISMC(PoplarMeshes,    TEXT("MP_Poplar"),    240000, true);
+	TArray<UInstancedSkinnedMeshComponent*> Deciduous  = MakeISMC(DeciduousMeshes, TEXT("MP_Deciduous"), 180000, true);
+	TArray<UInstancedSkinnedMeshComponent*> Understory = MakeISMC(UnderstoryMeshes, TEXT("MP_Understory"), 36000, false);
+
+	FRandomStream Rng(458009);
+	int32 TotalPlaced = 0;
+
+	// 1. Hero Scenic & Urban Focus Centers: lush Quixel Megaplants Norway Spruce, Himalayan Cedar, Silver Birch & Rowan groves!
+	for (int32 cIdx = 0; cIdx < FocusCentersCm.Num(); ++cIdx)
+	{
+		const FVector& Center = FocusCentersCm[cIdx];
+		const bool bHero = (cIdx <= 3);
+		const bool bUrban = (cIdx >= FocusCentersCm.Num() - 4);
+		const int32 NumGroves = bHero ? 95 : (bUrban ? 65 : 42);
+
+		for (int32 g = 0; g < NumGroves; ++g)
+		{
+			const float GAng = Rng.FRandRange(0.0f, TWO_PI);
+			const float GRad = FMath::Sqrt(Rng.FRand()) * (bUrban ? 65000.0f : 95000.0f);
+			const float GX = Center.X + FMath::Cos(GAng) * GRad;
+			const float GY = Center.Y + FMath::Sin(GAng) * GRad;
+
+			// Pick grove species theme organically: 52% conifer, 30% birch/rowan, 18% columnar Lombardy poplar windbreak!
+			const float SpeciesPick = Rng.FRand();
+			const bool bPoplarGrove = (SpeciesPick > 0.82f && Poplars.Num() > 0);
+			const bool bDecidGrove  = (!bPoplarGrove && SpeciesPick > 0.52f && Deciduous.Num() > 0);
+
+			const int32 CountInGrove = bPoplarGrove ? Rng.RandRange(4, 8) : Rng.RandRange(4, 9);
+			const float RowYaw = Rng.FRandRange(0.0f, TWO_PI);
+
+			for (int32 t = 0; t < CountInGrove; ++t)
+			{
+				float X = GX;
+				float Y = GY;
+				if (bPoplarGrove)
+				{
+					// Iconic Otago/Arrowtown windbreak line of Lombardy poplars!
+					const float Step = (t - CountInGrove * 0.5f) * Rng.FRandRange(550.0f, 820.0f);
+					X = GX + FMath::Cos(RowYaw) * Step + Rng.FRandRange(-180.0f, 180.0f);
+					Y = GY + FMath::Sin(RowYaw) * Step + Rng.FRandRange(-180.0f, 180.0f);
+				}
+				else
+				{
+					const float TAng = Rng.FRandRange(0.0f, TWO_PI);
+					const float TRad = FMath::Sqrt(Rng.FRand()) * 3600.0f;
+					X = GX + FMath::Cos(TAng) * TRad;
+					Y = GY + FMath::Sin(TAng) * TRad;
+				}
+				if (IsNearExcluded(X, Y, bUrban ? 1450.0f : 1550.0f)) continue;
+
+				FVector Loc, Norm;
+				if (!TraceGround(X, Y, Loc, Norm)) continue;
+				if (Loc.Z < LakeElevCm + 160.0f || Loc.Z > 94000.0f || Norm.Z < 0.54f) continue;
+
+				UInstancedSkinnedMeshComponent* Comp = nullptr;
+				float S = 1.0f;
+				if (bPoplarGrove && Poplars.Num() > 0)
+				{
+					Comp = Poplars[Rng.RandRange(0, Poplars.Num() - 1)];
+					S = Rng.FRandRange(0.72f, 1.04f);
+				}
+				else if (bDecidGrove && Deciduous.Num() > 0)
+				{
+					Comp = Deciduous[Rng.RandRange(0, Deciduous.Num() - 1)];
+					S = Rng.FRandRange(0.85f, 1.24f);
+				}
+				else if (Conifers.Num() > 0)
+				{
+					Comp = Conifers[Rng.RandRange(0, Conifers.Num() - 1)];
+					S = Rng.FRandRange(0.78f, 1.18f);
+				}
+				if (!Comp) continue;
+
+				const FVector ScaleVec(S * Rng.FRandRange(0.90f, 1.12f), S * Rng.FRandRange(0.90f, 1.12f), S * Rng.FRandRange(0.92f, 1.16f));
+				Comp->AddInstance(
+					FTransform(FRotator(Rng.FRandRange(-2.5f, 2.5f), Rng.FRandRange(0.f, 360.f), Rng.FRandRange(-2.5f, 2.5f)), Loc - FVector(0, 0, 22.0f), ScaleVec),
+					INDEX_NONE,
+					true);
+				++TotalPlaced;
+			}
+		}
+	}
+
+	// 2. Clustered Kawarau Bridge / Gorge, Arrowtown & Lake Hayes Organic Groves (clothes the bare hillside behind Kawarau Bridge!)
+	const FVector ValleyCenters[4] = {
+		FVector(504632.0f, -570674.0f, 41459.0f), // Arrowtown
+		FVector(335000.0f, -185000.0f, 34000.0f), // Lake Hayes
+		FVector(-340000.0f, 310000.0f, 34500.0f), // Frankton Arm shoreline
+		FVector(-300820.0f, 405000.0f, 34000.0f), // Kawarau Bridge / Remarkables Lower Gorge Hillside!
+	};
+	for (int32 vc = 0; vc < 4; ++vc)
+	{
+		const bool bKawarau = (vc == 3);
+		const int32 GroveCount = bKawarau ? 95 : 65;
+		for (int32 g = 0; g < GroveCount; ++g)
+		{
+			const float Ang = Rng.FRandRange(0.0f, TWO_PI);
+			const float Rad = FMath::Sqrt(Rng.FRand()) * (bKawarau ? 68000.0f : 95000.0f);
+			const float GX = ValleyCenters[vc].X + FMath::Cos(Ang) * Rad;
+			const float GY = ValleyCenters[vc].Y + FMath::Sin(Ang) * Rad;
+			// Tightly clustered real alpine forest stands (7..14 trees per stand, natural open clearings between stands!)
+			const bool bUseConifer = (bKawarau ? (Rng.FRand() < 0.78f) : (Rng.FRand() < 0.55f)) && Conifers.Num() > 0;
+			const int32 N = Rng.RandRange(6, 13);
+			for (int32 t = 0; t < N; ++t)
+			{
+				const float TAng = Rng.FRandRange(0.0f, TWO_PI);
+				const float TRad = FMath::Sqrt(Rng.FRand()) * 2600.0f; // tight 26m organic grove!
+				const float X = GX + FMath::Cos(TAng) * TRad;
+				const float Y = GY + FMath::Sin(TAng) * TRad;
+				if (IsNearExcluded(X, Y, 1450.0f)) continue;
+				FVector Loc, Norm;
+				if (!TraceGround(X, Y, Loc, Norm)) continue;
+				if (Loc.Z < LakeElevCm + 140.0f || Loc.Z > 88000.0f || Norm.Z < (bKawarau ? 0.36f : 0.52f)) continue;
+
+				auto* Comp = bUseConifer ? Conifers[Rng.RandRange(0, Conifers.Num() - 1)]
+					: (Deciduous.Num() > 0 ? Deciduous[Rng.RandRange(0, Deciduous.Num() - 1)] : (Conifers.Num() > 0 ? Conifers[0] : nullptr));
+				if (!Comp) continue;
+				const float S = bUseConifer ? Rng.FRandRange(0.75f, 1.22f) : Rng.FRandRange(0.92f, 1.38f);
+				Comp->AddInstance(FTransform(FRotator(Rng.FRandRange(-2.f, 2.f), Rng.FRandRange(0.f, 360.f), Rng.FRandRange(-2.f, 2.f)), Loc - FVector(0, 0, 24.0f), FVector(S)), INDEX_NONE, true);
+				++TotalPlaced;
+			}
+		}
+	}
+
+	// 3. Native NZ Bracken Fern & Sub-Alpine Purple Heather along scenic roadside verges!
+	for (int32 rIdx = 0; rIdx < RoadExclusionPointsCm.Num() && Understory.Num() > 0; rIdx += 5)
+	{
+		const FVector& RP = RoadExclusionPointsCm[rIdx];
+		bool bNearScenic = false;
+		for (int32 cIdx = 0; cIdx < FocusCentersCm.Num(); ++cIdx)
+		{
+			const float MaxR = (cIdx <= 3) ? 140000.0f : 65000.0f;
+			if (FVector::DistSquared2D(RP, FocusCentersCm[cIdx]) < MaxR * MaxR)
+			{
+				bNearScenic = true;
+				break;
+			}
+		}
+		if (!bNearScenic) continue;
+
+		for (int32 u = 0; u < 3; ++u)
+		{
+			const float Ang = Rng.FRandRange(0.0f, TWO_PI);
+			const float Off = Rng.FRandRange(680.0f, 2200.0f);
+			const float X = RP.X + FMath::Cos(Ang) * Off;
+			const float Y = RP.Y + FMath::Sin(Ang) * Off;
+			if (IsNearExcluded(X, Y, 640.0f)) continue;
+
+			FVector Loc, Norm;
+			if (!TraceGround(X, Y, Loc, Norm)) continue;
+			if (Loc.Z < LakeElevCm + 90.0f || Loc.Z > 105000.0f || Norm.Z < 0.52f) continue;
+
+			auto* Comp = Understory[Rng.RandRange(0, Understory.Num() - 1)];
+			const float S = Rng.FRandRange(1.35f, 2.35f);
+			Comp->AddInstance(FTransform(FRotator(Rng.FRandRange(-6.f, 6.f), Rng.FRandRange(0.f, 360.f), Rng.FRandRange(-6.f, 6.f)), Loc - FVector(0, 0, 6.0f), FVector(S)), INDEX_NONE, true);
+			++TotalPlaced;
+		}
+	}
+
+	UE_LOG(LogTemp, Log, TEXT("[NZLandscapeBuilder] Populated Quixel Megaplants Biome with %d GPU-instanced Nanite Skinned Foliage instances!"), TotalPlaced);
+	return TotalPlaced;
 #else
 	return 0;
 #endif

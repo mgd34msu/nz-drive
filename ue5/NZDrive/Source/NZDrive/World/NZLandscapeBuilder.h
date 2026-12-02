@@ -9,6 +9,7 @@ class ULandscapeGrassType;
 class UMaterialExpression;
 class UMaterialExpressionLandscapeGrassOutput;
 class UMaterialInterface;
+class USkeletalMesh;
 class UStaticMesh;
 
 /**
@@ -67,5 +68,18 @@ public:
 		const FString& GroupLabel,
 		const TArray<FTransform>& Transforms,
 		float MaxDrawDistanceCm = 220000.0f
+	);
+
+	/** Scatter GPU-instanced UE5.9 Quixel Megaplants (Nanite Skinned Foliage) across Southern New Zealand! */
+	UFUNCTION(BlueprintCallable, Category="NZDrive|WorldBuilder")
+	static int32 PopulateMegaplantsBiome(
+		UObject* WorldContextObject,
+		const TArray<FVector>& FocusCentersCm,
+		const TArray<FVector>& RoadExclusionPointsCm,
+		float LakeElevCm,
+		const TArray<USkeletalMesh*>& ConiferMeshes,
+		const TArray<USkeletalMesh*>& PoplarMeshes,
+		const TArray<USkeletalMesh*>& DeciduousMeshes,
+		const TArray<USkeletalMesh*>& UnderstoryMeshes
 	);
 };
