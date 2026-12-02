@@ -1,0 +1,684 @@
+[
+  {
+    "mesh_name": "SM_NZ_Buildings_m6_p1",
+    "obj_path": "/home/buzzkill/Projects/nz-drive/data/assets/aaa_generated/buildings/SM_NZ_Buildings_m6_p1.obj",
+    "origin_cm": [
+      -990000.0,
+      270000.0,
+      0.0
+    ],
+    "building_count": 23,
+    "triangles": 789
+  },
+  {
+    "mesh_name": "SM_NZ_Buildings_m6_p2",
+    "obj_path": "/home/buzzkill/Projects/nz-drive/data/assets/aaa_generated/buildings/SM_NZ_Buildings_m6_p2.obj",
+    "origin_cm": [
+      -990000.0,
+      450000.0,
+      0.0
+    ],
+    "building_count": 133,
+    "triangles": 5527
+  },
+  {
+    "mesh_name": "SM_NZ_Buildings_m5_m1",
+    "obj_path": "/home/buzzkill/Projects/nz-drive/data/assets/aaa_generated/buildings/SM_NZ_Buildings_m5_m1.obj",
+    "origin_cm": [
+      -810000.0,
+      -90000.0,
+      0.0
+    ],
+    "building_count": 563,
+    "triangles": 20844
+  },
+  {
+    "mesh_name": "SM_NZ_Buildings_m5_p0",
+    "obj_path": "/home/buzzkill/Projects/nz-drive/data/assets/aaa_generated/buildings/SM_NZ_Buildings_m5_p0.obj",
+    "origin_cm": [
+      -810000.0,
+      90000.0,
+      0.0
+    ],
+    "building_count": 27,
+    "triangles": 799
+  },
+  {
+    "mesh_name": "SM_NZ_Buildings_m5_p1",
+    "obj_path": "/home/buzzkill/Projects/nz-drive/data/assets/aaa_generated/buildings/SM_NZ_Buildings_m5_p1.obj",
+    "origin_cm": [
+      -810000.0,
+      270000.0,
+      0.0
+    ],
+    "building_count": 292,
+    "triangles": 8850
+  },
+  {
+    "mesh_name": "SM_NZ_Buildings_m5_p2",
+    "obj_path": "/home/buzzkill/Projects/nz-drive/data/assets/aaa_generated/buildings/SM_NZ_Buildings_m5_p2.obj",
+    "origin_cm": [
+      -810000.0,
+      450000.0,
+      0.0
+    ],
+    "building_count": 1358,
+    "triangles": 50909
+  },
+  {
+    "mesh_name": "SM_NZ_Buildings_m5_p3",
+    "obj_path": "/home/buzzkill/Projects/nz-drive/data/assets/aaa_generated/buildings/SM_NZ_Buildings_m5_p3.obj",
+    "origin_cm": [
+      -810000.0,
+      630000.0,
+      0.0
+    ],
+    "building_count": 20,
+    "triangles": 719
+  },
+  {
+    "mesh_name": "SM_NZ_Buildings_m4_m4",
+    "obj_path": "/home/buzzkill/Projects/nz-drive/data/assets/aaa_generated/buildings/SM_NZ_Buildings_m4_m4.obj",
+    "origin_cm": [
+      -630000.0,
+      -630000.0,
+      0.0
+    ],
+    "building_count": 2,
+    "triangles": 40
+  },
+  {
+    "mesh_name": "SM_NZ_Buildings_m4_m3",
+    "obj_path": "/home/buzzkill/Projects/nz-drive/data/assets/aaa_generated/buildings/SM_NZ_Buildings_m4_m3.obj",
+    "origin_cm": [
+      -630000.0,
+      -450000.0,
+      0.0
+    ],
+    "building_count": 2,
+    "triangles": 88
+  },
+  {
+    "mesh_name": "SM_NZ_Buildings_m4_m2",
+    "obj_path": "/home/buzzkill/Projects/nz-drive/data/assets/aaa_generated/buildings/SM_NZ_Buildings_m4_m2.obj",
+    "origin_cm": [
+      -630000.0,
+      -270000.0,
+      0.0
+    ],
+    "building_count": 2,
+    "triangles": 98
+  },
+  {
+    "mesh_name": "SM_NZ_Buildings_m4_m1",
+    "obj_path": "/home/buzzkill/Projects/nz-drive/data/assets/aaa_generated/buildings/SM_NZ_Buildings_m4_m1.obj",
+    "origin_cm": [
+      -630000.0,
+      -90000.0,
+      0.0
+    ],
+    "building_count": 63,
+    "triangles": 2663
+  },
+  {
+    "mesh_name": "SM_NZ_Buildings_m4_p0",
+    "obj_path": "/home/buzzkill/Projects/nz-drive/data/assets/aaa_generated/buildings/SM_NZ_Buildings_m4_p0.obj",
+    "origin_cm": [
+      -630000.0,
+      90000.0,
+      0.0
+    ],
+    "building_count": 1,
+    "triangles": 20
+  },
+  {
+    "mesh_name": "SM_NZ_Buildings_m4_p1",
+    "obj_path": "/home/buzzkill/Projects/nz-drive/data/assets/aaa_generated/buildings/SM_NZ_Buildings_m4_p1.obj",
+    "origin_cm": [
+      -630000.0,
+      270000.0,
+      0.0
+    ],
+    "building_count": 310,
+    "triangles": 11784
+  },
+  {
+    "mesh_name": "SM_NZ_Buildings_m4_p2",
+    "obj_path": "/home/buzzkill/Projects/nz-drive/data/assets/aaa_generated/buildings/SM_NZ_Buildings_m4_p2.obj",
+    "origin_cm": [
+      -630000.0,
+      450000.0,
+      0.0
+    ],
+    "building_count": 575,
+    "triangles": 23150
+  },
+  {
+    "mesh_name": "SM_NZ_Buildings_m4_p3",
+    "obj_path": "/home/buzzkill/Projects/nz-drive/data/assets/aaa_generated/buildings/SM_NZ_Buildings_m4_p3.obj",
+    "origin_cm": [
+      -630000.0,
+      630000.0,
+      0.0
+    ],
+    "building_count": 375,
+    "triangles": 14336
+  },
+  {
+    "mesh_name": "SM_NZ_Buildings_m3_m4",
+    "obj_path": "/home/buzzkill/Projects/nz-drive/data/assets/aaa_generated/buildings/SM_NZ_Buildings_m3_m4.obj",
+    "origin_cm": [
+      -450000.0,
+      -630000.0,
+      0.0
+    ],
+    "building_count": 1,
+    "triangles": 20
+  },
+  {
+    "mesh_name": "SM_NZ_Buildings_m3_m3",
+    "obj_path": "/home/buzzkill/Projects/nz-drive/data/assets/aaa_generated/buildings/SM_NZ_Buildings_m3_m3.obj",
+    "origin_cm": [
+      -450000.0,
+      -450000.0,
+      0.0
+    ],
+    "building_count": 3,
+    "triangles": 128
+  },
+  {
+    "mesh_name": "SM_NZ_Buildings_m3_m2",
+    "obj_path": "/home/buzzkill/Projects/nz-drive/data/assets/aaa_generated/buildings/SM_NZ_Buildings_m3_m2.obj",
+    "origin_cm": [
+      -450000.0,
+      -270000.0,
+      0.0
+    ],
+    "building_count": 65,
+    "triangles": 1837
+  },
+  {
+    "mesh_name": "SM_NZ_Buildings_m3_m1",
+    "obj_path": "/home/buzzkill/Projects/nz-drive/data/assets/aaa_generated/buildings/SM_NZ_Buildings_m3_m1.obj",
+    "origin_cm": [
+      -450000.0,
+      -90000.0,
+      0.0
+    ],
+    "building_count": 89,
+    "triangles": 3356
+  },
+  {
+    "mesh_name": "SM_NZ_Buildings_m3_p0",
+    "obj_path": "/home/buzzkill/Projects/nz-drive/data/assets/aaa_generated/buildings/SM_NZ_Buildings_m3_p0.obj",
+    "origin_cm": [
+      -450000.0,
+      90000.0,
+      0.0
+    ],
+    "building_count": 3,
+    "triangles": 80
+  },
+  {
+    "mesh_name": "SM_NZ_Buildings_m3_p1",
+    "obj_path": "/home/buzzkill/Projects/nz-drive/data/assets/aaa_generated/buildings/SM_NZ_Buildings_m3_p1.obj",
+    "origin_cm": [
+      -450000.0,
+      270000.0,
+      0.0
+    ],
+    "building_count": 376,
+    "triangles": 11617
+  },
+  {
+    "mesh_name": "SM_NZ_Buildings_m3_p2",
+    "obj_path": "/home/buzzkill/Projects/nz-drive/data/assets/aaa_generated/buildings/SM_NZ_Buildings_m3_p2.obj",
+    "origin_cm": [
+      -450000.0,
+      450000.0,
+      0.0
+    ],
+    "building_count": 212,
+    "triangles": 10245
+  },
+  {
+    "mesh_name": "SM_NZ_Buildings_m3_p3",
+    "obj_path": "/home/buzzkill/Projects/nz-drive/data/assets/aaa_generated/buildings/SM_NZ_Buildings_m3_p3.obj",
+    "origin_cm": [
+      -450000.0,
+      630000.0,
+      0.0
+    ],
+    "building_count": 1,
+    "triangles": 35
+  },
+  {
+    "mesh_name": "SM_NZ_Buildings_m2_m3",
+    "obj_path": "/home/buzzkill/Projects/nz-drive/data/assets/aaa_generated/buildings/SM_NZ_Buildings_m2_m3.obj",
+    "origin_cm": [
+      -270000.0,
+      -450000.0,
+      0.0
+    ],
+    "building_count": 20,
+    "triangles": 648
+  },
+  {
+    "mesh_name": "SM_NZ_Buildings_m2_m2",
+    "obj_path": "/home/buzzkill/Projects/nz-drive/data/assets/aaa_generated/buildings/SM_NZ_Buildings_m2_m2.obj",
+    "origin_cm": [
+      -270000.0,
+      -270000.0,
+      0.0
+    ],
+    "building_count": 143,
+    "triangles": 4820
+  },
+  {
+    "mesh_name": "SM_NZ_Buildings_m2_m1",
+    "obj_path": "/home/buzzkill/Projects/nz-drive/data/assets/aaa_generated/buildings/SM_NZ_Buildings_m2_m1.obj",
+    "origin_cm": [
+      -270000.0,
+      -90000.0,
+      0.0
+    ],
+    "building_count": 109,
+    "triangles": 4359
+  },
+  {
+    "mesh_name": "SM_NZ_Buildings_m2_p0",
+    "obj_path": "/home/buzzkill/Projects/nz-drive/data/assets/aaa_generated/buildings/SM_NZ_Buildings_m2_p0.obj",
+    "origin_cm": [
+      -270000.0,
+      90000.0,
+      0.0
+    ],
+    "building_count": 60,
+    "triangles": 2105
+  },
+  {
+    "mesh_name": "SM_NZ_Buildings_m2_p1",
+    "obj_path": "/home/buzzkill/Projects/nz-drive/data/assets/aaa_generated/buildings/SM_NZ_Buildings_m2_p1.obj",
+    "origin_cm": [
+      -270000.0,
+      270000.0,
+      0.0
+    ],
+    "building_count": 615,
+    "triangles": 19496
+  },
+  {
+    "mesh_name": "SM_NZ_Buildings_m2_p2",
+    "obj_path": "/home/buzzkill/Projects/nz-drive/data/assets/aaa_generated/buildings/SM_NZ_Buildings_m2_p2.obj",
+    "origin_cm": [
+      -270000.0,
+      450000.0,
+      0.0
+    ],
+    "building_count": 536,
+    "triangles": 18070
+  },
+  {
+    "mesh_name": "SM_NZ_Buildings_m2_p3",
+    "obj_path": "/home/buzzkill/Projects/nz-drive/data/assets/aaa_generated/buildings/SM_NZ_Buildings_m2_p3.obj",
+    "origin_cm": [
+      -270000.0,
+      630000.0,
+      0.0
+    ],
+    "building_count": 5,
+    "triangles": 123
+  },
+  {
+    "mesh_name": "SM_NZ_Buildings_m1_m3",
+    "obj_path": "/home/buzzkill/Projects/nz-drive/data/assets/aaa_generated/buildings/SM_NZ_Buildings_m1_m3.obj",
+    "origin_cm": [
+      -90000.0,
+      -450000.0,
+      0.0
+    ],
+    "building_count": 46,
+    "triangles": 2223
+  },
+  {
+    "mesh_name": "SM_NZ_Buildings_m1_m2",
+    "obj_path": "/home/buzzkill/Projects/nz-drive/data/assets/aaa_generated/buildings/SM_NZ_Buildings_m1_m2.obj",
+    "origin_cm": [
+      -90000.0,
+      -270000.0,
+      0.0
+    ],
+    "building_count": 95,
+    "triangles": 3305
+  },
+  {
+    "mesh_name": "SM_NZ_Buildings_m1_m1",
+    "obj_path": "/home/buzzkill/Projects/nz-drive/data/assets/aaa_generated/buildings/SM_NZ_Buildings_m1_m1.obj",
+    "origin_cm": [
+      -90000.0,
+      -90000.0,
+      0.0
+    ],
+    "building_count": 199,
+    "triangles": 7613
+  },
+  {
+    "mesh_name": "SM_NZ_Buildings_m1_p0",
+    "obj_path": "/home/buzzkill/Projects/nz-drive/data/assets/aaa_generated/buildings/SM_NZ_Buildings_m1_p0.obj",
+    "origin_cm": [
+      -90000.0,
+      90000.0,
+      0.0
+    ],
+    "building_count": 577,
+    "triangles": 25027
+  },
+  {
+    "mesh_name": "SM_NZ_Buildings_m1_p1",
+    "obj_path": "/home/buzzkill/Projects/nz-drive/data/assets/aaa_generated/buildings/SM_NZ_Buildings_m1_p1.obj",
+    "origin_cm": [
+      -90000.0,
+      270000.0,
+      0.0
+    ],
+    "building_count": 112,
+    "triangles": 2793
+  },
+  {
+    "mesh_name": "SM_NZ_Buildings_m1_p2",
+    "obj_path": "/home/buzzkill/Projects/nz-drive/data/assets/aaa_generated/buildings/SM_NZ_Buildings_m1_p2.obj",
+    "origin_cm": [
+      -90000.0,
+      450000.0,
+      0.0
+    ],
+    "building_count": 52,
+    "triangles": 1532
+  },
+  {
+    "mesh_name": "SM_NZ_Buildings_m1_p3",
+    "obj_path": "/home/buzzkill/Projects/nz-drive/data/assets/aaa_generated/buildings/SM_NZ_Buildings_m1_p3.obj",
+    "origin_cm": [
+      -90000.0,
+      630000.0,
+      0.0
+    ],
+    "building_count": 44,
+    "triangles": 1435
+  },
+  {
+    "mesh_name": "SM_NZ_Buildings_p0_m4",
+    "obj_path": "/home/buzzkill/Projects/nz-drive/data/assets/aaa_generated/buildings/SM_NZ_Buildings_p0_m4.obj",
+    "origin_cm": [
+      90000.0,
+      -630000.0,
+      0.0
+    ],
+    "building_count": 24,
+    "triangles": 752
+  },
+  {
+    "mesh_name": "SM_NZ_Buildings_p0_m3",
+    "obj_path": "/home/buzzkill/Projects/nz-drive/data/assets/aaa_generated/buildings/SM_NZ_Buildings_p0_m3.obj",
+    "origin_cm": [
+      90000.0,
+      -450000.0,
+      0.0
+    ],
+    "building_count": 46,
+    "triangles": 1832
+  },
+  {
+    "mesh_name": "SM_NZ_Buildings_p0_m2",
+    "obj_path": "/home/buzzkill/Projects/nz-drive/data/assets/aaa_generated/buildings/SM_NZ_Buildings_p0_m2.obj",
+    "origin_cm": [
+      90000.0,
+      -270000.0,
+      0.0
+    ],
+    "building_count": 60,
+    "triangles": 2778
+  },
+  {
+    "mesh_name": "SM_NZ_Buildings_p0_m1",
+    "obj_path": "/home/buzzkill/Projects/nz-drive/data/assets/aaa_generated/buildings/SM_NZ_Buildings_p0_m1.obj",
+    "origin_cm": [
+      90000.0,
+      -90000.0,
+      0.0
+    ],
+    "building_count": 78,
+    "triangles": 3811
+  },
+  {
+    "mesh_name": "SM_NZ_Buildings_p0_p0",
+    "obj_path": "/home/buzzkill/Projects/nz-drive/data/assets/aaa_generated/buildings/SM_NZ_Buildings_p0_p0.obj",
+    "origin_cm": [
+      90000.0,
+      90000.0,
+      0.0
+    ],
+    "building_count": 1406,
+    "triangles": 64353
+  },
+  {
+    "mesh_name": "SM_NZ_Buildings_p0_p1",
+    "obj_path": "/home/buzzkill/Projects/nz-drive/data/assets/aaa_generated/buildings/SM_NZ_Buildings_p0_p1.obj",
+    "origin_cm": [
+      90000.0,
+      270000.0,
+      0.0
+    ],
+    "building_count": 21,
+    "triangles": 971
+  },
+  {
+    "mesh_name": "SM_NZ_Buildings_p1_m4",
+    "obj_path": "/home/buzzkill/Projects/nz-drive/data/assets/aaa_generated/buildings/SM_NZ_Buildings_p1_m4.obj",
+    "origin_cm": [
+      270000.0,
+      -630000.0,
+      0.0
+    ],
+    "building_count": 74,
+    "triangles": 2892
+  },
+  {
+    "mesh_name": "SM_NZ_Buildings_p1_m3",
+    "obj_path": "/home/buzzkill/Projects/nz-drive/data/assets/aaa_generated/buildings/SM_NZ_Buildings_p1_m3.obj",
+    "origin_cm": [
+      270000.0,
+      -450000.0,
+      0.0
+    ],
+    "building_count": 276,
+    "triangles": 19932
+  },
+  {
+    "mesh_name": "SM_NZ_Buildings_p1_m2",
+    "obj_path": "/home/buzzkill/Projects/nz-drive/data/assets/aaa_generated/buildings/SM_NZ_Buildings_p1_m2.obj",
+    "origin_cm": [
+      270000.0,
+      -270000.0,
+      0.0
+    ],
+    "building_count": 184,
+    "triangles": 8015
+  },
+  {
+    "mesh_name": "SM_NZ_Buildings_p1_m1",
+    "obj_path": "/home/buzzkill/Projects/nz-drive/data/assets/aaa_generated/buildings/SM_NZ_Buildings_p1_m1.obj",
+    "origin_cm": [
+      270000.0,
+      -90000.0,
+      0.0
+    ],
+    "building_count": 137,
+    "triangles": 5774
+  },
+  {
+    "mesh_name": "SM_NZ_Buildings_p1_p0",
+    "obj_path": "/home/buzzkill/Projects/nz-drive/data/assets/aaa_generated/buildings/SM_NZ_Buildings_p1_p0.obj",
+    "origin_cm": [
+      270000.0,
+      90000.0,
+      0.0
+    ],
+    "building_count": 259,
+    "triangles": 10700
+  },
+  {
+    "mesh_name": "SM_NZ_Buildings_p1_p1",
+    "obj_path": "/home/buzzkill/Projects/nz-drive/data/assets/aaa_generated/buildings/SM_NZ_Buildings_p1_p1.obj",
+    "origin_cm": [
+      270000.0,
+      270000.0,
+      0.0
+    ],
+    "building_count": 1,
+    "triangles": 20
+  },
+  {
+    "mesh_name": "SM_NZ_Buildings_p2_m4",
+    "obj_path": "/home/buzzkill/Projects/nz-drive/data/assets/aaa_generated/buildings/SM_NZ_Buildings_p2_m4.obj",
+    "origin_cm": [
+      450000.0,
+      -630000.0,
+      0.0
+    ],
+    "building_count": 973,
+    "triangles": 32812
+  },
+  {
+    "mesh_name": "SM_NZ_Buildings_p2_m3",
+    "obj_path": "/home/buzzkill/Projects/nz-drive/data/assets/aaa_generated/buildings/SM_NZ_Buildings_p2_m3.obj",
+    "origin_cm": [
+      450000.0,
+      -450000.0,
+      0.0
+    ],
+    "building_count": 694,
+    "triangles": 26434
+  },
+  {
+    "mesh_name": "SM_NZ_Buildings_p2_m2",
+    "obj_path": "/home/buzzkill/Projects/nz-drive/data/assets/aaa_generated/buildings/SM_NZ_Buildings_p2_m2.obj",
+    "origin_cm": [
+      450000.0,
+      -270000.0,
+      0.0
+    ],
+    "building_count": 150,
+    "triangles": 6752
+  },
+  {
+    "mesh_name": "SM_NZ_Buildings_p2_m1",
+    "obj_path": "/home/buzzkill/Projects/nz-drive/data/assets/aaa_generated/buildings/SM_NZ_Buildings_p2_m1.obj",
+    "origin_cm": [
+      450000.0,
+      -90000.0,
+      0.0
+    ],
+    "building_count": 42,
+    "triangles": 1941
+  },
+  {
+    "mesh_name": "SM_NZ_Buildings_p3_m4",
+    "obj_path": "/home/buzzkill/Projects/nz-drive/data/assets/aaa_generated/buildings/SM_NZ_Buildings_p3_m4.obj",
+    "origin_cm": [
+      630000.0,
+      -630000.0,
+      0.0
+    ],
+    "building_count": 61,
+    "triangles": 1788
+  },
+  {
+    "mesh_name": "SM_NZ_Buildings_p3_m3",
+    "obj_path": "/home/buzzkill/Projects/nz-drive/data/assets/aaa_generated/buildings/SM_NZ_Buildings_p3_m3.obj",
+    "origin_cm": [
+      630000.0,
+      -450000.0,
+      0.0
+    ],
+    "building_count": 494,
+    "triangles": 17713
+  },
+  {
+    "mesh_name": "SM_NZ_Buildings_p3_m2",
+    "obj_path": "/home/buzzkill/Projects/nz-drive/data/assets/aaa_generated/buildings/SM_NZ_Buildings_p3_m2.obj",
+    "origin_cm": [
+      630000.0,
+      -270000.0,
+      0.0
+    ],
+    "building_count": 42,
+    "triangles": 1243
+  },
+  {
+    "mesh_name": "SM_NZ_Buildings_p3_m1",
+    "obj_path": "/home/buzzkill/Projects/nz-drive/data/assets/aaa_generated/buildings/SM_NZ_Buildings_p3_m1.obj",
+    "origin_cm": [
+      630000.0,
+      -90000.0,
+      0.0
+    ],
+    "building_count": 56,
+    "triangles": 1632
+  },
+  {
+    "mesh_name": "SM_NZ_Buildings_p3_p0",
+    "obj_path": "/home/buzzkill/Projects/nz-drive/data/assets/aaa_generated/buildings/SM_NZ_Buildings_p3_p0.obj",
+    "origin_cm": [
+      630000.0,
+      90000.0,
+      0.0
+    ],
+    "building_count": 1,
+    "triangles": 20
+  },
+  {
+    "mesh_name": "SM_NZ_Buildings_p4_m3",
+    "obj_path": "/home/buzzkill/Projects/nz-drive/data/assets/aaa_generated/buildings/SM_NZ_Buildings_p4_m3.obj",
+    "origin_cm": [
+      810000.0,
+      -450000.0,
+      0.0
+    ],
+    "building_count": 4,
+    "triangles": 110
+  },
+  {
+    "mesh_name": "SM_NZ_Buildings_p4_m2",
+    "obj_path": "/home/buzzkill/Projects/nz-drive/data/assets/aaa_generated/buildings/SM_NZ_Buildings_p4_m2.obj",
+    "origin_cm": [
+      810000.0,
+      -270000.0,
+      0.0
+    ],
+    "building_count": 33,
+    "triangles": 1396
+  },
+  {
+    "mesh_name": "SM_NZ_Buildings_p4_m1",
+    "obj_path": "/home/buzzkill/Projects/nz-drive/data/assets/aaa_generated/buildings/SM_NZ_Buildings_p4_m1.obj",
+    "origin_cm": [
+      810000.0,
+      -90000.0,
+      0.0
+    ],
+    "building_count": 2,
+    "triangles": 88
+  },
+  {
+    "mesh_name": "SM_NZ_Buildings_p4_p1",
+    "obj_path": "/home/buzzkill/Projects/nz-drive/data/assets/aaa_generated/buildings/SM_NZ_Buildings_p4_p1.obj",
+    "origin_cm": [
+      810000.0,
+      270000.0,
+      0.0
+    ],
+    "building_count": 1,
+    "triangles": 28
+  }
+]

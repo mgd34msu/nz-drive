@@ -1,0 +1,61 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Kismet/BlueprintFunctionLibrary.h"
+#include "NZLandscapeBuilder.generated.h"
+
+class ALandscape;
+class ULandscapeGrassType;
+class UMaterialExpression;
+class UMaterialExpressionLandscapeGrassOutput;
+class UMaterialInterface;
+class UStaticMesh;
+
+/**
+ * Automated 1:1 Real-World Southern New Zealand UE5 World Builder:
+ *  - Imports 16-bit PNG heightmaps at exact centimeter 1:1 metric scale
+ *  - Configures GPU LandscapeGrassType procedural alpine meadow carpets across all 231 km²
+ *  - Scatters organic alpine forest groves, silver ferns, shrubs & Otago schist boulders via HISM
+ */
+UCLASS()
+class NZDRIVE_API UNZLandscapeBuilder : public UBlueprintFunctionLibrary
+{
+	GENERATED_BODY()
+
+public:
+	UFUNCTION(BlueprintCallable, Category="NZDrive|WorldBuilder")
+	static ALandscape* ImportHeightmap16Bit(
+		UObject* WorldContextObject,
+		const FString& HeightmapPngPath,
+		FVector LocationCm,
+		FVector Scale,
+		UMaterialInterface* LandscapeMaterial
+	);
+
+	UFUNCTION(BlueprintCallable, Category="NZDrive|WorldBuilder")
+	static void ConfigureAlpineGrassType(
+		ULandscapeGrassType* GrassType,
+		const TArray<UStaticMesh*>& GrassMeshes,
+		const TArray<UStaticMesh*>& WildflowerMeshes,
+		const TArray<UStaticMesh*>& FernMeshes
+	);
+
+	UFUNCTION(BlueprintCallable, Category="NZDrive|WorldBuilder")
+	static void WireGrassOutput(
+		UMaterialExpressionLandscapeGrassOutput* GrassOutput,
+		ULandscapeGrassType* GrassType,
+		UMaterialExpression* DensityExpr
+	);
+
+	UFUNCTION(BlueprintCallable, Category="NZDrive|WorldBuilder")
+	static int32 PopulateAlpineBiome(
+		UObject* WorldContextObject,
+		const TArray<FVector>& FocusCentersCm,
+		const TArray<FVector>& RoadExclusionPointsCm,
+		float LakeElevCm,
+		const TArray<UStaticMesh*>& GrassMeshes,
+		const TArray<UStaticMesh*>& ShrubMeshes,
+		const TArray<UStaticMesh*>& TreeMeshes,
+		const TArray<UStaticMesh*>& BoulderMeshes
+	);
+};

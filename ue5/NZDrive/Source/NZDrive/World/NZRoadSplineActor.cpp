@@ -1,0 +1,524 @@
+#include "World/NZRoadSplineActor.h"
+#include "Landscape.h"
+#include "Components/SplineComponent.h"
+#include "Components/SplineMeshComponent.h"
+#include "Components/HierarchicalInstancedStaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/World.h"
+
+namespace
+{
+	struct FGlobalRoadSample
+	{
+		FVector2D Pos;
+		float HalfWidthCm;
+	};
+
+	constexpr float GClearanceCellCm = 2000.0f;
+	TMap<FIntPoint, TArray<FGlobalRoadSample>> GGlobalRoadHash;
+	TArray<FVector2D> GGlobalJunctions;
+
+	bool IsClearOfAllRoadsGlobal(float X, float Y, float ExtraMarginCm)
+	{
+		if (GGlobalRoadHash.Num() == 0) return true;
+		const int32 CX = FMath::FloorToInt(X / GClearanceCellCm);
+		const int32 CY = FMath::FloorToInt(Y / GClearanceCellCm);
+		for (int32 DY = -1; DY <= 1; ++DY)
+		{
+			for (int32 DX = -1; DX <= 1; ++DX)
+			{
+				if (const TArray<FGlobalRoadSample>* Bucket = GGlobalRoadHash.Find(FIntPoint(CX + DX, CY + DY)))
+				{
+					for (const FGlobalRoadSample& S : *Bucket)
+					{
+						const float MinD = S.HalfWidthCm + ExtraMarginCm;
+						const float dX = X - S.Pos.X;
+						const float dY = Y - S.Pos.Y;
+						if (dX * dX + dY * dY < MinD * MinD)
+						{
+							return false;
+						}
+					}
+				}
+			}
+		}
+		return true;
+	}
+
+	float DistToNearestJunctionCm(float X, float Y)
+	{
+		float BestSq = 1e16f;
+		for (const FVector2D& J : GGlobalJunctions)
+		{
+			const float dX = X - J.X;
+			const float dY = Y - J.Y;
+			const float D2 = dX * dX + dY * dY;
+			if (D2 < BestSq) BestSq = D2;
+		}
+		return FMath::Sqrt(BestSq);
+	}
+}
+
+void ANZRoadSplineActor::SetGlobalRoadClearanceData(
+	const TArray<FVector>& AllRoadCenterPtsCm,
+	const TArray<float>& AllRoadHalfWidthsCm,
+	const TArray<FVector>& AllJunctionCentersCm)
+{
+	GGlobalRoadHash.Empty();
+	GGlobalJunctions.Empty();
+	const int32 N = FMath::Min(AllRoadCenterPtsCm.Num(), AllRoadHalfWidthsCm.Num());
+	for (int32 i = 0; i < N; ++i)
+	{
+		const FVector& P = AllRoadCenterPtsCm[i];
+		const FIntPoint Key(FMath::FloorToInt(P.X / GClearanceCellCm), FMath::FloorToInt(P.Y / GClearanceCellCm));
+		GGlobalRoadHash.FindOrAdd(Key).Add(FGlobalRoadSample{ FVector2D(P.X, P.Y), AllRoadHalfWidthsCm[i] });
+	}
+	for (const FVector& J : AllJunctionCentersCm)
+	{
+		GGlobalJunctions.Add(FVector2D(J.X, J.Y));
+	}
+	UE_LOG(LogTemp, Log, TEXT("[NZRoadSpline] Registered global clearance grid: %d road samples, %d junctions!"), N, GGlobalJunctions.Num());
+}
+
+ANZRoadSplineActor::ANZRoadSplineActor()
+{
+	PrimaryActorTick.bCanEverTick = false;
+	RoadSpline = CreateDefaultSubobject<USplineComponent>(TEXT("RoadSpline"));
+	RoadSpline->SetMobility(EComponentMobility::Static);
+	SetRootComponent(RoadSpline);
+}
+
+void ANZRoadSplineActor::BuildRoadFromPoints(const TArray<FVector>& WorldPointsCm)
+{
+	if (WorldPointsCm.Num() < 2) return;
+
+	UWorld* World = GetWorld();
+	FCollisionQueryParams TraceParams(FName(TEXT("RoadSnap")), false);
+
+	auto ProbeLandscapeZ = [&](float X, float Y, float& OutZ) -> bool
+	{
+		if (!World) return false;
+		TArray<FHitResult> Hits;
+		if (World->LineTraceMultiByChannel(Hits, FVector(X, Y, 260000.0f), FVector(X, Y, 15000.0f), ECC_WorldStatic, TraceParams))
+		{
+			for (const FHitResult& Hit : Hits)
+			{
+				if (Hit.GetActor() && Hit.GetActor()->IsA<ALandscape>())
+				{
+					OutZ = Hit.ImpactPoint.Z;
+					return true;
+				}
+			}
+		}
+		return false;
+	};
+
+	// Build smooth civil-engineered spline points:
+	// - Bridges preserve exact engineered level/cambered span Z (+18cm deck clearance) so they NEVER dip into riverbeds!
+	// - Roundabouts share a single coplanar landscape elevation across the entire 360-deg ring!
+	// - Ground highways snap cleanly to the pre-carved DEM + 18cm with gentle vertical smoothing (endpoints pinned!).
+	TArray<FVector> Pts = WorldPointsCm;
+	if (bIsBridge)
+	{
+		float ZStart = Pts[0].Z;
+		float ZEnd = Pts.Last().Z;
+		if (ProbeLandscapeZ(Pts[0].X, Pts[0].Y, ZStart)) Pts[0].Z = ZStart + 18.0f;
+		if (ProbeLandscapeZ(Pts.Last().X, Pts.Last().Y, ZEnd)) Pts.Last().Z = ZEnd + 18.0f;
+		const int32 N = Pts.Num();
+		for (int32 i = 1; i < N - 1; ++i)
+		{
+			// Preserve engineered bridge elevation (+18cm), smoothly matching landscape abutments!
+			Pts[i].Z += 18.0f;
+		}
+	}
+	else if (bIsClosedLoop)
+	{
+		double SumZ = 0.0;
+		int32 CountZ = 0;
+		for (const FVector& P : Pts)
+		{
+			float GZ = P.Z;
+			if (ProbeLandscapeZ(P.X, P.Y, GZ))
+			{
+				SumZ += GZ;
+				++CountZ;
+			}
+		}
+		const float RingZ = (CountZ > 0) ? static_cast<float>(SumZ / CountZ) + 18.0f : (Pts[0].Z + 18.0f);
+		for (FVector& P : Pts)
+		{
+			P.Z = RingZ;
+		}
+	}
+	else
+	{
+		for (FVector& P : Pts)
+		{
+			float GZ = P.Z;
+			if (ProbeLandscapeZ(P.X, P.Y, GZ))
+			{
+				P.Z = GZ + 18.0f;
+			}
+			else
+			{
+				P.Z += 18.0f;
+			}
+		}
+		// Gentle 2-pass vertical smoothing along interior points (pins exact junction endpoints for 0.0cm seam step!)
+		for (int32 Pass = 0; Pass < 2 && Pts.Num() >= 4; ++Pass)
+		{
+			TArray<float> NewZ;
+			NewZ.SetNum(Pts.Num());
+			NewZ[0] = Pts[0].Z;
+			NewZ.Last() = Pts.Last().Z;
+			for (int32 i = 1; i < Pts.Num() - 1; ++i)
+			{
+				NewZ[i] = 0.20f * Pts[i - 1].Z + 0.60f * Pts[i].Z + 0.20f * Pts[i + 1].Z;
+			}
+			for (int32 i = 1; i < Pts.Num() - 1; ++i)
+			{
+				Pts[i].Z = NewZ[i];
+			}
+		}
+	}
+
+	RoadSpline->ClearSplinePoints(false);
+	for (const FVector& Pt : Pts)
+	{
+		RoadSpline->AddSplinePoint(Pt, ESplineCoordinateSpace::World, false);
+	}
+	RoadSpline->SetClosedLoop(bIsClosedLoop, false);
+	RoadSpline->UpdateSpline();
+
+	UStaticMesh* ActiveDeckMesh = (bIsBridge && BridgeDeckMesh) ? BridgeDeckMesh.Get() : RoadSegmentMesh.Get();
+	if (!ActiveDeckMesh) return;
+
+	const float TotalLen = RoadSpline->GetSplineLength();
+	if (TotalLen < 50.0f) return;
+
+	// Adaptive civil-engineering subdivision:
+	// - 3.2m segments on roundabouts for silky-smooth circular curves (ZERO polygon corners!)
+	// - 5.5m segments on curves & bridges, up to 10.5m on straightaways -> exact mathematical arcs!
+	TArray<float> SampleDists;
+	SampleDists.Add(0.0f);
+	float CurD = 0.0f;
+	while (CurD < TotalLen - 10.0f)
+	{
+		const FVector DirA = RoadSpline->GetDirectionAtDistanceAlongSpline(CurD, ESplineCoordinateSpace::World).GetSafeNormal2D();
+		const FVector DirB = RoadSpline->GetDirectionAtDistanceAlongSpline(FMath::Min(TotalLen, CurD + 700.0f), ESplineCoordinateSpace::World).GetSafeNormal2D();
+		const float BendDot = FVector::DotProduct(DirA, DirB);
+		float Step = 1050.0f;
+		if (bIsClosedLoop)
+		{
+			Step = 320.0f;
+		}
+		else if (BendDot < 0.996f)
+		{
+			Step = 480.0f;
+		}
+		else if (BendDot < 0.9992f || bIsBridge)
+		{
+			Step = 720.0f;
+		}
+		const float NextD = CurD + Step;
+		if (TotalLen - NextD < Step * 0.45f)
+		{
+			SampleDists.Add(TotalLen);
+			break;
+		}
+		SampleDists.Add(NextD);
+		CurD = NextD;
+	}
+	if (SampleDists.Last() < TotalLen - 1.0f)
+	{
+		SampleDists.Add(TotalLen);
+	}
+	const int32 NumSegs = SampleDists.Num() - 1;
+	if (NumSegs < 1) return;
+
+	// Compute real Waka Kotahi NZTA Highway Superelevation (progressive curve banking up to ±5.5 deg!)
+	// Smoothly zeroed within 24m of any junction, roundabout, or bridge so intersections stay 100% coplanar & flush!
+	TArray<float> SampleRolls;
+	SampleRolls.SetNumZeroed(SampleDists.Num());
+	if (!bIsClosedLoop && !bIsBridge && TotalLen > 3500.0f)
+	{
+		for (int32 i = 0; i < SampleDists.Num(); ++i)
+		{
+			const float D = SampleDists[i];
+			const FVector LocW = RoadSpline->GetLocationAtDistanceAlongSpline(D, ESplineCoordinateSpace::World);
+			const float JuncDist = DistToNearestJunctionCm(LocW.X, LocW.Y);
+			const float EndDist = FMath::Min(D, TotalLen - D);
+			const float Taper = FMath::Clamp((FMath::Min(JuncDist, EndDist) - 1400.0f) / 1400.0f, 0.0f, 1.0f);
+			if (Taper <= 0.01f) continue;
+
+			const float Look = 900.0f;
+			const FVector DPrev = RoadSpline->GetDirectionAtDistanceAlongSpline(FMath::Max(0.0f, D - Look), ESplineCoordinateSpace::World).GetSafeNormal2D();
+			const FVector DNext = RoadSpline->GetDirectionAtDistanceAlongSpline(FMath::Min(TotalLen, D + Look), ESplineCoordinateSpace::World).GetSafeNormal2D();
+			// UE5 left-handed XY: CrossZ > 0 means turning Right (+Y); bank inner (right) edge DOWN -> positive roll around +X!
+			const float CrossZ = DPrev.X * DNext.Y - DPrev.Y * DNext.X;
+			const float Curvature = CrossZ / (2.0f * Look); // rad / cm
+			// 5.5 deg max superelevation (0.096 rad) on tight ~100m radius alpine sweepers
+			const float TargetRoll = FMath::Clamp(Curvature * 950.0f, -0.096f, 0.096f) * Taper;
+			SampleRolls[i] = TargetRoll;
+		}
+		// Smooth spiral superelevation transition (4 passes -> zero sudden tilt!)
+		for (int32 Pass = 0; Pass < 4; ++Pass)
+		{
+			TArray<float> Sm = SampleRolls;
+			for (int32 i = 1; i < SampleRolls.Num() - 1; ++i)
+			{
+				Sm[i] = 0.25f * SampleRolls[i - 1] + 0.50f * SampleRolls[i] + 0.25f * SampleRolls[i + 1];
+			}
+			SampleRolls = MoveTemp(Sm);
+		}
+	}
+
+	const float WidthScale = (RoadWidthCm + 180.0f) / 100.0f;
+	const float CullDist = (RoadKind == TEXT("Highway")) ? 380000.0f : (RoadKind == TEXT("Secondary") ? 260000.0f : 150000.0f);
+	const bool bDoRails = bGenerateGuardrailsOnCurves && !bIsBridge && !bIsClosedLoop && GuardrailMesh && (RoadKind == TEXT("Highway") || RoadKind == TEXT("Secondary"));
+	const float HalfEdge = RoadWidthCm * 0.5f + 78.0f;
+
+	TArray<uint8> SideRailMask;
+	SideRailMask.SetNumZeroed(NumSegs);
+
+	for (int32 i = 0; i < NumSegs; ++i)
+	{
+		const float D0 = SampleDists[i];
+		const float D1 = SampleDists[i + 1];
+		const float SegLen = FMath::Max(20.0f, D1 - D0);
+
+		const FVector P0 = RoadSpline->GetLocationAtDistanceAlongSpline(D0, ESplineCoordinateSpace::Local);
+		const FVector P1 = RoadSpline->GetLocationAtDistanceAlongSpline(D1, ESplineCoordinateSpace::Local);
+		// EXACT arc-length cubic Hermite tangents -> mathematically smooth circular roundabouts & highway arcs!
+		const FVector Dir0L = RoadSpline->GetDirectionAtDistanceAlongSpline(D0, ESplineCoordinateSpace::Local);
+		const FVector Dir1L = RoadSpline->GetDirectionAtDistanceAlongSpline(D1, ESplineCoordinateSpace::Local);
+		const FVector T0 = Dir0L * SegLen;
+		const FVector T1 = Dir1L * SegLen;
+
+		USplineMeshComponent* Seg = NewObject<USplineMeshComponent>(this);
+		Seg->CreationMethod = EComponentCreationMethod::Instance;
+		Seg->SetMobility(EComponentMobility::Static);
+		Seg->SetStaticMesh(ActiveDeckMesh);
+		if (RoadMaterial)
+		{
+			Seg->SetMaterial(0, RoadMaterial);
+		}
+		if (bIsBridge && BridgeConcreteMaterial && ActiveDeckMesh->GetStaticMaterials().Num() > 1)
+		{
+			Seg->SetMaterial(1, BridgeConcreteMaterial);
+		}
+		Seg->SetForwardAxis(ESplineMeshAxis::X);
+		Seg->SetStartAndEnd(P0, T0, P1, T1, true);
+		Seg->SetStartScale(FVector2D(WidthScale, 1.0f));
+		Seg->SetEndScale(FVector2D(WidthScale, 1.0f));
+		Seg->SetStartRoll(SampleRolls[i], false);
+		Seg->SetEndRoll(SampleRolls[i + 1], true);
+		Seg->SetCastShadow(bIsBridge);
+		Seg->LDMaxDrawDistance = CullDist;
+		Seg->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
+		Seg->SetCollisionProfileName(TEXT("BlockAll"));
+		Seg->AttachToComponent(RoadSpline, FAttachmentTransformRules::KeepRelativeTransform);
+		AddInstanceComponent(Seg);
+		Seg->RegisterComponent();
+
+		// Drop-off-only W-beam steel guardrails (NEVER in intersections, NEVER overlapping adjacent roads, NEVER on bridges!)
+		if (bDoRails && (NumSegs >= 4) && (i > 0 && i < NumSegs - 1))
+		{
+			const float DMid = 0.5f * (D0 + D1);
+			const FVector MidW = RoadSpline->GetLocationAtDistanceAlongSpline(DMid, ESplineCoordinateSpace::World);
+			if (DistToNearestJunctionCm(MidW.X, MidW.Y) < 2200.0f) continue;
+
+			const FVector DirW = RoadSpline->GetDirectionAtDistanceAlongSpline(DMid, ESplineCoordinateSpace::World);
+			const FVector RightW = FVector::CrossProduct(FVector::UpVector, DirW).GetSafeNormal();
+			const float RoadTopZ = MidW.Z + 5.0f;
+
+			const FVector Dir0W = RoadSpline->GetDirectionAtDistanceAlongSpline(D0, ESplineCoordinateSpace::World).GetSafeNormal2D();
+			const FVector Dir1W = RoadSpline->GetDirectionAtDistanceAlongSpline(D1, ESplineCoordinateSpace::World).GetSafeNormal2D();
+			const float TurnDot = FVector::DotProduct(Dir0W, Dir1W);
+			const float CrossZ = Dir0W.X * Dir1W.Y - Dir0W.Y * Dir1W.X;
+
+			const FVector R0 = FVector::CrossProduct(FVector::UpVector, Dir0L).GetSafeNormal();
+			const FVector R1 = FVector::CrossProduct(FVector::UpVector, Dir1L).GetSafeNormal();
+
+			for (int32 sIdx = 0; sIdx < 2; ++sIdx)
+			{
+				const float Side = (sIdx == 0) ? -1.0f : 1.0f;
+				const FVector RailMidW = MidW + RightW * (HalfEdge * Side);
+				// Global multi-road clearance: NEVER place guardrail if it comes within 1.65m of ANY other lane!
+				if (!IsClearOfAllRoadsGlobal(RailMidW.X, RailMidW.Y, 65.0f)) continue;
+
+				const FVector ProbePt = MidW + RightW * (1200.0f * Side);
+				float ProbeZ = RoadTopZ;
+				const bool bHasDrop = ProbeLandscapeZ(ProbePt.X, ProbePt.Y, ProbeZ) && ((RoadTopZ - ProbeZ) > 145.0f);
+				const bool bOutsideSharpCurve = (TurnDot < 0.988f) && ((Side > 0.0f && CrossZ < 0.0f) || (Side < 0.0f && CrossZ > 0.0f));
+				if (bHasDrop || bOutsideSharpCurve)
+				{
+					SideRailMask[i] |= (1u << sIdx);
+					USplineMeshComponent* RailSeg = NewObject<USplineMeshComponent>(this);
+					RailSeg->CreationMethod = EComponentCreationMethod::Instance;
+					RailSeg->SetMobility(EComponentMobility::Static);
+					RailSeg->SetStaticMesh(GuardrailMesh);
+					RailSeg->SetForwardAxis(ESplineMeshAxis::X);
+					const FVector RP0 = P0 + R0 * (HalfEdge * Side) + FVector(0.0f, 0.0f, 66.0f);
+					const FVector RP1 = P1 + R1 * (HalfEdge * Side) + FVector(0.0f, 0.0f, 66.0f);
+					RailSeg->SetStartAndEnd(RP0, T0, RP1, T1, true);
+					RailSeg->SetStartScale(FVector2D(0.12f, 0.28f));
+					RailSeg->SetEndScale(FVector2D(0.12f, 0.28f));
+					RailSeg->SetCastShadow(false);
+					RailSeg->LDMaxDrawDistance = 36000.0f;
+					RailSeg->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+					RailSeg->AttachToComponent(RoadSpline, FAttachmentTransformRules::KeepRelativeTransform);
+					AddInstanceComponent(RailSeg);
+					RailSeg->RegisterComponent();
+				}
+			}
+		}
+	}
+
+	auto MakePropHISM = [&](UStaticMesh* Mesh, const TCHAR* Name, int32 EndCull, bool bShadow = false) -> UHierarchicalInstancedStaticMeshComponent*
+	{
+		if (!Mesh) return nullptr;
+		UHierarchicalInstancedStaticMeshComponent* H = NewObject<UHierarchicalInstancedStaticMeshComponent>(this, Name);
+		H->CreationMethod = EComponentCreationMethod::Instance;
+		H->SetMobility(EComponentMobility::Static);
+		H->SetStaticMesh(Mesh);
+		H->SetCastShadow(bShadow);
+		H->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		H->InstanceStartCullDistance = static_cast<int32>(EndCull * 0.72f);
+		H->InstanceEndCullDistance = EndCull;
+		H->AttachToComponent(RoadSpline, FAttachmentTransformRules::KeepRelativeTransform);
+		AddInstanceComponent(H);
+		H->RegisterComponent();
+		return H;
+	};
+
+	// Real Waka Kotahi NZ Concrete Bridge Piers spaced every 24m along river/gorge bridge spans!
+	if (bIsBridge && BridgePierMesh && TotalLen > 2400.0f)
+	{
+		auto* PierHISM = MakePropHISM(BridgePierMesh, TEXT("NZBridgePiersHISM"), 180000, true);
+		if (PierHISM && BridgeConcreteMaterial)
+		{
+			PierHISM->SetMaterial(0, BridgeConcreteMaterial);
+		}
+		const float PierStep = 2400.0f;
+		for (float D = 1800.0f; D < TotalLen - 1600.0f; D += PierStep)
+		{
+			const FVector LocW = RoadSpline->GetLocationAtDistanceAlongSpline(D, ESplineCoordinateSpace::World);
+			const FVector DirW = RoadSpline->GetDirectionAtDistanceAlongSpline(D, ESplineCoordinateSpace::World);
+			const FRotator PierRot(0.0f, DirW.Rotation().Yaw, 0.0f);
+			if (PierHISM)
+			{
+				PierHISM->AddInstance(FTransform(PierRot, LocW, FVector(1.0f, WidthScale / 9.4f, 1.0f)), true);
+			}
+		}
+	}
+
+	// Roadside Hardware (Guardrail Posts, Rural Open-Road Marker Posts, Sharp-Bend Curve Chevrons & Rural Paddock Fences)
+	// EVERY SINGLE INSTANCE is checked against the global multi-road spatial index & all junctions -> ZERO props EVER in any roadway!
+	if (bDoRails && NumSegs >= 4)
+	{
+		auto* PostHISM = MakePropHISM(GuardrailMesh, TEXT("GuardrailPostsHISM"), 32000);
+		auto* MarkerHISM = MakePropHISM(MarkerPostMesh ? MarkerPostMesh.Get() : GuardrailMesh.Get(), TEXT("NZMarkerPostsHISM"), 28000);
+		auto* ChevronHISM = MakePropHISM(ChevronSignMesh, TEXT("NZChevronSignsHISM"), 36000);
+		auto* FenceHISM = MakePropHISM(RuralFenceMesh, TEXT("NZRuralFencesHISM"), 34000);
+
+		const float PostStep = 400.0f;
+		const int32 PostCount = FMath::Min(900, FMath::FloorToInt(TotalLen / PostStep));
+		const bool bRuralOpenHighway = (SpeedLimitKph >= 80);
+
+		int32 SegCursor = 0;
+		for (int32 r = 0; r < PostCount; ++r)
+		{
+			const float Dist = r * PostStep;
+			while (SegCursor + 1 < NumSegs && SampleDists[SegCursor + 1] < Dist)
+			{
+				++SegCursor;
+			}
+			if (SegCursor <= 0 || SegCursor >= NumSegs - 1) continue;
+
+			const FVector LocW = RoadSpline->GetLocationAtDistanceAlongSpline(Dist, ESplineCoordinateSpace::World);
+			const float JuncDist = DistToNearestJunctionCm(LocW.X, LocW.Y);
+			if (JuncDist < 2200.0f) continue; // Keep all intersections & roundabout approaches 100% open & clean!
+
+			const FVector DirW = RoadSpline->GetDirectionAtDistanceAlongSpline(Dist, ESplineCoordinateSpace::World);
+			const FVector RightW = FVector::CrossProduct(FVector::UpVector, DirW).GetSafeNormal();
+			const FRotator UprightRot(0.0f, DirW.Rotation().Yaw, 0.0f);
+
+			const FVector DirNext = RoadSpline->GetDirectionAtDistanceAlongSpline(FMath::Min(TotalLen, Dist + 1400.0f), ESplineCoordinateSpace::World);
+			const float CurveDot = FVector::DotProduct(DirW.GetSafeNormal2D(), DirNext.GetSafeNormal2D());
+			const float CurveCross = DirW.X * DirNext.Y - DirW.Y * DirNext.X;
+
+			for (int32 sIdx = 0; sIdx < 2; ++sIdx)
+			{
+				const float Side = (sIdx == 0) ? -1.0f : 1.0f;
+				if ((SideRailMask[SegCursor] & (1u << sIdx)) != 0)
+				{
+					const FVector PostPos = LocW + RightW * ((HalfEdge + 10.0f) * Side) + FVector(0.0f, 0.0f, 30.0f);
+					if (PostHISM && IsClearOfAllRoadsGlobal(PostPos.X, PostPos.Y, 65.0f))
+					{
+						PostHISM->AddInstance(FTransform(UprightRot, PostPos, FVector(0.10f, 0.10f, 1.05f)), true);
+					}
+				}
+				else if (bRuralOpenHighway)
+				{
+					// Waka Kotahi NZ rural edge-marker guide posts ONLY on open 80-100 km/h rural shoulders,
+					// strictly clear of EVERY road in the map by >= OtherHalfWidth + 165cm!
+					if ((r % 12) == 0 && MarkerHISM)
+					{
+						const FVector MarkerPos = LocW + RightW * ((HalfEdge + 55.0f) * Side) + FVector(0.0f, 0.0f, 44.0f);
+						if (IsClearOfAllRoadsGlobal(MarkerPos.X, MarkerPos.Y, 125.0f))
+						{
+							MarkerHISM->AddInstance(FTransform(UprightRot, MarkerPos, FVector(0.05f, 0.11f, 0.92f)), true);
+						}
+					}
+
+					// Authentic NZ weathered timber rural paddock fence strictly on open flat rural valleys,
+					// >= 30m from every junction & >= 3.6m clear of every road in the map!
+					if (FenceHISM && JuncDist > 3000.0f && CurveDot > 0.994f && LocW.Z > 33500.0f && LocW.Z < 48000.0f)
+					{
+						const FVector FenceXY = LocW + RightW * ((HalfEdge + 340.0f) * Side);
+						const FVector NextLocW = RoadSpline->GetLocationAtDistanceAlongSpline(FMath::Min(TotalLen, Dist + PostStep), ESplineCoordinateSpace::World);
+						const FVector NextDirW = RoadSpline->GetDirectionAtDistanceAlongSpline(FMath::Min(TotalLen, Dist + PostStep), ESplineCoordinateSpace::World);
+						const FVector NextRightW = FVector::CrossProduct(FVector::UpVector, NextDirW).GetSafeNormal();
+						const FVector NextFenceXY = NextLocW + NextRightW * ((HalfEdge + 340.0f) * Side);
+						if (IsClearOfAllRoadsGlobal(FenceXY.X, FenceXY.Y, 340.0f) && IsClearOfAllRoadsGlobal(NextFenceXY.X, NextFenceXY.Y, 340.0f))
+						{
+							float GroundZ = LocW.Z;
+							float NextGroundZ = NextLocW.Z;
+							if (ProbeLandscapeZ(FenceXY.X, FenceXY.Y, GroundZ) && ProbeLandscapeZ(NextFenceXY.X, NextFenceXY.Y, NextGroundZ)
+								&& FMath::Abs(GroundZ - LocW.Z) < 42.0f && FMath::Abs(NextGroundZ - GroundZ) < 28.0f)
+							{
+								const FVector SpanVec(NextFenceXY.X - FenceXY.X, NextFenceXY.Y - FenceXY.Y, NextGroundZ - GroundZ);
+								const FVector MidPos(0.5f * (FenceXY.X + NextFenceXY.X), 0.5f * (FenceXY.Y + NextFenceXY.Y), 0.5f * (GroundZ + NextGroundZ) - 6.0f);
+								FRotator FenceRot = SpanVec.Rotation();
+								if (Side < 0.0f)
+								{
+									FenceRot.Yaw += 180.0f;
+									FenceRot.Pitch = -FenceRot.Pitch;
+								}
+								FenceRot.Roll = 0.0f;
+								FenceHISM->AddInstance(FTransform(FenceRot, MidPos, FVector(1.0f)), true);
+							}
+						}
+					}
+				}
+
+				// Iconic Waka Kotahi black-on-yellow NZ curve chevrons ONLY on genuinely sharp outer bends & clear of all lanes!
+				const bool bOutsideCurve = (CurveDot < 0.976f) && ((Side > 0.0f && CurveCross < 0.0f) || (Side < 0.0f && CurveCross > 0.0f));
+				if (bOutsideCurve && (r % 5) == 0 && ChevronHISM)
+				{
+					const FVector SignBase = LocW + RightW * ((HalfEdge + 72.0f) * Side);
+					if (IsClearOfAllRoadsGlobal(SignBase.X, SignBase.Y, 130.0f))
+					{
+						if (PostHISM)
+						{
+							PostHISM->AddInstance(FTransform(UprightRot, SignBase + FVector(0.0f, 0.0f, 74.0f), FVector(0.08f, 0.08f, 1.55f)), true);
+						}
+						const FRotator SignRot(0.0f, DirW.Rotation().Yaw + 90.0f, 0.0f);
+						ChevronHISM->AddInstance(FTransform(SignRot, SignBase + FVector(0.0f, 0.0f, 144.0f), FVector(0.66f, 0.05f, 0.66f)), true);
+					}
+				}
+			}
+		}
+	}
+}

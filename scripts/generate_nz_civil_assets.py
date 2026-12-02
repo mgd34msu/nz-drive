@@ -1,0 +1,616 @@
+#!/usr/bin/env python3
+"""
+NZ-DRIVE Waka Kotahi Civil Engineering, Road Signage & Southern NZ Architecture Asset Generator
+1. Authentic 512px Waka Kotahi (NZTA) Road Sign Textures:
+   - NZ_Sign_GiveWay     : Inverted white triangle with thick red border & bold 'GIVE WAY' (RG-6)
+   - NZ_Sign_Stop        : Red octagon with crisp white border & bold 'STOP' (RG-5)
+   - NZ_Sign_Speed50/60/80/100 : White circle with thick red ring & crisp black numerals (RS-1)
+   - NZ_Sign_Roundabout  : Yellow diamond with clockwise NZ left-hand-drive roundabout arrows (PW-26)
+   - NZ_Sign_Crossing    : Yellow diamond with pedestrian crossing symbol (PW-32)
+   - NZ_TrafficSignal    : 3-aspect vertical NZ signal lens housing (Red / Amber / Green)
+2. Authentic 3D Galvanized-Post Shaped NZ Sign Meshes (.OBJ, facing +X, pole buried -45cm..+220cm):
+   - SM_NZSign_Triangle.obj  (Give Way inverted triangle!)
+   - SM_NZSign_Octagon.obj   (Stop octagon!)
+   - SM_NZSign_Circle.obj    (Speed limit circle!)
+   - SM_NZSign_Diamond.obj   (Roundabout / Crossing warning diamond!)
+   - SM_NZTrafficSignal.obj  (NZ 3-aspect traffic light mast!)
+3. Waka Kotahi Roadway & Bridge Civil-Engineering Meshes (.OBJ):
+   - SM_RoadJunctionApron.obj : 32-sided crowned dark-asphalt junction apron welding Y-splits & T-junctions
+   - SM_RoundaboutIsland.obj  : Raised NZTA mountable concrete kerb ring + planted emerald central island
+   - SM_NZBridgeDeck.obj      : 2-lane NZ concrete highway bridge deck + raised kerbs + solid precast concrete parapets
+   - SM_NZBridgePier.obj      : Twin reinforced concrete circular piers + hammerhead crosshead beam
+4. Photorealistic 1K Southern NZ Architectural PBR Textures (Diffuse + Normal + ARM):
+   - NZ_AlpineWall_*          : Warm stained NZ cedar/plaster alpine chalet facade with recessed double-glazed windows
+   - NZ_CommercialFacade_*    : Modern Queenstown/Frankton stone, timber & glass commercial/hotel facade
+   - NZ_ColorsteelRoof_*      : Authentic dark charcoal-slate NZ corrugated Colorsteel roofing
+   - NZ_StoneFoundation_*     : Rugged Queenstown Central Otago schist stonework
+   - NZ_BridgeConcrete_*      : Weathered NZTA precast structural concrete
+"""
+
+import math
+import os
+import random
+import numpy as np
+from PIL import Image, ImageDraw, ImageFont
+
+REPO_ROOT = "/home/buzzkill/Projects/nz-drive"
+OUT_TEX = os.path.join(REPO_ROOT, "data", "assets", "aaa_generated", "textures")
+OUT_MESH = os.path.join(REPO_ROOT, "data", "assets", "aaa_generated", "meshes")
+os.makedirs(OUT_TEX, exist_ok=True)
+os.makedirs(OUT_MESH, exist_ok=True)
+
+
+def get_font(size):
+    for p in (
+        "/usr/share/fonts/TTF/DejaVuSans-Bold.ttf",
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+        "/usr/share/fonts/liberation/LiberationSans-Bold.ttf",
+        "/usr/share/fonts/noto/NotoSans-Bold.ttf",
+    ):
+        if os.path.exists(p):
+            try:
+                return ImageFont.truetype(p, size)
+            except Exception:
+                pass
+    return ImageFont.load_default()
+
+
+def draw_centered_text(draw, xy, text, font, fill):
+    bbox = draw.textbbox((0, 0), text, font=font)
+    tw, th = bbox[2] - bbox[0], bbox[3] - bbox[1]
+    draw.text((xy[0] - tw * 0.5 - bbox[0], xy[1] - th * 0.5 - bbox[1]), text, font=font, fill=fill)
+
+
+def generate_nzta_sign_textures():
+    S = 512
+
+    # 1. NZ GIVE WAY (RG-6: inverted white triangle with thick crimson-red border & black text)
+    img = Image.new("RGB", (S, S), (205, 22, 26))
+    d = ImageDraw.Draw(img)
+    d.polygon([(46, 36), (S - 46, 36), (S // 2, S - 46)], fill=(205, 22, 26))
+    d.polygon([(94, 72), (S - 94, 72), (S // 2, S - 102)], fill=(238, 240, 236))
+    draw_centered_text(d, (S // 2, 146), "GIVE", get_font(62), (22, 22, 24))
+    draw_centered_text(d, (S // 2, 212), "WAY", get_font(62), (22, 22, 24))
+    img.save(os.path.join(OUT_TEX, "NZ_Sign_GiveWay_512.png"))
+
+    # 2. NZ STOP (RG-5: crimson red octagon with white inset border & crisp white 'STOP')
+    img = Image.new("RGB", (S, S), (205, 20, 24))
+    d = ImageDraw.Draw(img)
+    oct_pts = []
+    for k in range(8):
+        ang = math.radians(22.5 + k * 45.0)
+        oct_pts.append((S * 0.5 + math.cos(ang) * 232, S * 0.5 + math.sin(ang) * 232))
+    d.polygon(oct_pts, outline=(240, 242, 238), fill=(202, 20, 24))
+    oct_in = [(S * 0.5 + math.cos(math.radians(22.5 + k * 45.0)) * 212, S * 0.5 + math.sin(math.radians(22.5 + k * 45.0)) * 212) for k in range(8)]
+    d.polygon(oct_in, outline=(242, 244, 240), width=14)
+    draw_centered_text(d, (S // 2, S // 2), "STOP", get_font(128), (244, 246, 242))
+    img.save(os.path.join(OUT_TEX, "NZ_Sign_Stop_512.png"))
+
+    # 3. NZ Speed Limit Signs (RS-1: 50, 60, 80, 100 km/h — crisp white disc, thick red ring, black bold digits)
+    for spd in (50, 60, 80, 100):
+        img = Image.new("RGB", (S, S), (238, 240, 236))
+        d = ImageDraw.Draw(img)
+        d.ellipse([16, 16, S - 16, S - 16], fill=(210, 22, 26))
+        d.ellipse([76, 76, S - 76, S - 76], fill=(242, 244, 240))
+        fsize = 165 if spd >= 100 else 210
+        draw_centered_text(d, (S // 2, S // 2 - 4), str(spd), get_font(fsize), (18, 18, 20))
+        img.save(os.path.join(OUT_TEX, f"NZ_Sign_Speed{spd}_512.png"))
+
+    # 4. NZ Roundabout Ahead (PW-26: golden yellow diamond with bold clockwise 3-arrow ring!)
+    img = Image.new("RGB", (S, S), (238, 180, 14))
+    d = ImageDraw.Draw(img)
+    d.rectangle([18, 18, S - 18, S - 18], outline=(20, 20, 22), width=16)
+    cx, cy, R = S // 2, S // 2, 128
+    d.arc([cx - R, cy - R, cx + R, cy + R], 0, 360, fill=(20, 20, 22), width=28)
+    for deg in (25, 145, 265):
+        a = math.radians(deg)
+        gx, gy = cx + math.cos(a) * R, cy + math.sin(a) * R
+        d.ellipse([gx - 22, gy - 22, gx + 22, gy + 22], fill=(238, 180, 14))
+        # Arrowhead pointing clockwise
+        a2 = math.radians(deg + 24)
+        ax, ay = cx + math.cos(a2) * R, cy + math.sin(a2) * R
+        tx, ty = -math.sin(a2), math.cos(a2)
+        rx, ry = math.cos(a2), math.sin(a2)
+        tip = (ax + tx * 28, ay + ty * 28)
+        b1 = (ax - tx * 22 + rx * 28, ay - ty * 22 + ry * 28)
+        b2 = (ax - tx * 22 - rx * 28, ay - ty * 22 - ry * 28)
+        d.polygon([tip, b1, b2], fill=(20, 20, 22))
+    img.save(os.path.join(OUT_TEX, "NZ_Sign_Roundabout_512.png"))
+
+    # 5. NZ Pedestrian Crossing Ahead (PW-32: golden yellow diamond with walking figure & zebra bars)
+    img = Image.new("RGB", (S, S), (238, 180, 14))
+    d = ImageDraw.Draw(img)
+    d.rectangle([18, 18, S - 18, S - 18], outline=(20, 20, 22), width=16)
+    # Stylized pedestrian silhouette
+    d.ellipse([232, 118, 280, 166], fill=(20, 20, 22))
+    d.line([(256, 170), (248, 275)], fill=(20, 20, 22), width=26)
+    d.line([(254, 192), (206, 250)], fill=(20, 20, 22), width=18)
+    d.line([(254, 192), (312, 238)], fill=(20, 20, 22), width=18)
+    d.line([(248, 270), (208, 360)], fill=(20, 20, 22), width=22)
+    d.line([(252, 270), (304, 358)], fill=(20, 20, 22), width=22)
+    for xb in (136, 210, 284, 358):
+        d.rectangle([xb, 378, xb + 36, 404], fill=(20, 20, 22))
+    img.save(os.path.join(OUT_TEX, "NZ_Sign_Crossing_512.png"))
+
+    # 6. NZ 3-Aspect Traffic Signal Housing (Dark matte housing + Red / Amber / Glowing Green LED lens!)
+    img = Image.new("RGB", (256, 512), (26, 28, 32))
+    d = ImageDraw.Draw(img)
+    d.rectangle([10, 10, 246, 502], outline=(48, 52, 56), width=8)
+    # Top Red (dim), Mid Amber (dim), Bottom Green (active bright!)
+    d.ellipse([54, 42, 202, 190], fill=(72, 18, 18), outline=(14, 14, 16), width=8)
+    d.ellipse([54, 182, 202, 330], fill=(78, 56, 12), outline=(14, 14, 16), width=8)
+    d.ellipse([54, 322, 202, 470], fill=(38, 228, 105), outline=(14, 14, 16), width=8)
+    img.save(os.path.join(OUT_TEX, "NZ_TrafficSignal_512.png"))
+    print("[NZCivil] Generated 9 authentic Waka Kotahi NZTA road sign textures!")
+
+
+def generate_nz_architecture_textures():
+    """Generate crisp 1K PBR Southern NZ Architectural Textures (Alpine Chalet, Commercial Facade, Colorsteel Roof, Schist Stone, Bridge Concrete)."""
+    rng = np.random.default_rng(44993)
+
+    def save_pbr_from_height(prefix, diff_rgb, height_f, rough_f, ao_f):
+        # Compute clean DirectX tangent normal map from height field
+        gx = np.roll(height_f, -1, axis=1) - np.roll(height_f, 1, axis=1)
+        gy = np.roll(height_f, -1, axis=0) - np.roll(height_f, 1, axis=0)
+        nz = np.ones_like(height_f)
+        nx = -gx * 2.4
+        ny = gy * 2.4
+        inv = 1.0 / np.sqrt(nx * nx + ny * ny + nz * nz + 1e-6)
+        nor = np.stack([
+            np.clip((nx * inv * 0.5 + 0.5) * 255.0, 0, 255),
+            np.clip((ny * inv * 0.5 + 0.5) * 255.0, 0, 255),
+            np.clip((nz * inv * 0.5 + 0.5) * 255.0, 0, 255),
+        ], axis=-1).astype(np.uint8)
+        arm = np.stack([
+            np.clip(ao_f * 255.0, 0, 255),
+            np.clip(rough_f * 255.0, 0, 255),
+            np.zeros_like(rough_f),
+        ], axis=-1).astype(np.uint8)
+        Image.fromarray(np.clip(diff_rgb, 0, 255).astype(np.uint8), "RGB").save(os.path.join(OUT_TEX, f"{prefix}_diff_1k.png"))
+        Image.fromarray(nor, "RGB").save(os.path.join(OUT_TEX, f"{prefix}_nor_dx_1k.png"))
+        Image.fromarray(arm, "RGB").save(os.path.join(OUT_TEX, f"{prefix}_arm_1k.png"))
+
+    S = 1024
+
+    # 1. NZ_AlpineWall: Warm Queenstown cedar weatherboard + dark architectural trim + recessed double-glazed windows!
+    y = np.arange(S)[:, None]
+    x = np.arange(S)[None, :]
+    board = (y % 42) / 42.0
+    grain = rng.normal(0.0, 4.5, (S, S))
+    wall_r = 148.0 - 20.0 * (board < 0.14) + grain * 0.8 + 8.0 * np.sin(x * 0.015 + y * 0.004)
+    wall_g = 128.0 - 18.0 * (board < 0.14) + grain * 0.7 + 6.0 * np.sin(x * 0.015)
+    wall_b = 104.0 - 16.0 * (board < 0.14) + grain * 0.6
+    diff = np.stack([wall_r, wall_g, wall_b], axis=-1)
+    hmap = 0.65 + 0.25 * board
+    rough = np.full((S, S), 0.78, dtype=np.float32)
+    ao = np.full((S, S), 0.94, dtype=np.float32) - 0.18 * (board < 0.12)
+
+    # Recessed dark-framed alpine windows (2 bays horizontally per 4.2m tile, 1 story vertically)
+    for wx0, wx1 in ((120, 400), (610, 890)):
+        wy0, wy1 = 210, 690
+        # Dark anodized aluminum window frame
+        diff[wy0 - 22:wy1 + 22, wx0 - 22:wx1 + 22] = [38, 42, 46]
+        hmap[wy0 - 22:wy1 + 22, wx0 - 22:wx1 + 22] = 0.35
+        rough[wy0 - 22:wy1 + 22, wx0 - 22:wx1 + 22] = 0.42
+        # Reflective dark sky-tinted double-glazed glass with subtle interior warmth
+        gy_w = np.linspace(0.0, 1.0, wy1 - wy0)[:, None]
+        diff[wy0:wy1, wx0:wx1, 0] = 32.0 + 28.0 * (1.0 - gy_w)
+        diff[wy0:wy1, wx0:wx1, 1] = 44.0 + 36.0 * (1.0 - gy_w)
+        diff[wy0:wy1, wx0:wx1, 2] = 58.0 + 48.0 * (1.0 - gy_w)
+        hmap[wy0:wy1, wx0:wx1] = 0.12
+        rough[wy0:wy1, wx0:wx1] = 0.08  # Crisp sky & Remarkables reflections in windows!
+        ao[wy0:wy1, wx0:wx1] = 0.85
+        # Mullion bar
+        mid_x = (wx0 + wx1) // 2
+        diff[wy0:wy1, mid_x - 8:mid_x + 8] = [42, 46, 50]
+        rough[wy0:wy1, mid_x - 8:mid_x + 8] = 0.45
+    save_pbr_from_height("NZ_AlpineWall", diff, hmap, rough, ao)
+
+    # 2. NZ_CommercialFacade: Modern Queenstown CBD / Frankton Five Mile architectural plaster, timber & large glass bays!
+    noise_c = rng.normal(0.0, 3.8, (S, S))
+    diff_c = np.stack([
+        176.0 + noise_c,
+        172.0 + noise_c,
+        164.0 + noise_c,
+    ], axis=-1)
+    hmap_c = np.full((S, S), 0.72, dtype=np.float32) + noise_c * 0.008
+    rough_c = np.full((S, S), 0.74, dtype=np.float32)
+    ao_c = np.full((S, S), 0.95, dtype=np.float32)
+    # Concrete floor slab band at top & bottom of each story
+    diff_c[:135, :] = [92, 95, 98]
+    diff_c[895:, :] = [74, 77, 80]
+    ao_c[135:155, :] = 0.65
+    # Wide modern commercial glazing panels
+    for wx0, wx1 in ((64, 468), (556, 960)):
+        wy0, wy1 = 195, 835
+        diff_c[wy0 - 18:wy1 + 18, wx0 - 18:wx1 + 18] = [36, 40, 45]
+        hmap_c[wy0 - 18:wy1 + 18, wx0 - 18:wx1 + 18] = 0.38
+        rough_c[wy0 - 18:wy1 + 18, wx0 - 18:wx1 + 18] = 0.38
+        gy_w = np.linspace(0.0, 1.0, wy1 - wy0)[:, None]
+        diff_c[wy0:wy1, wx0:wx1, 0] = 36.0 + 34.0 * (1.0 - gy_w)
+        diff_c[wy0:wy1, wx0:wx1, 1] = 48.0 + 44.0 * (1.0 - gy_w)
+        diff_c[wy0:wy1, wx0:wx1, 2] = 64.0 + 56.0 * (1.0 - gy_w)
+        hmap_c[wy0:wy1, wx0:wx1] = 0.10
+        rough_c[wy0:wy1, wx0:wx1] = 0.07
+        mid_x = (wx0 + wx1) // 2
+        diff_c[wy0:wy1, mid_x - 6:mid_x + 6] = [44, 48, 52]
+        rough_c[wy0:wy1, mid_x - 6:mid_x + 6] = 0.42
+    save_pbr_from_height("NZ_CommercialFacade", diff_c, hmap_c, rough_c, ao_c)
+
+    # 3. NZ_ColorsteelRoof: Iconic dark charcoal-slate NZ corrugated Colorsteel roofing (ribbed metal!)
+    rib = np.broadcast_to(0.5 + 0.5 * np.sin(x * (2.0 * math.pi / 24.0)), (S, S)).astype(np.float32)
+    n_r = rng.normal(0.0, 3.0, (S, S))
+    diff_r = np.stack([
+        52.0 + 14.0 * rib + n_r,
+        56.0 + 14.0 * rib + n_r,
+        62.0 + 15.0 * rib + n_r,
+    ], axis=-1)
+    hmap_r = 0.35 + 0.55 * rib
+    rough_r = np.full((S, S), 0.38, dtype=np.float32) + 0.08 * (1.0 - rib)
+    ao_r = 0.72 + 0.28 * rib
+    save_pbr_from_height("NZ_ColorsteelRoof", diff_r, hmap_r, rough_r, ao_r)
+
+    # 4. NZ_StoneFoundation: Rugged Central Otago grey-brown schist masonry blocks
+    row_i = y // 48
+    x_shift = (x + (row_i % 2) * 85) % 170
+    mortar = ((y % 48) < 5) | (x_shift < 5)
+    block_hash = ((row_i * 73 + ((x + (row_i % 2) * 85) // 170) * 137) % 19) / 19.0
+    n_s = rng.normal(0.0, 6.0, (S, S))
+    diff_s = np.stack([
+        np.where(mortar, 64.0, 92.0 + 34.0 * block_hash + n_s),
+        np.where(mortar, 63.0, 88.0 + 30.0 * block_hash + n_s),
+        np.where(mortar, 60.0, 82.0 + 26.0 * block_hash + n_s),
+    ], axis=-1)
+    hmap_s = np.where(mortar, 0.20, 0.75 + 0.15 * block_hash + n_s * 0.01)
+    rough_s = np.full((S, S), 0.86, dtype=np.float32)
+    ao_s = np.where(mortar, 0.45, 0.92).astype(np.float32)
+    save_pbr_from_height("NZ_StoneFoundation", diff_s, hmap_s, rough_s, ao_s)
+
+    # 5. NZ_BridgeConcrete: Weathered NZTA precast reinforced concrete (bridge barriers, kerbs, piers)
+    n_b = rng.normal(0.0, 5.5, (S, S))
+    streak = 8.0 * np.sin(x * 0.045) * np.exp(-y / 520.0)
+    seam = ((x % 256) < 4) | ((y % 256) < 4)
+    diff_b = np.stack([
+        np.where(seam, 118.0, 168.0 - streak + n_b),
+        np.where(seam, 116.0, 165.0 - streak + n_b),
+        np.where(seam, 112.0, 158.0 - streak + n_b),
+    ], axis=-1)
+    hmap_b = np.where(seam, 0.30, 0.72 + n_b * 0.012)
+    rough_b = np.full((S, S), 0.82, dtype=np.float32)
+    ao_b = np.where(seam, 0.55, 0.94).astype(np.float32)
+    save_pbr_from_height("NZ_BridgeConcrete", diff_b, hmap_b, rough_b, ao_b)
+    print("[NZCivil] Generated 5x 1K PBR Southern NZ architectural & bridge concrete textures!")
+
+
+def write_obj(path, verts, uvs, norms, groups):
+    with open(path, "w") as f:
+        f.write("# NZ-DRIVE Civil Engineering Mesh\n")
+        for x, y, z in verts:
+            f.write(f"v {x:.3f} {y:.3f} {z:.3f}\n")
+        for u, v in uvs:
+            f.write(f"vt {u:.5f} {v:.5f}\n")
+        for nx, ny, nz in norms:
+            f.write(f"vn {nx:.5f} {ny:.5f} {nz:.5f}\n")
+        total = 0
+        for gname, gfaces in groups:
+            if not gfaces:
+                continue
+            f.write(f"usemtl {gname}\n")
+            for a, b, c in gfaces:
+                f.write(f"f {a}/{a}/{a} {b}/{b}/{b} {c}/{c}/{c}\n")
+            total += len(gfaces)
+    print(f"[NZCivil] Wrote {os.path.basename(path)}: {len(verts)} verts, {total} tris")
+
+
+def add_cylinder(verts, uvs, norms, faces, cx, cy, z0, z1, r, n_sides=10):
+    base = len(verts) + 1
+    for iz, z in enumerate((z0, z1)):
+        for i in range(n_sides + 1):
+            a = (i / float(n_sides)) * 2.0 * math.pi
+            ca, sa = math.cos(a), math.sin(a)
+            verts.append((cx + ca * r, cy + sa * r, z))
+            uvs.append((i / float(n_sides), float(iz)))
+            norms.append((ca, sa, 0.0))
+    stride = n_sides + 1
+    for i in range(n_sides):
+        i00 = base + i
+        i10 = i00 + 1
+        i01 = i00 + stride
+        i11 = i01 + 1
+        faces.append((i00, i10, i11))
+        faces.append((i00, i11, i01))
+
+
+def add_box(verts, uvs, norms, faces, cx, cy, cz, sx, sy, sz):
+    hx, hy, hz = sx * 0.5, sy * 0.5, sz * 0.5
+    box_faces = [
+        ((0, 0, 1),  [(-hx, -hy, hz), (hx, -hy, hz), (hx, hy, hz), (-hx, hy, hz)]),
+        ((0, 0, -1), [(-hx, hy, -hz), (hx, hy, -hz), (hx, -hy, -hz), (-hx, -hy, -hz)]),
+        ((0, 1, 0),  [(-hx, hy, -hz), (-hx, hy, hz), (hx, hy, hz), (hx, hy, -hz)]),
+        ((0, -1, 0), [(hx, -hy, -hz), (hx, -hy, hz), (-hx, -hy, hz), (-hx, -hy, -hz)]),
+        ((1, 0, 0),  [(hx, hy, -hz), (hx, hy, hz), (hx, -hy, hz), (hx, -hy, -hz)]),
+        ((-1, 0, 0), [(-hx, -hy, -hz), (-hx, -hy, hz), (-hx, hy, hz), (-hx, hy, -hz)]),
+    ]
+    for (nx, ny, nz), pts in box_faces:
+        b = len(verts) + 1
+        for (px, py, pz), (u, v) in zip(pts, [(0, 0), (1, 0), (1, 1), (0, 1)]):
+            verts.append((cx + px, cy + py, cz + pz))
+            uvs.append((u, v))
+            norms.append((nx, ny, nz))
+        faces.append((b, b + 1, b + 2))
+        faces.append((b, b + 2, b + 3))
+
+
+def generate_shaped_sign_mesh(filename, shape="circle", radius_cm=42.0, center_z=215.0):
+    """Build authentic Waka Kotahi galvanized steel post (-45cm..center_z) + real shaped sign plate facing +X!"""
+    verts, uvs, norms = [], [], []
+    post_faces, plate_faces = [], []
+
+    # Galvanized steel post buried -45cm underground up to center_z - 6cm
+    add_cylinder(verts, uvs, norms, post_faces, -4.5, 0.0, -45.0, center_z - 4.0, 4.2, n_sides=8)
+
+    # Shaped sign plate (front face at x=+2.0 facing +X, back grey aluminum face at x=-1.5 facing -X)
+    if shape == "triangle":
+        # Inverted GIVE WAY equilateral triangle
+        pts2d = [
+            (-radius_cm * 1.10,  radius_cm * 0.92),
+            ( radius_cm * 1.10,  radius_cm * 0.92),
+            ( 0.0,              -radius_cm * 1.04),
+        ]
+    elif shape == "octagon":
+        pts2d = [(math.cos(math.radians(22.5 + k * 45.0)) * radius_cm, math.sin(math.radians(22.5 + k * 45.0)) * radius_cm) for k in range(8)]
+    elif shape == "diamond":
+        pts2d = [(0.0, radius_cm * 1.18), (radius_cm * 1.18, 0.0), (0.0, -radius_cm * 1.18), (-radius_cm * 1.18, 0.0)]
+    else:  # circle
+        pts2d = [(math.cos(k * 2.0 * math.pi / 20.0) * radius_cm, math.sin(k * 2.0 * math.pi / 20.0) * radius_cm) for k in range(20)]
+
+    # Map local (py, pz) onto UV [0..1] (note: facing +X in UE5 left-handed coords, looking at sign from +X: +Y is left, -Y is right!)
+    def uv_of(py, pz):
+        if shape == "diamond":
+            # Rotate 45 deg so square diamond texture maps cleanly to diamond corners!
+            u = 0.5 + (-py - pz) / (radius_cm * 2.36)
+            v = 0.5 + (pz - py) / (radius_cm * 2.36)
+            return (max(0.0, min(1.0, u)), max(0.0, min(1.0, v)))
+        scale = radius_cm * 2.15
+        u = 0.5 - py / scale
+        v = 0.5 + pz / scale
+        return (max(0.0, min(1.0, u)), max(0.0, min(1.0, v)))
+
+    # Front face (+X) — triangle fan around center
+    c_idx = len(verts) + 1
+    verts.append((2.0, 0.0, center_z))
+    uvs.append((0.5, 0.5))
+    norms.append((1.0, 0.0, 0.0))
+    ring_start = len(verts) + 1
+    for py, pz in pts2d:
+        verts.append((2.0, py, center_z + pz))
+        uvs.append(uv_of(py, pz))
+        norms.append((1.0, 0.0, 0.0))
+    n = len(pts2d)
+    for i in range(n):
+        plate_faces.append((c_idx, ring_start + i, ring_start + ((i + 1) % n)))
+
+    # Back aluminum backing face (-X)
+    bc_idx = len(verts) + 1
+    verts.append((-1.5, 0.0, center_z))
+    uvs.append((0.5, 0.5))
+    norms.append((-1.0, 0.0, 0.0))
+    bring_start = len(verts) + 1
+    for py, pz in pts2d:
+        verts.append((-1.5, py, center_z + pz))
+        uvs.append((0.5, 0.5))
+        norms.append((-1.0, 0.0, 0.0))
+    for i in range(n):
+        post_faces.append((bc_idx, bring_start + ((i + 1) % n), bring_start + i))
+
+    write_obj(os.path.join(OUT_MESH, filename), verts, uvs, norms, [("Mat_Post", post_faces), ("Mat_SignFace", plate_faces)])
+
+
+def generate_traffic_signal_mesh():
+    """Build authentic NZ 3-aspect vertical traffic signal mast (galvanized pole + visor housing facing +X)."""
+    verts, uvs, norms = [], [], []
+    post_faces, lens_faces = [], []
+    # Main vertical pole (-50cm..+340cm)
+    add_cylinder(verts, uvs, norms, post_faces, -10.0, 0.0, -50.0, 345.0, 7.5, n_sides=10)
+    # Signal housing box behind lens face
+    add_box(verts, uvs, norms, post_faces, 2.0, 0.0, 290.0, 24.0, 34.0, 96.0)
+    # Front 3-aspect lens plate facing +X
+    b = len(verts) + 1
+    verts.extend([
+        (14.6,  16.0, 243.0),
+        (14.6, -16.0, 243.0),
+        (14.6, -16.0, 337.0),
+        (14.6,  16.0, 337.0),
+    ])
+    uvs.extend([(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)])
+    norms.extend([(1.0, 0.0, 0.0)] * 4)
+    lens_faces.append((b, b + 1, b + 2))
+    lens_faces.append((b, b + 2, b + 3))
+    write_obj(os.path.join(OUT_MESH, "SM_NZTrafficSignal.obj"), verts, uvs, norms, [("Mat_Post", post_faces), ("Mat_SignalLens", lens_faces)])
+
+
+def generate_junction_apron_mesh():
+    """Smooth 32-sided crowned dark-asphalt circular junction apron (radius=100cm, center +5.2cm, buried rim -45cm)
+    welding Y-splits, T-junctions & roundabout throats seamlessly with ZERO grass wedges or bumps!"""
+    verts, uvs, norms, faces = [], [], [], []
+    rings = [
+        (0.0,    5.2, 0.0, 1.0),
+        (45.0,   4.4, 0.02, 0.999),
+        (82.0,   2.2, 0.06, 0.998),
+        (100.0, -2.0, 0.25, 0.968),
+        (114.0, -55.0, 0.72, 0.69),
+    ]
+    n_seg = 32
+    # Center vertex
+    verts.append((0.0, 0.0, 5.2))
+    uvs.append((0.5, 0.5))
+    norms.append((0.0, 0.0, 1.0))
+
+    for ri in range(1, len(rings)):
+        rad, z, nr, nz = rings[ri]
+        for s in range(n_seg):
+            a = (s / float(n_seg)) * 2.0 * math.pi
+            ca, sa = math.cos(a), math.sin(a)
+            verts.append((ca * rad, sa * rad, z))
+            uvs.append((0.5 + ca * (rad / 200.0), 0.5 + sa * (rad / 200.0)))
+            norms.append((ca * nr, sa * nr, nz))
+
+    # Inner fan
+    for s in range(n_seg):
+        i0 = 2 + s
+        i1 = 2 + ((s + 1) % n_seg)
+        faces.append((1, i0, i1))
+    # Outer rings
+    for ri in range(1, len(rings) - 1):
+        b0 = 2 + (ri - 1) * n_seg
+        b1 = 2 + ri * n_seg
+        for s in range(n_seg):
+            sn = (s + 1) % n_seg
+            faces.append((b0 + s, b1 + s, b1 + sn))
+            faces.append((b0 + s, b1 + sn, b0 + sn))
+
+    write_obj(os.path.join(OUT_MESH, "SM_RoadJunctionApron.obj"), verts, uvs, norms, [("Mat_AsphaltApron", faces)])
+
+
+def generate_roundabout_island_mesh():
+    """Authentic NZTA raised mountable concrete kerb apron + planted emerald central island dome (radius=100cm)."""
+    verts, uvs, norms = [], [], []
+    kerb_faces, grass_faces = [], []
+    n_seg = 36
+    # Concrete mountable kerb skirt & apron (rad 104cm -> 76cm)
+    kerb_rings = [
+        (106.0, -45.0, 0.85, 0.52),
+        (100.0,   4.0, 0.72, 0.69),
+        ( 93.0,  20.0, 0.25, 0.968),
+        ( 76.0,  26.0, 0.08, 0.996),
+    ]
+    base_k = len(verts) + 1
+    for ri, (rad, z, nr, nz) in enumerate(kerb_rings):
+        for s in range(n_seg):
+            a = (s / float(n_seg)) * 2.0 * math.pi
+            ca, sa = math.cos(a), math.sin(a)
+            verts.append((ca * rad, sa * rad, z))
+            uvs.append((s / float(n_seg) * 8.0, ri * 0.35))
+            norms.append((ca * nr, sa * nr, nz))
+    for ri in range(len(kerb_rings) - 1):
+        r0 = base_k + ri * n_seg
+        r1 = r0 + n_seg
+        for s in range(n_seg):
+            sn = (s + 1) % n_seg
+            kerb_faces.append((r0 + s, r0 + sn, r1 + sn))
+            kerb_faces.append((r0 + s, r1 + sn, r1 + s))
+
+    # Planted central emerald mound (rad 77cm -> 0cm, crowned +58cm)
+    c_idx = len(verts) + 1
+    verts.append((0.0, 0.0, 58.0))
+    uvs.append((0.5, 0.5))
+    norms.append((0.0, 0.0, 1.0))
+    g_rings = [
+        (38.0, 48.0, 0.14, 0.99),
+        (77.0, 26.0, 0.28, 0.96),
+    ]
+    base_g = len(verts) + 1
+    for ri, (rad, z, nr, nz) in enumerate(g_rings):
+        for s in range(n_seg):
+            a = (s / float(n_seg)) * 2.0 * math.pi
+            ca, sa = math.cos(a), math.sin(a)
+            verts.append((ca * rad, sa * rad, z))
+            uvs.append((0.5 + ca * (rad / 160.0), 0.5 + sa * (rad / 160.0)))
+            norms.append((ca * nr, sa * nr, nz))
+    for s in range(n_seg):
+        sn = (s + 1) % n_seg
+        grass_faces.append((c_idx, base_g + s, base_g + sn))
+    r0, r1 = base_g, base_g + n_seg
+    for s in range(n_seg):
+        sn = (s + 1) % n_seg
+        grass_faces.append((r0 + s, r1 + s, r1 + sn))
+        grass_faces.append((r0 + s, r1 + sn, r0 + sn))
+
+    write_obj(os.path.join(OUT_MESH, "SM_RoundaboutIsland.obj"), verts, uvs, norms, [("Mat_Concrete", kerb_faces), ("Mat_IslandGrass", grass_faces)])
+
+
+def generate_nz_bridge_deck_mesh():
+    """Authentic Waka Kotahi NZ 2-lane concrete highway bridge deck (X=-50..+50, Y normalized to WidthScale):
+    - Mat_Asphalt: Smooth 2-lane crowned carriageway (-41..+41)
+    - Mat_Concrete: Raised pedestrian/safety kerbs, solid precast NZ bridge barrier parapets (+92cm), and concrete box girder underside (-115cm)!"""
+    verts, uvs, norms = [], [], []
+    asph_faces, conc_faces = [], []
+
+    def extrude_profile(profile, face_list, x_steps=4):
+        n_p = len(profile)
+        base = len(verts) + 1
+        for ix in range(x_steps + 1):
+            u = ix / float(x_steps)
+            x = -50.0 + 100.0 * u
+            for y, z, v, ny, nz in profile:
+                verts.append((x, y, z))
+                uvs.append((u, 1.0 - v))
+                norms.append((0.0, ny, nz))
+        for ix in range(x_steps):
+            for ip in range(n_p - 1):
+                i00 = base + ix * n_p + ip
+                i10 = base + (ix + 1) * n_p + ip
+                i01 = base + ix * n_p + (ip + 1)
+                i11 = base + (ix + 1) * n_p + (ip + 1)
+                face_list.append((i00, i10, i11))
+                face_list.append((i00, i11, i01))
+
+    # 1. Asphalt carriageway surface (-41..+41)
+    asph_prof = [
+        (-41.5, 2.0, 0.08, -0.05, 0.999),
+        (-28.0, 3.8, 0.22, -0.03, 0.999),
+        (  0.0, 5.2, 0.50,  0.00, 1.000),
+        ( 28.0, 3.8, 0.78,  0.03, 0.999),
+        ( 41.5, 2.0, 0.92,  0.05, 0.999),
+    ]
+    extrude_profile(asph_prof, asph_faces, x_steps=4)
+
+    # 2. Left & Right raised concrete kerbs + solid Waka Kotahi Jersey-profile concrete bridge parapets!
+    for side in (-1.0, 1.0):
+        p = [
+            (41.5 * side,   2.0, 0.00, -side, 0.0),
+            (41.5 * side,  22.0, 0.12, -side, 0.0),
+            (48.0 * side,  24.0, 0.22,  0.0,  1.0),
+            (48.0 * side,  94.0, 0.52, -side, 0.0),
+            (53.5 * side,  94.0, 0.65,  0.0,  1.0),
+            (54.5 * side, -32.0, 0.92,  side, 0.0),
+            (46.0 * side, -110.0, 1.00, side * 0.5, -0.86),
+        ]
+        if side < 0:
+            p = list(reversed(p))
+        extrude_profile(p, conc_faces, x_steps=2)
+
+    # 3. Structural concrete box-girder underside soffit (-46..+46 at Z=-110cm)
+    soffit = [
+        ( 46.0, -110.0, 0.0, 0.0, -1.0),
+        (-46.0, -110.0, 1.0, 0.0, -1.0),
+    ]
+    extrude_profile(soffit, conc_faces, x_steps=1)
+
+    write_obj(os.path.join(OUT_MESH, "SM_NZBridgeDeck.obj"), verts, uvs, norms, [("Mat_Asphalt", asph_faces), ("Mat_Concrete", conc_faces)])
+
+
+def generate_nz_bridge_pier_mesh():
+    """Twin cylindrical reinforced concrete bridge piers + heavy crosshead beam (extends down to -18m into riverbeds!)."""
+    verts, uvs, norms, faces = [], [], [], []
+    # Crosshead cap beam right under bridge soffit (Z = -105..-205cm)
+    add_box(verts, uvs, norms, faces, 0.0, 0.0, -155.0, 145.0, 740.0, 105.0)
+    # Twin cylindrical reinforced concrete columns plunging 18m deep into the Kawarau / Shotover riverbeds!
+    add_cylinder(verts, uvs, norms, faces, 0.0, -230.0, -1850.0, -195.0, 58.0, n_sides=12)
+    add_cylinder(verts, uvs, norms, faces, 0.0,  230.0, -1850.0, -195.0, 58.0, n_sides=12)
+    write_obj(os.path.join(OUT_MESH, "SM_NZBridgePier.obj"), verts, uvs, norms, [("Mat_Concrete", faces)])
+
+
+if __name__ == "__main__":
+    generate_nzta_sign_textures()
+    generate_nz_architecture_textures()
+    generate_shaped_sign_mesh("SM_NZSign_Triangle.obj", shape="triangle", radius_cm=46.0, center_z=212.0)
+    generate_shaped_sign_mesh("SM_NZSign_Octagon.obj", shape="octagon", radius_cm=42.0, center_z=212.0)
+    generate_shaped_sign_mesh("SM_NZSign_Circle.obj", shape="circle", radius_cm=40.0, center_z=212.0)
+    generate_shaped_sign_mesh("SM_NZSign_Diamond.obj", shape="diamond", radius_cm=42.0, center_z=212.0)
+    generate_traffic_signal_mesh()
+    generate_junction_apron_mesh()
+    generate_roundabout_island_mesh()
+    generate_nz_bridge_deck_mesh()
+    generate_nz_bridge_pier_mesh()
+    print("[NZCivil] ALL Waka Kotahi NZTA signs, bridges, roundabouts, aprons & architectural assets complete!")

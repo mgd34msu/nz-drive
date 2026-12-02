@@ -1,0 +1,25 @@
+# Unreal Engine 5 generated/build artifacts
+ue5/*/Binaries/
+ue5/*/Intermediate/
+ue5/*/Saved/
+ue5/*/DerivedDataCache/
+ue5/*/.vs/
+ue5/*/.vscode/
+ue5/*/*.sln
+ue5/*/*.code-workspace
+
+# Large binary Unreal assets & downloaded/generated data caches
+ue5/*/Content/**/*.uasset
+ue5/*/Content/**/*.umap
+ue5/*/Content/NZData/*.png
+ue5/*/Content/NZData/*.jpg
+data/
+
+# Python virtualenvs & caches
+.venv/
+__pycache__/
+*.pyc
+
+# Verification screenshots & logs
+screenshots/
+*.log
