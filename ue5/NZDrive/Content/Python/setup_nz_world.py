@@ -2162,7 +2162,7 @@ def main():
     sun.light_component.set_editor_property("cast_cloud_shadows", False)  # +15 FPS on Radeon 760M!
     sun.light_component.set_editor_property("use_temperature", True)
     sun.light_component.set_editor_property("temperature", 5750.0)
-    sun.light_component.set_editor_property("dynamic_shadow_distance_movable_light", 22000.0)
+    sun.light_component.set_editor_property("dynamic_shadow_distance_movable_light", 15500.0)
     sun.light_component.set_editor_property("dynamic_shadow_cascades", 3)
     sun.light_component.set_editor_property("cascade_distribution_exponent", 3.0)
 
@@ -2474,7 +2474,7 @@ def main():
             smc.set_static_mesh(sm)
             if mt and len(sm.get_editor_property("static_materials")) > 1:
                 smc.set_material(1, mt)
-            smc.set_cast_shadow(True)
+            smc.set_cast_shadow(False)
             smc.set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION)
             smc.set_editor_property("ld_max_draw_distance", 42000.0)
             spawned_signs += 1

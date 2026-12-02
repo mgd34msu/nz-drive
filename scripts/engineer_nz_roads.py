@@ -486,7 +486,7 @@ def main():
                 r["points_cm"][end_i][2] = sp[2]
                 junction_clusters.append({
                     "x": sp[0], "y": sp[1], "z": sp[2],
-                    "radius_cm": min(float(r.get("width_cm", 760.0)) * 0.44 + 35.0, 410.0),
+                    "radius_cm": min(float(r.get("width_cm", 760.0)) * 0.34, 285.0),
                     "kind": "roundabout_throat"
                 })
 
@@ -517,7 +517,7 @@ def main():
                 pinned_z_map[(ri, side)] = shared_z
             junction_clusters.append({
                 "x": cx, "y": cy, "z": shared_z,
-                "radius_cm": min(max_w * 0.46 + 45.0, 475.0),
+                "radius_cm": min(max_w * 0.42 + 20.0, 405.0),
                 "kind": "intersection"
             })
 
@@ -556,7 +556,7 @@ def main():
                 pinned_z_map[(ri, side)] = pz
                 junction_clusters.append({
                     "x": px, "y": py, "z": pz,
-                    "radius_cm": min(mw * 0.46 + 40.0, 460.0),
+                    "radius_cm": min(mw * 0.42 + 15.0, 395.0),
                     "kind": "t_junction"
                 })
 
@@ -781,12 +781,12 @@ def main():
             val = int(round(32768.0 + (zf - orig_z) * (128.0 / sz)))
             out_u16[py][px] = max(0, min(65535, val))
 
-            # Grass mask: 255 on open dry meadow, 0 on roads/aprons (< 12.5m -> ZERO grass blades poking over white edge lines!), lakes, or alpine peaks (> 1180m)
+            # Grass mask: 255 on open dry meadow, 0 on roads/aprons (< 13.0m -> ZERO grass blades poking over white edge lines!), lakes, or alpine peaks (> 1180m)
             d_road = math.sqrt(road_dist_sq[py][px])
-            if d_road < 1250.0 or zf < lake_z + 90.0 or zf > 118000.0:
+            if d_road < 1300.0 or zf < lake_z + 90.0 or zf > 118000.0:
                 road_mask[py][px] = 0
-            elif d_road < 1350.0:
-                road_mask[py][px] = int(round(255.0 * (d_road - 1050.0) / 300.0))
+            elif d_road < 1550.0:
+                road_mask[py][px] = int(round(255.0 * (d_road - 1300.0) / 250.0))
             else:
                 road_mask[py][px] = 255
 
@@ -915,15 +915,15 @@ def main():
                     if bl > 0.1:
                         bx, by = bx / bl, by / bl
                         ep = da[4]
-                        # Center chevron 8.5m forward into the V-split between the two diverging branches!
-                        cx_g = ep[0] + bx * 850.0
-                        cy_g = ep[1] + by * 850.0
+                        # Center chevron 9.6m forward cleanly inside the V-split between the two diverging branches!
+                        cx_g = ep[0] + bx * 960.0
+                        cy_g = ep[1] + by * 960.0
                         cz_g = sample_final_z(cx_g, cy_g)
                         pavement_markings.append({
                             "kind": "GORE_CHEVRON",
                             "x": round(cx_g, 1), "y": round(cy_g, 1), "z": round(cz_g, 1),
                             "yaw_deg": round(math.degrees(math.atan2(by, bx)), 1),
-                            "scale_x": 1.0, "scale_y": 0.92,
+                            "scale_x": 0.86, "scale_y": 0.78,
                         })
 
     # 6c. Real-World OSM STOP Limit Bars & Pedestrian Zebra Crossings!
@@ -972,7 +972,7 @@ def main():
                         "kind": "ZEBRA",
                         "x": round(px, 1), "y": round(py, 1), "z": round(sample_final_z(px, py), 1),
                         "yaw_deg": round(math.degrees(math.atan2(uy, ux)), 1),
-                        "scale_x": 1.0, "scale_y": round(min(1.15, rw / 720.0), 2),
+                        "scale_x": 1.0, "scale_y": round(min(0.92, (rw * 0.76) / 720.0), 2),
                     })
             elif hw == "stop":
                 # Orient STOP bar toward nearest junction apron

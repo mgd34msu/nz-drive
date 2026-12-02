@@ -213,8 +213,8 @@ def main():
                 return True
         return False
 
-    # Tile grid: 700m x 700m spatial batches so CSM 220m shadow frustum ONLY renders 1-2 nearby tiles -> 35+ FPS in dense cities!
-    TILE_SIZE = 70000.0
+    # Tile grid: 1100m x 1100m sweet-spot batches (~100 clean tiles -> 2.5x fewer draw calls & tight CSM culling!)
+    TILE_SIZE = 110000.0
     tiles = {}  # (tx, ty) -> {"verts": [], "uvs": [], "norms": [], "groups": {mat: []}}
 
     def get_tile(tx, ty):
