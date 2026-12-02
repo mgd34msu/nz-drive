@@ -302,20 +302,17 @@ void ANZHorizonHUD::DrawHUD()
 	const FString GearStr = (Gear < 0) ? TEXT("R") : (Gear == 0 ? TEXT("N") : FString::FromInt(Gear));
 	DrawMotorsportString(Canvas, GearStr, GX - 0.5f * S, GY - 10.f * S, 12.f * S, 20.f * S, 2.8f * S, 2.4f * S, GearCol);
 
-	// Forza Horizon 5 Car Class & Assist Telemetry Strip right beneath the Tachometer!
+	// Clean original motorsport telemetry footer strip right beneath the Tachometer (NO knockoff PI badge!)
 	{
-		const float BarW = 214.f * S;
-		const float BarH = 26.f * S;
+		const float BarW = 204.f * S;
+		const float BarH = 22.f * S;
 		const float BarX = TachX - BarW * 0.5f;
-		const float BarY = TachY + DialSize * 0.485f + 4.f * S;
-		DrawRect(FLinearColor(0.03f, 0.038f, 0.052f, 0.86f), BarX, BarY, BarW, BarH);
-		// Crimson S1 Class Pill + White PI Box
-		DrawRect(FLinearColor(0.84f, 0.11f, 0.14f, 0.96f), BarX, BarY, 32.f * S, BarH);
-		DrawRect(FLinearColor(0.94f, 0.95f, 0.97f, 0.96f), BarX + 32.f * S, BarY, 38.f * S, BarH);
-		DrawText(TEXT("S1"), FLinearColor(1.f, 1.f, 1.f, 1.f), BarX + 7.f * S, BarY + 6.f * S, SmallFont, 0.95f * S);
-		DrawText(FString::Printf(TEXT("%d"), Spec.PIRating), FLinearColor(0.05f, 0.06f, 0.08f, 1.f), BarX + 37.f * S, BarY + 6.f * S, SmallFont, 0.95f * S);
-		DrawText(TEXT("ABS  TCS"), FLinearColor(0.76f, 0.84f, 0.92f, 0.92f), BarX + 144.f * S, BarY + 7.f * S, SmallFont, 0.82f * S);
-		DrawRect(FLinearColor(0.95f, 0.96f, 0.98f, 0.18f), BarX, BarY, BarW, 1.f * S);
+		const float BarY = TachY + DialSize * 0.485f + 5.f * S;
+		DrawRect(FLinearColor(0.03f, 0.038f, 0.052f, 0.78f), BarX, BarY, BarW, BarH);
+		DrawRect(FLinearColor(0.92f, 0.16f, 0.14f, 0.90f), BarX, BarY, 3.0f * S, BarH);
+		DrawText(TEXT("458 SPIDER"), FLinearColor(0.92f, 0.94f, 0.97f, 0.94f), BarX + 10.f * S, BarY + 4.5f * S, SmallFont, 0.80f * S);
+		DrawText(TEXT("TCS  ABS"), FLinearColor(0.62f, 0.74f, 0.84f, 0.86f), BarX + 140.f * S, BarY + 4.5f * S, SmallFont, 0.78f * S);
+		DrawRect(FLinearColor(0.95f, 0.96f, 0.98f, 0.16f), BarX, BarY, BarW, 1.f * S);
 	}
 
 	// =================================================================================================
@@ -382,6 +379,77 @@ void ANZHorizonHUD::DrawHUD()
 	else
 	{
 		DrawRect(FLinearColor(0.05f, 0.07f, 0.10f, 0.86f), MapLeft, MapTop, MapW, MapH);
+	}
+
+	// Draw 100% razor-sharp native 1080p VECTOR roads on top of smooth topographic+water GPS basemap (ZERO stair-stepped raster roads!)
+	{
+		const float HalfViewXCm = 52000.0f;
+		const float HalfViewYCm = HalfViewXCm * (MapH / MapW);
+		const FVector2D ViewCenter = CarXY + Fwd2D * (HalfViewYCm * 0.16f);
+		const float CmToPxX = (MapW * 0.5f) / HalfViewXCm;
+		const float CmToPxY = (MapH * 0.5f) / HalfViewYCm;
+		const float RMinX = MapLeft + 1.5f * S, RMaxX = MapLeft + MapW - 1.5f * S;
+		const float RMinY = MapTop + 1.5f * S,  RMaxY = MapTop + MapH - 1.5f * S;
+		const FBox2D ViewBox(ViewCenter - FVector2D(HalfViewXCm * 1.45f), ViewCenter + FVector2D(HalfViewXCm * 1.45f));
+
+		auto WorldToRect = [&](const FVector2D& Pt) -> FVector2D
+		{
+			const FVector2D Delta = Pt - ViewCenter;
+			return FVector2D(MapCX + FVector2D::DotProduct(Delta, Right2D) * CmToPxX,
+			                 MapCY - FVector2D::DotProduct(Delta, Fwd2D) * CmToPxY);
+		};
+		auto ClipToRect = [&](FVector2D& A, FVector2D& B) -> bool
+		{
+			auto OutCode = [&](const FVector2D& P) -> int32
+			{
+				int32 C = 0;
+				if (P.X < RMinX) C |= 1; else if (P.X > RMaxX) C |= 2;
+				if (P.Y < RMinY) C |= 4; else if (P.Y > RMaxY) C |= 8;
+				return C;
+			};
+			int32 C0 = OutCode(A), C1 = OutCode(B);
+			for (int32 Iter = 0; Iter < 8; ++Iter)
+			{
+				if ((C0 | C1) == 0) return true;
+				if ((C0 & C1) != 0) return false;
+				const int32 COut = C0 ? C0 : C1;
+				FVector2D P;
+				if (COut & 8)      { P.X = A.X + (B.X - A.X) * (RMaxY - A.Y) / (B.Y - A.Y); P.Y = RMaxY; }
+				else if (COut & 4) { P.X = A.X + (B.X - A.X) * (RMinY - A.Y) / (B.Y - A.Y); P.Y = RMinY; }
+				else if (COut & 2) { P.Y = A.Y + (B.Y - A.Y) * (RMaxX - A.X) / (B.X - A.X); P.X = RMaxX; }
+				else               { P.Y = A.Y + (B.Y - A.Y) * (RMinX - A.X) / (B.X - A.X); P.X = RMinX; }
+				if (COut == C0) { A = P; C0 = OutCode(A); } else { B = P; C1 = OutCode(B); }
+			}
+			return false;
+		};
+		// Pass 1: Dark charcoal road casing
+		for (const FNZMiniRoad& Road : MiniRoads)
+		{
+			if (!Road.Bounds.Intersect(ViewBox)) continue;
+			const float WCase = (Road.bIsHighway ? 7.0f : 4.2f) * S;
+			const FLinearColor CCol(0.02f, 0.028f, 0.04f, 0.88f);
+			for (int32 i = 0; i + 1 < Road.PointsCm.Num(); ++i)
+			{
+				FVector2D A = WorldToRect(Road.PointsCm[i]);
+				FVector2D B = WorldToRect(Road.PointsCm[i + 1]);
+				if (ClipToRect(A, B)) DrawThickSegment(Canvas, A, B, WCase, CCol);
+			}
+		}
+		// Pass 2: Crisp warm-amber State Highways & clean ivory local roads
+		for (const FNZMiniRoad& Road : MiniRoads)
+		{
+			if (!Road.Bounds.Intersect(ViewBox)) continue;
+			const float WFill = (Road.bIsHighway ? 4.4f : 2.3f) * S;
+			const FLinearColor FCol = Road.bIsHighway
+				? FLinearColor(0.95f, 0.74f, 0.28f, 0.96f)
+				: FLinearColor(0.84f, 0.88f, 0.92f, 0.88f);
+			for (int32 i = 0; i + 1 < Road.PointsCm.Num(); ++i)
+			{
+				FVector2D A = WorldToRect(Road.PointsCm[i]);
+				FVector2D B = WorldToRect(Road.PointsCm[i + 1]);
+				if (ClipToRect(A, B)) DrawThickSegment(Canvas, A, B, WFill, FCol);
+			}
+		}
 	}
 
 	// Crisp inner subtle top highlight & vignette bar

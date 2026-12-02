@@ -654,16 +654,22 @@ def generate_nz_bridge_deck_mesh():
             for a, b in rail_segs:
                 seg = [a, b] if side > 0 else [b, a]
                 extrude_profile(seg, steel_faces, x_steps=2)
-        # Galvanized steel vertical stanchion posts every 50cm in normalized spline segment
+        # Galvanized steel vertical stanchion posts + bolted baseplates every 50cm in normalized spline segment
         for px in (-25.0, 25.0):
             add_box(verts, uvs, norms, steel_faces, px, 51.0 * side, 88.0, 4.5, 3.8, 64.0)
+            add_box(verts, uvs, norms, steel_faces, px, 51.0 * side, 59.5, 9.5, 5.2, 3.0)
 
-    # 3. Structural concrete box-girder underside soffit (-46..+46 at Z=-115cm)
+    # 3. Structural precast concrete box-girder underside + twin longitudinal bridge I-beams & transverse diaphragm ribs!
     soffit = [
-        ( 46.0, -115.0, 0.0, 0.0, -1.0),
-        (-46.0, -115.0, 1.0, 0.0, -1.0),
+        ( 46.0, -96.0, 0.0, 0.0, -1.0),
+        (-46.0, -96.0, 1.0, 0.0, -1.0),
     ]
     extrude_profile(soffit, conc_faces, x_steps=1)
+    for gy in (-26.0, 26.0):
+        add_box(verts, uvs, norms, conc_faces, 0.0, gy, -126.0, 100.0, 12.0, 62.0)
+        add_box(verts, uvs, norms, conc_faces, 0.0, gy, -158.0, 100.0, 19.0, 14.0)
+    # Transverse precast cross-beam rib at each bridge spline segment boundary
+    add_box(verts, uvs, norms, conc_faces, 0.0, 0.0, -118.0, 14.0, 88.0, 46.0)
 
     write_obj(os.path.join(OUT_MESH, "SM_NZBridgeDeck.obj"), verts, uvs, norms, [
         ("Mat_Asphalt", asph_faces),
@@ -673,13 +679,17 @@ def generate_nz_bridge_deck_mesh():
 
 
 def generate_nz_bridge_pier_mesh():
-    """Twin cylindrical reinforced concrete bridge piers + heavy crosshead beam (extends down to -18m into riverbeds!)."""
+    """Twin heavy reinforced concrete bridge piers + chamfered hammerhead crosshead beam + stepped river cutwater plinths!"""
     verts, uvs, norms, faces = [], [], [], []
-    # Crosshead cap beam right under bridge soffit (Z = -105..-205cm)
-    add_box(verts, uvs, norms, faces, 0.0, 0.0, -155.0, 145.0, 740.0, 105.0)
-    # Twin cylindrical reinforced concrete columns plunging 18m deep into the Kawarau / Shotover riverbeds!
-    add_cylinder(verts, uvs, norms, faces, 0.0, -230.0, -1850.0, -195.0, 58.0, n_sides=12)
-    add_cylinder(verts, uvs, norms, faces, 0.0,  230.0, -1850.0, -195.0, 58.0, n_sides=12)
+    # Upper bearing plinths + heavy chamfered reinforced concrete hammerhead crosshead beam (Z = -135..-245cm)
+    add_box(verts, uvs, norms, faces, 0.0, 0.0, -190.0, 175.0, 820.0, 115.0)
+    add_box(verts, uvs, norms, faces, 0.0, -250.0, -128.0, 120.0, 130.0, 26.0)
+    add_box(verts, uvs, norms, faces, 0.0,  250.0, -128.0, 120.0, 130.0, 26.0)
+    # Twin sturdy reinforced concrete columns plunging 18m deep into the Kawarau / Shotover riverbeds!
+    add_cylinder(verts, uvs, norms, faces, 0.0, -245.0, -1850.0, -235.0, 74.0, n_sides=14)
+    add_cylinder(verts, uvs, norms, faces, 0.0,  245.0, -1850.0, -235.0, 74.0, n_sides=14)
+    # Intermediate horizontal pier tie-beam strut (classic NZTA seismic bridge pier frame!)
+    add_box(verts, uvs, norms, faces, 0.0, 0.0, -680.0, 115.0, 510.0, 85.0)
     write_obj(os.path.join(OUT_MESH, "SM_NZBridgePier.obj"), verts, uvs, norms, [("Mat_Concrete", faces)])
 
 

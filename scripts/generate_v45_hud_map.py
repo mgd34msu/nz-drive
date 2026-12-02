@@ -71,63 +71,12 @@ def generate_cartographic_world_map():
     g = np.where(shore_edge, g * 0.55 + 96.0, g)
     b = np.where(shore_edge, b * 0.55 + 124.0, b)
 
+    # Smooth topographic terrain + lakes/rivers ONLY (roads are drawn as razor-sharp native 1080p vectors in NZHorizonHUD.cpp!)
     img = Image.fromarray(np.stack([np.clip(r, 0, 255), np.clip(g, 0, 255), np.clip(b, 0, 255)], axis=-1).astype(np.uint8), "RGB")
-    draw = ImageDraw.Draw(img)
-
-    span_x = (W - 1) * sx
-    span_y = (H - 1) * sy
-
-    def w2px(x_cm, y_cm):
-        px = (x_cm - ox) / span_x * (MAP_S - 1)
-        py = (y_cm - oy) / span_y * (MAP_S - 1)
-        return (px, py)
-
-    # Draw real-world OSM building footprints (gives towns unmistakable urban GPS blocks!)
-    hism_path = os.path.join(NZDATA, "urban_buildings_hism.json")
-    if os.path.exists(hism_path):
-        with open(hism_path, "r") as f:
-            hdata = json.load(f)
-        for pname, insts in hdata.get("prefabs", {}).items():
-            for it in insts:
-                px, py = w2px(it["x"], it["y"])
-                rad = 2.0
-                draw.rectangle([px - rad, py - rad, px + rad, py + rad], fill=(68, 74, 82))
-
-    # Draw real-world multi-tier cased road network (dark charcoal casing + colored fill -> crisp Forza Horizon 5 GPS roads!)
-    eng_path = os.path.join(NZDATA, "roads_engineered.json")
-    if os.path.exists(eng_path):
-        with open(eng_path, "r") as f:
-            eng = json.load(f)
-        roads = eng.get("roads", [])
-        # Pass 1: Dark outer road casings
-        for r_obj in roads:
-            pts = [w2px(p[0], p[1]) for p in r_obj["points_cm"]]
-            if len(pts) < 2:
-                continue
-            if r_obj.get("closed_loop"):
-                pts.append(pts[0])
-            kind = r_obj.get("kind", "Tertiary")
-            w_case = 6 if kind == "Highway" else (5 if kind == "Secondary" else 4)
-            draw.line(pts, fill=(14, 17, 22), width=w_case, joint="curve")
-        # Pass 2: Crisp colored road fills (warm amber-gold State Highways, bright ivory Secondary, soft cool-grey local streets)
-        for r_obj in roads:
-            pts = [w2px(p[0], p[1]) for p in r_obj["points_cm"]]
-            if len(pts) < 2:
-                continue
-            if r_obj.get("closed_loop"):
-                pts.append(pts[0])
-            kind = r_obj.get("kind", "Tertiary")
-            if kind == "Highway":
-                fill_c, w_fill = (242, 188, 72), 4
-            elif kind == "Secondary":
-                fill_c, w_fill = (224, 228, 234), 3
-            else:
-                fill_c, w_fill = (162, 172, 184), 2
-            draw.line(pts, fill=fill_c, width=w_fill, joint="curve")
-
+    img = img.filter(ImageFilter.GaussianBlur(radius=0.8))
     out_path = os.path.join(OUT_TEX, "T_HUD_WorldMap_2k.png")
     img.save(out_path)
-    print(f"[v45] Generated 2048x2048 real cartographic GPS map -> {out_path}")
+    print(f"[v47] Generated clean anti-aliased 2048x2048 topographic+water GPS basemap -> {out_path}")
 
 
 def generate_embossed_plate_normal():

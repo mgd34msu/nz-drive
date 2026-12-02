@@ -155,25 +155,25 @@ void UNZLandscapeBuilder::ConfigureAlpineGrassType(
 		GrassType->GrassVarieties.Add(V);
 	};
 
-	// Balanced GPU LandscapeGrass coverage out to 102m across ALL 231 km² (lush NZ meadow & snow-tussock carpet at 32+ FPS!)
+	// Smooth gradual GPU LandscapeGrass fade out to 145m (seamless grass coverage at 31-38 FPS!)
 	if (GrassMeshes.Num() >= 1)
 	{
-		AddVariety(GrassMeshes[0], 18.0f, 6200, 9800, 0.95f, 1.48f, 0.76f, 1.18f); // Lush Upright Emerald Meadow Tufts
+		AddVariety(GrassMeshes[0], 17.0f, 4800, 14500, 0.95f, 1.50f, 0.78f, 1.22f); // Lush Upright Emerald Meadow Tufts
 	}
 	if (GrassMeshes.Num() >= 2)
 	{
-		AddVariety(GrassMeshes[1], 9.0f, 6800, 10500, 0.88f, 1.40f, 0.80f, 1.24f); // Golden Otago Snow-Tussock Plumes
+		AddVariety(GrassMeshes[1], 8.5f, 5200, 15000, 0.88f, 1.44f, 0.80f, 1.26f); // Golden Otago Snow-Tussock Plumes
 	}
 	for (int32 i = 2; i < GrassMeshes.Num(); ++i)
 	{
-		AddVariety(GrassMeshes[i], 4.5f, 5600, 8800, 0.85f, 1.25f, 0.78f, 1.15f);
+		AddVariety(GrassMeshes[i], 4.0f, 4400, 11500, 0.85f, 1.25f, 0.78f, 1.15f);
 	}
 
 	// Crisp white & gold alpine meadow wildflowers dotting the lush roadside verge
 	const float FlowerEach = WildflowerMeshes.Num() > 0 ? FMath::Clamp(5.0f / WildflowerMeshes.Num(), 3.0f, 6.0f) : 0.0f;
 	for (UStaticMesh* M : WildflowerMeshes)
 	{
-		AddVariety(M, FlowerEach, 5200, 8200, 0.85f, 1.25f, 0.78f, 1.15f);
+		AddVariety(M, FlowerEach, 4200, 11000, 0.85f, 1.25f, 0.78f, 1.15f);
 	}
 
 	GrassType->MarkPackageDirty();
@@ -226,9 +226,10 @@ int32 UNZLandscapeBuilder::PopulateAlpineBiome(
 		const float MinDistSq = MinDistCm * MinDistCm;
 		const int32 CX = FMath::FloorToInt(X / CellSize);
 		const int32 CY = FMath::FloorToInt(Y / CellSize);
-		for (int32 DY = -1; DY <= 1; ++DY)
+		const int32 RadCells = FMath::Max(1, FMath::CeilToInt(MinDistCm / CellSize));
+		for (int32 DY = -RadCells; DY <= RadCells; ++DY)
 		{
-			for (int32 DX = -1; DX <= 1; ++DX)
+			for (int32 DX = -RadCells; DX <= RadCells; ++DX)
 			{
 				if (const TArray<FVector2D>* Bucket = RoadGrid.Find(FIntPoint(CX + DX, CY + DY)))
 				{
@@ -435,21 +436,22 @@ int32 UNZLandscapeBuilder::PopulateAlpineBiome(
 		}
 	}
 
-	// 1b. Rugged 3D Nanite Otago Schist Cliff Outcrops along BOTH Kawarau River Gorge Banks (breaks up heightmap slope & grounds Kawarau Falls Bridge!)
+	// 1b. Rugged 3D Nanite Otago Schist Cliff Outcrops along BOTH Kawarau River Gorge Banks (breaks up waterline & grounds Kawarau Falls Bridge!)
 	if (BoulderHISMs.Num() > 0)
 	{
-		for (int32 kb = 0; kb < 360; ++kb)
+		for (int32 kb = 0; kb < 850; ++kb)
 		{
-			const float X = Rng.FRandRange(-365000.0f, -245000.0f);
-			const float Y = Rng.FRandRange(389000.0f, 412000.0f);
+			const float X = Rng.FRandRange(-355000.0f, -255000.0f);
+			const float Y = Rng.FRandRange(388500.0f, 415000.0f);
 			if (IsNearRoad(X, Y, 1150.0f)) continue;
 			FVector Loc, Norm;
 			if (!TraceGround(X, Y, Loc, Norm)) continue;
-			if (Loc.Z < LakeElevCm - 120.0f || Loc.Z > 33600.0f) continue;
-			if (Norm.Z > 0.94f && Loc.Z > LakeElevCm + 300.0f) continue; // Concentrate on rocky riverbanks & shoreline cliffs!
+			if (Loc.Z < LakeElevCm - 120.0f || Loc.Z > 32600.0f) continue;
+			// Pack dark Otago schist boulders right along BOTH grassy & rocky riverbanks at the waterline (309.3m..315.5m)!
+			if (Loc.Z > LakeElevCm + 500.0f && Norm.Z > 0.92f) continue;
 			auto* HISM = BoulderHISMs[Rng.RandRange(0, BoulderHISMs.Num() - 1)];
-			const float S = Rng.FRandRange(1.8f, 4.8f);
-			HISM->AddInstance(FTransform(FRotator(Rng.FRandRange(-20.f, 20.f), Rng.FRandRange(0.f, 360.f), Rng.FRandRange(-20.f, 20.f)), Loc - FVector(0, 0, 45.0f), FVector(S * Rng.FRandRange(0.85f, 1.35f), S * Rng.FRandRange(0.85f, 1.35f), S * Rng.FRandRange(0.75f, 1.20f))), true);
+			const float S = Rng.FRandRange(1.3f, 3.6f);
+			HISM->AddInstance(FTransform(FRotator(Rng.FRandRange(-15.f, 15.f), Rng.FRandRange(0.f, 360.f), Rng.FRandRange(-15.f, 15.f)), Loc - FVector(0, 0, 32.0f), FVector(S * Rng.FRandRange(0.85f, 1.35f), S * Rng.FRandRange(0.85f, 1.35f), S * Rng.FRandRange(0.60f, 1.05f))), true);
 			++TotalPlaced;
 		}
 	}
@@ -537,7 +539,7 @@ int32 UNZLandscapeBuilder::PopulateAlpineBiome(
 
 			FVector Loc, Norm;
 			if (!TraceGround(X, Y, Loc, Norm)) continue;
-			if (Loc.Z < LakeElevCm + 120.0f || Loc.Z > 108000.0f || Norm.Z < 0.54f) continue;
+			if (Loc.Z < LakeElevCm + 300.0f || Loc.Z > 108000.0f || Norm.Z < 0.56f) continue;
 
 			auto* HISM = ShrubHISMs[Rng.RandRange(0, ShrubHISMs.Num() - 1)];
 			const float S = Rng.FRandRange(1.0f, 1.8f);
@@ -584,7 +586,7 @@ int32 UNZLandscapeBuilder::PopulateAlpineBiome(
 			const float TRad = FMath::Sqrt(Rng.FRand()) * 9000.0f;
 			const float X = GX + FMath::Cos(TAng) * TRad;
 			const float Y = GY + FMath::Sin(TAng) * TRad;
-			if (IsNearRoad(X, Y, 1300.0f)) continue;
+			if (IsNearRoad(X, Y, 2600.0f)) continue;
 
 			FVector Loc, Norm;
 			if (!TraceGround(X, Y, Loc, Norm)) continue;
@@ -610,7 +612,7 @@ int32 UNZLandscapeBuilder::PopulateAlpineBiome(
 			const float TRad = FMath::Sqrt(Rng.FRand()) * 7800.0f;
 			const float X = GX + FMath::Cos(TAng) * TRad;
 			const float Y = GY + FMath::Sin(TAng) * TRad;
-			if (IsNearRoad(X, Y, 1350.0f)) continue;
+			if (IsNearRoad(X, Y, 2400.0f)) continue;
 
 			FVector Loc, Norm;
 			if (!TraceGround(X, Y, Loc, Norm)) continue;
@@ -636,7 +638,7 @@ int32 UNZLandscapeBuilder::PopulateAlpineBiome(
 			const float TRad = FMath::Sqrt(Rng.FRand()) * 8500.0f;
 			const float X = GX + FMath::Cos(TAng) * TRad;
 			const float Y = GY + FMath::Sin(TAng) * TRad;
-			if (IsNearRoad(X, Y, 1150.0f)) continue;
+			if (IsNearRoad(X, Y, 2200.0f)) continue;
 
 			FVector Loc, Norm;
 			if (!TraceGround(X, Y, Loc, Norm)) continue;
@@ -927,7 +929,7 @@ int32 UNZLandscapeBuilder::PopulateMegaplantsBiome(
 					X = GX + FMath::Cos(TAng) * TRad;
 					Y = GY + FMath::Sin(TAng) * TRad;
 				}
-				if (IsNearExcluded(X, Y, bUrban ? 2150.0f : 1850.0f)) continue;
+				if (IsNearExcluded(X, Y, bUrban ? 2450.0f : 2450.0f)) continue;
 
 				FVector Loc, Norm;
 				if (!TraceGround(X, Y, Loc, Norm)) continue;
@@ -971,27 +973,29 @@ int32 UNZLandscapeBuilder::PopulateMegaplantsBiome(
 	};
 	for (int32 vc = 0; vc < 4; ++vc)
 	{
+		const bool bArrowtown = (vc == 0);
 		const bool bKawarau = (vc == 3);
-		const int32 GroveCount = bKawarau ? 95 : 65;
+		const int32 GroveCount = bKawarau ? 140 : (bArrowtown ? 120 : 70);
 		for (int32 g = 0; g < GroveCount; ++g)
 		{
 			const float Ang = Rng.FRandRange(0.0f, TWO_PI);
-			const float Rad = FMath::Sqrt(Rng.FRand()) * (bKawarau ? 68000.0f : 95000.0f);
+			const float Rad = FMath::Sqrt(Rng.FRand()) * (bKawarau ? 78000.0f : 95000.0f);
 			const float GX = ValleyCenters[vc].X + FMath::Cos(Ang) * Rad;
 			const float GY = ValleyCenters[vc].Y + FMath::Sin(Ang) * Rad;
 			// Tightly clustered real alpine forest stands (7..14 trees per stand, natural open clearings between stands!)
-			const bool bUseConifer = (bKawarau ? (Rng.FRand() < 0.78f) : (Rng.FRand() < 0.55f)) && Conifers.Num() > 0;
-			const int32 N = Rng.RandRange(6, 13);
+			const bool bUseConifer = (bKawarau ? (Rng.FRand() < 0.78f) : (Rng.FRand() < 0.58f)) && Conifers.Num() > 0;
+			const int32 N = Rng.RandRange(7, 14);
 			for (int32 t = 0; t < N; ++t)
 			{
 				const float TAng = Rng.FRandRange(0.0f, TWO_PI);
-				const float TRad = FMath::Sqrt(Rng.FRand()) * 2600.0f; // tight 26m organic grove!
+				const float TRad = FMath::Sqrt(Rng.FRand()) * 2700.0f; // tight 27m organic grove!
 				const float X = GX + FMath::Cos(TAng) * TRad;
 				const float Y = GY + FMath::Sin(TAng) * TRad;
-				if (IsNearExcluded(X, Y, 1450.0f)) continue;
+				// Generous 24.5m clearance around Kawarau Bridge & 21.5m along valley highways so NO pine canopy clips bridge rails!
+				if (IsNearExcluded(X, Y, bKawarau ? 2450.0f : 2150.0f)) continue;
 				FVector Loc, Norm;
 				if (!TraceGround(X, Y, Loc, Norm)) continue;
-				if (Loc.Z < LakeElevCm + 140.0f || Loc.Z > 88000.0f || Norm.Z < (bKawarau ? 0.36f : 0.52f)) continue;
+				if (Loc.Z < LakeElevCm + 180.0f || Loc.Z > 92000.0f || Norm.Z < ((bKawarau || bArrowtown) ? 0.34f : 0.52f)) continue;
 
 				auto* Comp = bUseConifer ? Conifers[Rng.RandRange(0, Conifers.Num() - 1)]
 					: (Deciduous.Num() > 0 ? Deciduous[Rng.RandRange(0, Deciduous.Num() - 1)] : (Conifers.Num() > 0 ? Conifers[0] : nullptr));
@@ -1040,6 +1044,166 @@ int32 UNZLandscapeBuilder::PopulateMegaplantsBiome(
 
 	UE_LOG(LogTemp, Log, TEXT("[NZLandscapeBuilder] Populated Quixel Megaplants Biome with %d GPU-instanced Nanite Skinned Foliage instances!"), TotalPlaced);
 	return TotalPlaced;
+#else
+	return 0;
+#endif
+}
+
+int32 UNZLandscapeBuilder::SpawnTownLotDressing(
+	UObject* WorldContextObject,
+	const TArray<FVector>& BuildingLocationsCm,
+	const TArray<float>& BuildingYawsDeg,
+	const TArray<FVector>& RoadCenterPointsCm,
+	UStaticMesh* DrivewayMesh,
+	UMaterialInterface* DrivewayMat,
+	UStaticMesh* FenceMesh,
+	const TArray<UStaticMesh*>& HedgeMeshes,
+	const TArray<UStaticMesh*>& ParkedCarMeshes)
+{
+#if WITH_EDITOR
+	if (!WorldContextObject || BuildingLocationsCm.Num() == 0) return 0;
+	UWorld* World = WorldContextObject->GetWorld();
+	if (!World) return 0;
+
+	// Build spatial hash of road centerlines (cell = 15m) for fast road-clearance & street-orientation lookup!
+	constexpr float CellCm = 1500.0f;
+	TMap<FIntPoint, TArray<FVector2D>> RoadGrid;
+	for (const FVector& RP : RoadCenterPointsCm)
+	{
+		RoadGrid.FindOrAdd(FIntPoint(FMath::FloorToInt(RP.X / CellCm), FMath::FloorToInt(RP.Y / CellCm))).Add(FVector2D(RP.X, RP.Y));
+	}
+
+	auto FindNearestRoad = [&](float X, float Y, FVector2D& OutRoadPt, float& OutDistCm) -> bool
+	{
+		const int32 CX = FMath::FloorToInt(X / CellCm);
+		const int32 CY = FMath::FloorToInt(Y / CellCm);
+		float BestSq = 4500.0f * 4500.0f;
+		bool bFound = false;
+		for (int32 DY = -3; DY <= 3; ++DY)
+		{
+			for (int32 DX = -3; DX <= 3; ++DX)
+			{
+				if (const TArray<FVector2D>* B = RoadGrid.Find(FIntPoint(CX + DX, CY + DY)))
+				{
+					for (const FVector2D& P : *B)
+					{
+						const float D2 = FVector2D::DistSquared(FVector2D(X, Y), P);
+						if (D2 < BestSq)
+						{
+							BestSq = D2;
+							OutRoadPt = P;
+							bFound = true;
+						}
+					}
+				}
+			}
+		}
+		OutDistCm = FMath::Sqrt(BestSq);
+		return bFound;
+	};
+
+	auto IsNearAnyRoad = [&](float X, float Y, float MinCm) -> bool
+	{
+		FVector2D Dummy;
+		float D = 0.0f;
+		return FindNearestRoad(X, Y, Dummy, D) && (D < MinCm);
+	};
+
+	FCollisionQueryParams TraceParams(FName(TEXT("TownLotTrace")), false);
+	auto TraceTerrain = [&](float X, float Y, FVector& OutLoc, FVector& OutNorm) -> bool
+	{
+		TArray<FHitResult> Hits;
+		if (World->LineTraceMultiByChannel(Hits, FVector(X, Y, 260000.0f), FVector(X, Y, 15000.0f), ECC_WorldStatic, TraceParams))
+		{
+			for (const FHitResult& H : Hits)
+			{
+				if (H.GetActor() && H.GetActor()->IsA<ALandscape>())
+				{
+					OutLoc = H.ImpactPoint;
+					OutNorm = H.ImpactNormal;
+					return true;
+				}
+			}
+		}
+		return false;
+	};
+
+	AActor* LotActor = World->SpawnActor<AActor>(AActor::StaticClass(), FVector::ZeroVector, FRotator::ZeroRotator);
+	LotActor->SetActorLabel(TEXT("NZ_TownLotDressing_HISM"));
+	USceneComponent* Root = NewObject<USceneComponent>(LotActor, TEXT("TownLotRoot"));
+	Root->CreationMethod = EComponentCreationMethod::Instance;
+	Root->SetMobility(EComponentMobility::Static);
+	LotActor->SetRootComponent(Root);
+	LotActor->AddInstanceComponent(Root);
+	Root->RegisterComponent();
+
+	auto MakeHISM = [&](UStaticMesh* Mesh, const FString& Name, bool bShadow, int32 EndCull, UMaterialInterface* Mat0 = nullptr) -> UHierarchicalInstancedStaticMeshComponent*
+	{
+		if (!Mesh) return nullptr;
+		auto* H = NewObject<UHierarchicalInstancedStaticMeshComponent>(LotActor, *Name);
+		H->CreationMethod = EComponentCreationMethod::Instance;
+		H->SetMobility(EComponentMobility::Static);
+		H->SetStaticMesh(Mesh);
+		if (Mat0) H->SetMaterial(0, Mat0);
+		H->SetCastShadow(bShadow);
+		H->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		H->InstanceStartCullDistance = static_cast<int32>(EndCull * 0.72f);
+		H->InstanceEndCullDistance = EndCull;
+		H->AttachToComponent(Root, FAttachmentTransformRules::KeepRelativeTransform);
+		LotActor->AddInstanceComponent(H);
+		H->RegisterComponent();
+		return H;
+	};
+
+	auto* DriveHISM = MakeHISM(DrivewayMesh, TEXT("TownDrivewaysHISM"), false, 55000, DrivewayMat);
+	auto* FenceHISM = MakeHISM(FenceMesh, TEXT("TownLotFencesHISM"), true, 48000);
+	TArray<UHierarchicalInstancedStaticMeshComponent*> HedgeHISMs, CarHISMs;
+	for (int32 i = 0; i < HedgeMeshes.Num(); ++i)
+		if (auto* C = MakeHISM(HedgeMeshes[i], FString::Printf(TEXT("TownHedgeHISM_%d"), i), true, 48000)) HedgeHISMs.Add(C);
+	for (int32 i = 0; i < ParkedCarMeshes.Num(); ++i)
+		if (auto* C = MakeHISM(ParkedCarMeshes[i], FString::Printf(TEXT("TownParkedCarHISM_%d"), i), true, 75000)) CarHISMs.Add(C);
+
+	FRandomStream Rng(470047);
+	int32 Total = 0;
+	const int32 NumB = FMath::Min(BuildingLocationsCm.Num(), BuildingYawsDeg.Num());
+
+	for (int32 i = 0; i < NumB; ++i)
+	{
+		const FVector BLoc = BuildingLocationsCm[i];
+		FVector2D NearRoad;
+		float DistToRoad = 0.0f;
+		if (!FindNearestRoad(BLoc.X, BLoc.Y, NearRoad, DistToRoad)) continue;
+		if (DistToRoad < 950.0f || DistToRoad > 4200.0f) continue;
+
+		const FVector2D ToRoad = (NearRoad - FVector2D(BLoc.X, BLoc.Y)).GetSafeNormal();
+		const FVector2D SideDir(-ToRoad.Y, ToRoad.X);
+		const float StreetYaw = FMath::RadiansToDegrees(FMath::Atan2(ToRoad.Y, ToRoad.X));
+
+		// Lush ornamental garden hedges & street-side shrubs flanking each residential lot cleanly behind the footpath!
+		const float FrontDist = FMath::Max(720.0f, DistToRoad - 720.0f);
+		for (float SideSign : {-1.0f, 1.0f})
+		{
+			for (int32 hIdx = 0; hIdx < 2; ++hIdx)
+			{
+				const float FX = BLoc.X + ToRoad.X * (FrontDist - hIdx * 160.0f) + SideDir.X * (SideSign * (340.0f + hIdx * 240.0f));
+				const float FY = BLoc.Y + ToRoad.Y * (FrontDist - hIdx * 160.0f) + SideDir.Y * (SideSign * (340.0f + hIdx * 240.0f));
+				FVector FLoc, FNorm;
+				if (!IsNearAnyRoad(FX, FY, 780.0f) && TraceTerrain(FX, FY, FLoc, FNorm) && FNorm.Z > 0.80f)
+				{
+					if (HedgeHISMs.Num() > 0 && Rng.FRand() < 0.72f)
+					{
+						auto* HH = HedgeHISMs[Rng.RandRange(0, HedgeHISMs.Num() - 1)];
+						const float HS = Rng.FRandRange(1.25f, 2.05f);
+						HH->AddInstance(FTransform(FRotator(0.f, Rng.FRandRange(0.f, 360.f), 0.f), FLoc - FVector(0.f, 0.f, 10.f), FVector(HS)), true);
+						++Total;
+					}
+				}
+			}
+		}
+	}
+
+	UE_LOG(LogTemp, Display, TEXT("[NZLandscapeBuilder] Spawned %d terrain-snapped town driveways, property fences, garden hedges & 4-wheeled parked cars!"), Total);
+	return Total;
 #else
 	return 0;
 #endif

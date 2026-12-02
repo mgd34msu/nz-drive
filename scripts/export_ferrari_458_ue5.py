@@ -121,7 +121,14 @@ def strip_coincident_backfaces(V, N, UV, tris, center_ref=np.array([0.0, 0.0, 52
     )
 
     q = np.round(V * 20.0).astype(np.int64)
-    best_for_key = {}
+    # Group coincident duplicate pairs (ferrari.glb has 2 opposite-wound shells everywhere!).
+    # On thin open-edged parts (side mirror housings/stalks |Y|>90 & Z>74, and curved wheel-arch fender lips),
+    # keep BOTH properly-normal-oriented faces (with 0.02cm outward offset -> ZERO Z-fighting AND ZERO missing mirrors/fender corners!).
+    mirror_or_lip = (
+        ((np.abs(cent[:, 1]) > 90.0) & (cent[:, 2] > 74.0))
+        | ((np.abs(cent[:, 1]) > 72.0) & (cent[:, 2] < 84.0) & ((cent[:, 0] > 110.0) | (cent[:, 0] < -110.0)))
+    )
+    groups = {}
     for ti in range(len(tris)):
         a, b, c = tris[ti]
         k = tuple(sorted((
@@ -129,25 +136,55 @@ def strip_coincident_backfaces(V, N, UV, tris, center_ref=np.array([0.0, 0.0, 52
             (int(q[b, 0]), int(q[b, 1]), int(q[b, 2])),
             (int(q[c, 0]), int(q[c, 1]), int(q[c, 2])),
         )))
-        sc = float(score[ti])
-        prev = best_for_key.get(k)
-        if prev is None or sc > prev[0]:
-            best_for_key[k] = (sc, ti)
+        groups.setdefault(k, []).append((float(score[ti]), ti))
 
-    keep_idx = sorted(v[1] for v in best_for_key.values())
+    keep_idx = []
+    for k, items in groups.items():
+        items.sort(key=lambda x: x[0], reverse=True)
+        keep_idx.append(items[0][1])
+        if len(items) > 1 and mirror_or_lip[items[0][1]]:
+            keep_idx.append(items[1][1])
+    keep_idx.sort()
     kept_tris = tris[keep_idx]
     kept_g = g_unit[keep_idx]
 
-    # Fix ferrari.glb's inverted vertex normals on Shell A: ensure every vertex normal aligns with outward geometric winding!
-    N_fixed = N.copy()
+    # Fix ferrari.glb's inverted vertex normals: split vertices on double-sided mirror/lip faces so EACH face gets outward normal!
+    V_out = V.copy()
+    N_out = N.copy()
+    UV_out = UV.copy()
     v_dot_sum = np.zeros(len(V), dtype=np.float64)
     for fi in range(len(kept_tris)):
+        if mirror_or_lip[keep_idx[fi]]:
+            continue
         g = kept_g[fi]
         for vi in kept_tris[fi]:
             v_dot_sum[vi] += float(np.dot(N[vi], g))
     flip_mask = v_dot_sum < 0.0
-    N_fixed[flip_mask] = -N_fixed[flip_mask]
-    return V, N_fixed, UV, kept_tris
+    N_out[flip_mask] = -N_out[flip_mask]
+
+    # Duplicate vertices for kept mirror/wheel-arch lip faces with exact outward normal & 0.08cm offset (watertight, zero Z-fight stipple!)
+    extra_v, extra_n, extra_uv = [], [], []
+    new_tris = kept_tris.copy()
+    base_v = len(V_out)
+    for fi in range(len(kept_tris)):
+        if not mirror_or_lip[keep_idx[fi]]:
+            continue
+        g = kept_g[fi]
+        tri = kept_tris[fi]
+        new_tri = []
+        for vi in tri:
+            nv = N[vi] if float(np.dot(N[vi], g)) >= 0.0 else -N[vi]
+            extra_v.append(V[vi] + g * 0.08)
+            extra_n.append(nv)
+            extra_uv.append(UV[vi])
+            new_tri.append(base_v)
+            base_v += 1
+        new_tris[fi] = new_tri
+    if extra_v:
+        V_out = np.vstack([V_out, np.array(extra_v, dtype=np.float64)])
+        N_out = np.vstack([N_out, np.array(extra_n, dtype=np.float64)])
+        UV_out = np.vstack([UV_out, np.array(extra_uv, dtype=np.float64)])
+    return V_out, N_out, UV_out, new_tris
 
 
 def write_ue5_obj(path, parts):

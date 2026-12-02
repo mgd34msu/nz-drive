@@ -329,7 +329,7 @@ void ANZRoadSplineActor::BuildRoadFromPoints(const TArray<FVector>& WorldPointsC
 		{
 			SegMat = RoadRoundaboutMaterial;
 		}
-		else if (!bIsBridge && SegJuncDist < 1080.0f && RoadJunctionCleanMaterial)
+		else if (!bIsBridge && SegJuncDist < 620.0f && RoadJunctionCleanMaterial)
 		{
 			// Inside a junction, Y-split, or roundabout throat -> clean unmarked basalt asphalt (ZERO crossing white lines!)
 			SegMat = RoadJunctionCleanMaterial;
@@ -341,9 +341,9 @@ void ANZRoadSplineActor::BuildRoadFromPoints(const TArray<FVector>& WorldPointsC
 			else if (RoadOneWayDualMaterial)
 				SegMat = RoadOneWayDualMaterial;
 		}
-		else if (RoadNoPassMaterial && (bIsBridge || SegBendDot < 0.991f || SegJuncDist < 2800.0f))
+		else if (RoadNoPassMaterial && (bIsBridge || (RoadKind != TEXT("Tertiary") && (SegBendDot < 0.991f || SegJuncDist < 2800.0f)) || SegBendDot < 0.980f))
 		{
-			// Iconic New Zealand solid yellow no-overtaking centerline on blind curves, bridges & junction approaches!
+			// Iconic New Zealand solid yellow no-overtaking centerline on blind curves, bridges & highway junction approaches (consistent on urban streets!)
 			SegMat = RoadNoPassMaterial;
 		}
 
@@ -411,8 +411,9 @@ void ANZRoadSplineActor::BuildRoadFromPoints(const TArray<FVector>& WorldPointsC
 
 				const FVector ProbePt = MidW + RightW * (1200.0f * Side);
 				float ProbeZ = RoadTopZ;
-				const bool bHasDrop = ProbeLandscapeZ(ProbePt.X, ProbePt.Y, ProbeZ) && ((RoadTopZ - ProbeZ) > 145.0f);
-				const bool bOutsideSharpCurve = (TurnDot < 0.988f) && ((Side > 0.0f && CrossZ < 0.0f) || (Side < 0.0f && CrossZ > 0.0f));
+				// Strict cliff drop (> 310cm) or genuine hairpin outer bend -> eliminates stubby isolated barriers in gentle alpine meadows!
+				const bool bHasDrop = ProbeLandscapeZ(ProbePt.X, ProbePt.Y, ProbeZ) && ((RoadTopZ - ProbeZ) > 310.0f);
+				const bool bOutsideSharpCurve = (TurnDot < 0.976f) && ((Side > 0.0f && CrossZ < 0.0f) || (Side < 0.0f && CrossZ > 0.0f));
 				if (bHasDrop || bOutsideSharpCurve)
 				{
 					SideRailMask[i] |= (1u << sIdx);
@@ -420,6 +421,10 @@ void ANZRoadSplineActor::BuildRoadFromPoints(const TArray<FVector>& WorldPointsC
 					RailSeg->CreationMethod = EComponentCreationMethod::Instance;
 					RailSeg->SetMobility(EComponentMobility::Static);
 					RailSeg->SetStaticMesh(GuardrailMesh);
+					if (BridgeSteelMaterial)
+					{
+						RailSeg->SetMaterial(0, BridgeSteelMaterial);
+					}
 					RailSeg->SetForwardAxis(ESplineMeshAxis::X);
 					const FVector RP0 = P0 + R0 * (HalfEdge * Side) + FVector(0.0f, 0.0f, 66.0f);
 					const FVector RP1 = P1 + R1 * (HalfEdge * Side) + FVector(0.0f, 0.0f, 66.0f);
