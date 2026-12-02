@@ -23,7 +23,7 @@ ASSETS_FOLIAGE_DIR = os.path.join(REPO_ROOT, "data", "assets", "foliage")
 ASSETS_AAA_DIR = os.path.join(REPO_ROOT, "data", "assets", "aaa_generated")
 
 
-def import_obj_mesh(src_obj, dest_path, dest_name, disable_nanite=True):
+def import_obj_mesh(src_obj, dest_path, dest_name, disable_nanite=True, gen_collision=True, complex_as_simple=False):
     """Import a clean generated .OBJ StaticMesh (re-importing cleanly so mesh updates always take effect!)."""
     full = f"{dest_path}/{dest_name}"
     if unreal.EditorAssetLibrary.does_asset_exist(full):
@@ -41,7 +41,7 @@ def import_obj_mesh(src_obj, dest_path, dest_name, disable_nanite=True):
     opts.import_textures = False
     opts.import_as_skeletal = False
     opts.static_mesh_import_data.combine_meshes = True
-    opts.static_mesh_import_data.auto_generate_collision = True
+    opts.static_mesh_import_data.auto_generate_collision = bool(gen_collision)
     opts.static_mesh_import_data.convert_scene = False
     task.options = opts
     unreal.AssetToolsHelpers.get_asset_tools().import_asset_tasks([task])
@@ -55,6 +55,18 @@ def import_obj_mesh(src_obj, dest_path, dest_name, disable_nanite=True):
                 sm_sub.set_nanite_settings(sm, ns, apply_changes=True)
         except Exception:
             pass
+        if not gen_collision or complex_as_simple:
+            try:
+                sm_sub.remove_collisions(sm)
+            except Exception:
+                pass
+        if complex_as_simple:
+            try:
+                bs = sm.get_editor_property("body_setup")
+                if bs:
+                    bs.set_editor_property("collision_trace_flag", unreal.CollisionTraceFlag.CTF_USE_COMPLEX_AS_SIMPLE)
+            except Exception:
+                pass
         unreal.EditorAssetLibrary.save_loaded_asset(sm)
     return sm
 
@@ -1747,23 +1759,31 @@ def main():
                 m_obj.set_material(0, mat_obj)
                 unreal.EditorAssetLibrary.save_loaded_asset(m_obj)
 
-        import_obj_mesh(os.path.join(aaa_mesh_dir, "SM_RoadDeckBeveled.obj"), "/Game/Meshes", "SM_RoadDeckBeveled", disable_nanite=True)
-        fence_mesh = import_obj_mesh(os.path.join(aaa_mesh_dir, "SM_NZ_WoodenFence.obj"), "/Game/Meshes", "SM_NZ_WoodenFence", disable_nanite=True)
+        import_obj_mesh(os.path.join(aaa_mesh_dir, "SM_RoadDeckBeveled.obj"), "/Game/Meshes", "SM_RoadDeckBeveled", disable_nanite=True, gen_collision=False, complex_as_simple=True)
+        fence_mesh = import_obj_mesh(os.path.join(aaa_mesh_dir, "SM_NZ_WoodenFence.obj"), "/Game/Meshes", "SM_NZ_WoodenFence", disable_nanite=True, gen_collision=False)
         if fence_mesh:
             fence_mesh.set_material(0, mat_timber_fence)
             unreal.EditorAssetLibrary.save_loaded_asset(fence_mesh)
 
         # Waka Kotahi NZ Civil-Engineering Meshes (Bridges, Roundabout Islands, Junction Aprons) & Authentic Shaped Road Signs!
-        def import_pbr_arch_mat(mat_name, tex_prefix, metallic=0.04, tint=(1.0, 1.0, 1.0)):
+        def import_pbr_arch_mat(mat_name, tex_prefix, metallic=0.04, tint=(1.0, 1.0, 1.0), force_refresh=False):
+            if force_refresh:
+                for suf in ("diff_1k", "nor_dx_1k", "arm_1k"):
+                    old_ap = f"/Game/Textures/Arch1K/{tex_prefix}_{suf}"
+                    if unreal.EditorAssetLibrary.does_asset_exist(old_ap):
+                        unreal.EditorAssetLibrary.delete_asset(old_ap)
             td = import_texture(os.path.join(aaa_tex_dir, f"{tex_prefix}_diff_1k.png"), "/Game/Textures/Arch1K")
             tn = import_texture(os.path.join(aaa_tex_dir, f"{tex_prefix}_nor_dx_1k.png"), "/Game/Textures/Arch1K", is_normal=True)
             ta = import_texture(os.path.join(aaa_tex_dir, f"{tex_prefix}_arm_1k.png"), "/Game/Textures/Arch1K", is_linear=True)
             return build_textured_prop_material(mat_name, td, tn, ta, metallic=metallic, tint_rgb=tint)
 
         mat_concrete = import_pbr_arch_mat("M_NZ_BridgeConcrete", "NZ_BridgeConcrete", metallic=0.02, tint=(0.94, 0.94, 0.92))
-        mat_alpine_wall = import_pbr_arch_mat("M_NZ_AlpineWall", "NZ_AlpineWall", metallic=0.05, tint=(0.96, 0.95, 0.94))
-        mat_comm_wall = import_pbr_arch_mat("M_NZ_CommercialFacade", "NZ_CommercialFacade", metallic=0.10, tint=(0.96, 0.96, 0.96))
+        mat_alpine_wall = import_pbr_arch_mat("M_NZ_AlpineWall", "NZ_AlpineWall", metallic=0.05, tint=(0.96, 0.95, 0.94), force_refresh=True)
+        mat_otago_plaster = import_pbr_arch_mat("M_NZ_OtagoPlaster", "NZ_OtagoPlaster", metallic=0.04, tint=(0.98, 0.97, 0.95), force_refresh=True)
+        mat_charred_larch = import_pbr_arch_mat("M_NZ_CharredLarch", "NZ_CharredLarch", metallic=0.06, tint=(0.96, 0.96, 0.96), force_refresh=True)
+        mat_comm_wall = import_pbr_arch_mat("M_NZ_CommercialFacade", "NZ_CommercialFacade", metallic=0.10, tint=(0.96, 0.96, 0.96), force_refresh=True)
         mat_roof = import_pbr_arch_mat("M_NZ_ColorsteelRoof", "NZ_ColorsteelRoof", metallic=0.52, tint=(0.88, 0.90, 0.94))
+        mat_roof_zinc = import_pbr_arch_mat("M_NZ_RoofZinc", "NZ_RoofZinc", metallic=0.46, tint=(0.92, 0.94, 0.96), force_refresh=True)
         mat_stone_fnd = import_pbr_arch_mat("M_NZ_StoneFoundation", "NZ_StoneFoundation", metallic=0.02, tint=(0.86, 0.85, 0.82))
         mat_sign_post = build_textured_prop_material("M_NZ_SignPost", None, roughness=0.38, metallic=0.72, tint_rgb=(0.56, 0.58, 0.60))
         mat_island_grass = build_textured_prop_material("M_NZ_IslandGrass", None, roughness=0.88, metallic=0.0, tint_rgb=(0.075, 0.145, 0.032))
@@ -1794,7 +1814,15 @@ def main():
             "SM_NZSign_Diamond",
             "SM_NZTrafficSignal",
         ):
-            cm = import_obj_mesh(os.path.join(aaa_mesh_dir, f"{cname}.obj"), "/Game/Meshes", cname, disable_nanite=True)
+            is_civil = cname in ("SM_RoadJunctionApron", "SM_RoundaboutIsland", "SM_NZBridgeDeck", "SM_NZBridgePier")
+            cm = import_obj_mesh(
+                os.path.join(aaa_mesh_dir, f"{cname}.obj"),
+                "/Game/Meshes",
+                cname,
+                disable_nanite=True,
+                gen_collision=False,
+                complex_as_simple=is_civil,
+            )
             if not cm:
                 continue
             if cname == "SM_RoundaboutIsland":
@@ -1847,21 +1875,34 @@ def main():
         if phase == "asphalt":
             return
 
-    # === ATOMIC PHASE 2b: buildings (import ALL 62 real 1:1 OSM Southern NZ building district tiles!) ===
+    # === ATOMIC PHASE 2b: buildings (import ALL real 1:1 OSM Southern NZ building district tiles!) ===
     if phase in ("all", "buildings"):
         b_manifest = os.path.join(NZDATA_DIR, "buildings_tiles.json")
         if os.path.exists(b_manifest):
+            if unreal.EditorAssetLibrary.does_directory_exist("/Game/Buildings"):
+                for old_asset in unreal.EditorAssetLibrary.list_assets("/Game/Buildings", recursive=True):
+                    unreal.EditorAssetLibrary.delete_asset(old_asset)
             with open(b_manifest, "r") as f:
                 btiles = json.load(f)
             mat_map = {
                 "mat_alpinewall": unreal.EditorAssetLibrary.load_asset("/Game/Materials/M_NZ_AlpineWall"),
+                "mat_otagoplaster": unreal.EditorAssetLibrary.load_asset("/Game/Materials/M_NZ_OtagoPlaster"),
+                "mat_charredlarch": unreal.EditorAssetLibrary.load_asset("/Game/Materials/M_NZ_CharredLarch"),
                 "mat_commercialfacade": unreal.EditorAssetLibrary.load_asset("/Game/Materials/M_NZ_CommercialFacade"),
                 "mat_colorsteelroof": unreal.EditorAssetLibrary.load_asset("/Game/Materials/M_NZ_ColorsteelRoof"),
+                "mat_roofzinc": unreal.EditorAssetLibrary.load_asset("/Game/Materials/M_NZ_RoofZinc"),
                 "mat_stonefoundation": unreal.EditorAssetLibrary.load_asset("/Game/Materials/M_NZ_StoneFoundation"),
             }
             imported_b = 0
             for t in btiles:
-                sm = import_obj_mesh(t["obj_path"], "/Game/Buildings", t["mesh_name"], disable_nanite=True)
+                sm = import_obj_mesh(
+                    t["obj_path"],
+                    "/Game/Buildings",
+                    t["mesh_name"],
+                    disable_nanite=True,
+                    gen_collision=False,
+                    complex_as_simple=True,
+                )
                 if not sm:
                     continue
                 for idx, smat in enumerate(sm.get_editor_property("static_materials")):
@@ -2170,12 +2211,12 @@ def main():
             if r.get("closed_loop"):
                 spawned_rbs += 1
 
-        # Spawn ALL 101 seamless coplanar dark-asphalt Junction Aprons (eliminates every Y-split & T-junction grass wedge!)
+        # Spawn ALL seamless coplanar dark-asphalt Junction Aprons (flush 1.2cm below +23cm road deck!)
         if apron_mesh:
             for idx, ap in enumerate(aprons):
                 ap_actor = actor_sys.spawn_actor_from_class(
                     unreal.StaticMeshActor,
-                    unreal.Vector(ap["x"], ap["y"], ap["z"] + 17.6),
+                    unreal.Vector(ap["x"], ap["y"], ap["z"] + 21.8),
                 )
                 ap_actor.set_actor_label(f"NZ_JunctionApron_{idx}")
                 sc = ap["radius_cm"] / 100.0
@@ -2187,12 +2228,12 @@ def main():
                 smc.set_cast_shadow(False)
                 smc.set_collision_profile_name("BlockAll")
 
-        # Spawn ALL 5 raised NZTA Roundabout Central Islands (concrete mountable kerb + planted green dome!)
+        # Spawn ALL raised NZTA Roundabout Central Islands (concrete mountable kerb + planted green dome!)
         if island_mesh:
             for idx, isl in enumerate(islands):
                 isl_actor = actor_sys.spawn_actor_from_class(
                     unreal.StaticMeshActor,
-                    unreal.Vector(isl["x"], isl["y"], isl["z"] + 18.0),
+                    unreal.Vector(isl["x"], isl["y"], isl["z"] + 23.0),
                 )
                 isl_actor.set_actor_label(f"NZ_RoundaboutIsland_{isl['name']}_{idx}")
                 sc = isl["radius_cm"] / 100.0
@@ -2229,10 +2270,11 @@ def main():
             if not pair or not pair[0]:
                 continue
             sm, mt = pair
+            # NOTE: UE5 Python unreal.Rotator takes (roll, pitch, yaw) — use keyword args so signs stand 100% plumb vertical facing traffic!
             sa = actor_sys.spawn_actor_from_class(
                 unreal.StaticMeshActor,
                 unreal.Vector(s["x"], s["y"], s["z"]),
-                unreal.Rotator(0.0, s["yaw_deg"], 0.0),
+                unreal.Rotator(roll=0.0, pitch=0.0, yaw=s["yaw_deg"]),
             )
             sa.set_actor_label(f"NZSign_{s['kind']}_{idx}")
             smc = sa.static_mesh_component
@@ -2266,10 +2308,21 @@ def main():
             smc.set_static_mesh(bm)
             smc.set_cast_shadow(True)
             smc.set_collision_profile_name("BlockAll")
-            smc.set_editor_property("ld_max_draw_distance", 650000.0)
+            smc.set_editor_property("ld_max_draw_distance", 220000.0)
+            try:
+                smc.set_editor_property("affect_distance_field_lighting", False)
+            except Exception:
+                pass
             spawned_btiles += 1
             total_blds += t["building_count"]
         unreal.log(f"[NZDrive] Spawned {spawned_btiles} district tiles containing {total_blds:,} REAL 1:1 OSM Southern NZ 3D buildings!")
+
+    # Exclude all real 1:1 building footprints from tree placement so NO Douglas Fir spawns inside a house or shopping center!
+    b_excl_path = os.path.join(NZDATA_DIR, "buildings_excl.json")
+    if os.path.exists(b_excl_path):
+        with open(b_excl_path, "r") as f:
+            for bx, by, bz in json.load(f):
+                road_excl_pts.append(unreal.Vector(bx, by, bz))
 
     # 8. Populate Map-Wide Douglas Fir Forests, Razor-Close Roadside Meadow Verges, Silver Ferns & Otago Schist Boulders!
     spawns = manifest["spawn_points"]
@@ -2293,7 +2346,7 @@ def main():
     ps = actor_sys.spawn_actor_from_class(
         unreal.PlayerStart,
         unreal.Vector(loc[0], loc[1], loc[2] + 140.0),
-        unreal.Rotator(0.0, hero_sp["yaw_deg"], 0.0),
+        unreal.Rotator(roll=0.0, pitch=0.0, yaw=hero_sp["yaw_deg"]),
     )
     ps.set_actor_label(f"PlayerStart_{hero_sp['name']}")
 

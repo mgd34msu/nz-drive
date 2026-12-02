@@ -172,64 +172,114 @@ def generate_nz_architecture_textures():
 
     S = 1024
 
-    # 1. NZ_AlpineWall: Warm Queenstown cedar weatherboard + dark architectural trim + recessed double-glazed windows!
+    # 1. NZ_AlpineWall: Warm Queenstown stained cedar weatherboard + crisp bronze-framed windows & subtle warm depth!
     y = np.arange(S)[:, None]
     x = np.arange(S)[None, :]
-    board = (y % 42) / 42.0
-    grain = rng.normal(0.0, 4.5, (S, S))
-    wall_r = 148.0 - 20.0 * (board < 0.14) + grain * 0.8 + 8.0 * np.sin(x * 0.015 + y * 0.004)
-    wall_g = 128.0 - 18.0 * (board < 0.14) + grain * 0.7 + 6.0 * np.sin(x * 0.015)
-    wall_b = 104.0 - 16.0 * (board < 0.14) + grain * 0.6
+    board = (y % 40) / 40.0
+    grain = rng.normal(0.0, 4.2, (S, S))
+    wall_r = 128.0 - 22.0 * (board < 0.14) + grain * 0.8 + 7.0 * np.sin(x * 0.015 + y * 0.004)
+    wall_g = 96.0 - 17.0 * (board < 0.14) + grain * 0.7 + 5.0 * np.sin(x * 0.015)
+    wall_b = 68.0 - 13.0 * (board < 0.14) + grain * 0.5
     diff = np.stack([wall_r, wall_g, wall_b], axis=-1)
-    hmap = 0.65 + 0.25 * board
-    rough = np.full((S, S), 0.78, dtype=np.float32)
-    ao = np.full((S, S), 0.94, dtype=np.float32) - 0.18 * (board < 0.12)
+    hmap = np.broadcast_to(0.65 + 0.25 * board, (S, S)).astype(np.float32).copy()
+    rough = np.full((S, S), 0.76, dtype=np.float32)
+    ao = np.broadcast_to(0.94 - 0.20 * (board < 0.12), (S, S)).astype(np.float32).copy()
 
-    # Recessed dark-framed alpine windows (2 bays horizontally per 4.2m tile, 1 story vertically)
-    for wx0, wx1 in ((120, 400), (610, 890)):
-        wy0, wy1 = 210, 690
-        # Dark anodized aluminum window frame
-        diff[wy0 - 22:wy1 + 22, wx0 - 22:wx1 + 22] = [38, 42, 46]
-        hmap[wy0 - 22:wy1 + 22, wx0 - 22:wx1 + 22] = 0.35
-        rough[wy0 - 22:wy1 + 22, wx0 - 22:wx1 + 22] = 0.42
-        # Reflective dark sky-tinted double-glazed glass with subtle interior warmth
+    # Recessed dark-framed alpine windows (spaced naturally with wide wall piers!)
+    for wx0, wx1 in ((130, 390), (630, 890)):
+        wy0, wy1 = 230, 670
+        diff[wy0 - 20:wy1 + 20, wx0 - 20:wx1 + 20] = [34, 37, 41]
+        hmap[wy0 - 20:wy1 + 20, wx0 - 20:wx1 + 20] = 0.35
+        rough[wy0 - 20:wy1 + 20, wx0 - 20:wx1 + 20] = 0.42
         gy_w = np.linspace(0.0, 1.0, wy1 - wy0)[:, None]
-        diff[wy0:wy1, wx0:wx1, 0] = 32.0 + 28.0 * (1.0 - gy_w)
-        diff[wy0:wy1, wx0:wx1, 1] = 44.0 + 36.0 * (1.0 - gy_w)
-        diff[wy0:wy1, wx0:wx1, 2] = 58.0 + 48.0 * (1.0 - gy_w)
+        diff[wy0:wy1, wx0:wx1, 0] = 28.0 + 24.0 * (1.0 - gy_w)
+        diff[wy0:wy1, wx0:wx1, 1] = 38.0 + 32.0 * (1.0 - gy_w)
+        diff[wy0:wy1, wx0:wx1, 2] = 52.0 + 44.0 * (1.0 - gy_w)
         hmap[wy0:wy1, wx0:wx1] = 0.12
-        rough[wy0:wy1, wx0:wx1] = 0.08  # Crisp sky & Remarkables reflections in windows!
+        rough[wy0:wy1, wx0:wx1] = 0.08
         ao[wy0:wy1, wx0:wx1] = 0.85
-        # Mullion bar
         mid_x = (wx0 + wx1) // 2
-        diff[wy0:wy1, mid_x - 8:mid_x + 8] = [42, 46, 50]
-        rough[wy0:wy1, mid_x - 8:mid_x + 8] = 0.45
+        diff[wy0:wy1, mid_x - 7:mid_x + 7] = [38, 41, 45]
+        rough[wy0:wy1, mid_x - 7:mid_x + 7] = 0.45
     save_pbr_from_height("NZ_AlpineWall", diff, hmap, rough, ao)
 
-    # 2. NZ_CommercialFacade: Modern Queenstown CBD / Frankton Five Mile architectural plaster, timber & large glass bays!
-    noise_c = rng.normal(0.0, 3.8, (S, S))
-    diff_c = np.stack([
-        176.0 + noise_c,
-        172.0 + noise_c,
-        164.0 + noise_c,
+    # 1b. NZ_OtagoPlaster: Classic Queenstown & Arrowtown warm cream-white alpine plaster + crisp charcoal windows!
+    np_st = rng.normal(0.0, 3.6, (S, S))
+    diff_p = np.stack([
+        198.0 + np_st,
+        192.0 + np_st,
+        180.0 + np_st,
     ], axis=-1)
-    hmap_c = np.full((S, S), 0.72, dtype=np.float32) + noise_c * 0.008
-    rough_c = np.full((S, S), 0.74, dtype=np.float32)
-    ao_c = np.full((S, S), 0.95, dtype=np.float32)
-    # Concrete floor slab band at top & bottom of each story
-    diff_c[:135, :] = [92, 95, 98]
-    diff_c[895:, :] = [74, 77, 80]
-    ao_c[135:155, :] = 0.65
-    # Wide modern commercial glazing panels
-    for wx0, wx1 in ((64, 468), (556, 960)):
-        wy0, wy1 = 195, 835
-        diff_c[wy0 - 18:wy1 + 18, wx0 - 18:wx1 + 18] = [36, 40, 45]
-        hmap_c[wy0 - 18:wy1 + 18, wx0 - 18:wx1 + 18] = 0.38
-        rough_c[wy0 - 18:wy1 + 18, wx0 - 18:wx1 + 18] = 0.38
+    hmap_p = np.full((S, S), 0.72, dtype=np.float32) + np_st * 0.008
+    rough_p = np.full((S, S), 0.82, dtype=np.float32)
+    ao_p = np.full((S, S), 0.96, dtype=np.float32)
+    diff_p[:54, :] = [72, 75, 80]  # Dark fascia trim band
+    for wx0, wx1 in ((150, 410), (620, 880)):
+        wy0, wy1 = 240, 680
+        diff_p[wy0 - 18:wy1 + 18, wx0 - 18:wx1 + 18] = [42, 46, 52]
+        hmap_p[wy0 - 18:wy1 + 18, wx0 - 18:wx1 + 18] = 0.38
+        rough_p[wy0 - 18:wy1 + 18, wx0 - 18:wx1 + 18] = 0.40
         gy_w = np.linspace(0.0, 1.0, wy1 - wy0)[:, None]
-        diff_c[wy0:wy1, wx0:wx1, 0] = 36.0 + 34.0 * (1.0 - gy_w)
-        diff_c[wy0:wy1, wx0:wx1, 1] = 48.0 + 44.0 * (1.0 - gy_w)
-        diff_c[wy0:wy1, wx0:wx1, 2] = 64.0 + 56.0 * (1.0 - gy_w)
+        diff_p[wy0:wy1, wx0:wx1, 0] = 30.0 + 26.0 * (1.0 - gy_w)
+        diff_p[wy0:wy1, wx0:wx1, 1] = 42.0 + 34.0 * (1.0 - gy_w)
+        diff_p[wy0:wy1, wx0:wx1, 2] = 56.0 + 46.0 * (1.0 - gy_w)
+        hmap_p[wy0:wy1, wx0:wx1] = 0.12
+        rough_p[wy0:wy1, wx0:wx1] = 0.08
+        mid_x = (wx0 + wx1) // 2
+        diff_p[wy0:wy1, mid_x - 6:mid_x + 6] = [48, 52, 58]
+    save_pbr_from_height("NZ_OtagoPlaster", diff_p, hmap_p, rough_p, ao_p)
+
+    # 1c. NZ_CharredLarch: Contemporary Queenstown / Remarkables Park matte dark vertical timber + warm cedar reveals!
+    vboard = np.broadcast_to((x % 34) / 34.0, (S, S)).astype(np.float32)
+    ng_l = rng.normal(0.0, 3.2, (S, S))
+    diff_l = np.stack([
+        52.0 - 12.0 * (vboard < 0.14) + ng_l,
+        54.0 - 12.0 * (vboard < 0.14) + ng_l,
+        58.0 - 12.0 * (vboard < 0.14) + ng_l,
+    ], axis=-1)
+    hmap_l = 0.62 + 0.28 * vboard
+    rough_l = np.full((S, S), 0.78, dtype=np.float32)
+    ao_l = 0.94 - 0.24 * (vboard < 0.14)
+    for wx0, wx1 in ((125, 420), (605, 900)):
+        wy0, wy1 = 200, 720
+        # Warm stained cedar window reveal surround (iconic modern Queenstown look!)
+        diff_l[wy0 - 26:wy1 + 26, wx0 - 26:wx1 + 26] = [142, 102, 66]
+        hmap_l[wy0 - 26:wy1 + 26, wx0 - 26:wx1 + 26] = 0.44
+        rough_l[wy0 - 26:wy1 + 26, wx0 - 26:wx1 + 26] = 0.68
+        diff_l[wy0 - 10:wy1 + 10, wx0 - 10:wx1 + 10] = [30, 33, 38]
+        gy_w = np.linspace(0.0, 1.0, wy1 - wy0)[:, None]
+        diff_l[wy0:wy1, wx0:wx1, 0] = 36.0 + 30.0 * (1.0 - gy_w)
+        diff_l[wy0:wy1, wx0:wx1, 1] = 48.0 + 36.0 * (1.0 - gy_w)
+        diff_l[wy0:wy1, wx0:wx1, 2] = 62.0 + 46.0 * (1.0 - gy_w)
+        hmap_l[wy0:wy1, wx0:wx1] = 0.10
+        rough_l[wy0:wy1, wx0:wx1] = 0.07
+    save_pbr_from_height("NZ_CharredLarch", diff_l, hmap_l, rough_l, ao_l)
+
+    # 2. NZ_CommercialFacade: Authentic Queenstown CBD / Five Mile concrete piers, warm cedar spandrels & wide glass!
+    noise_c = rng.normal(0.0, 3.6, (S, S))
+    diff_c = np.stack([
+        162.0 + noise_c,
+        158.0 + noise_c,
+        150.0 + noise_c,
+    ], axis=-1)
+    hmap_c = np.full((S, S), 0.74, dtype=np.float32) + noise_c * 0.008
+    rough_c = np.full((S, S), 0.76, dtype=np.float32)
+    ao_c = np.full((S, S), 0.95, dtype=np.float32)
+    # Architectural concrete spandrel & cedar accent band
+    diff_c[:155, :] = [116, 114, 108]
+    diff_c[155:210, :] = [132, 98, 68]
+    diff_c[875:, :] = [88, 90, 92]
+    ao_c[205:225, :] = 0.65
+    # Varied structural piers + recessed reflective storefront glass
+    for wx0, wx1 in ((72, 430), (540, 948)):
+        wy0, wy1 = 235, 840
+        diff_c[wy0 - 16:wy1 + 16, wx0 - 16:wx1 + 16] = [38, 42, 47]
+        hmap_c[wy0 - 16:wy1 + 16, wx0 - 16:wx1 + 16] = 0.38
+        rough_c[wy0 - 16:wy1 + 16, wx0 - 16:wx1 + 16] = 0.38
+        gy_w = np.linspace(0.0, 1.0, wy1 - wy0)[:, None]
+        diff_c[wy0:wy1, wx0:wx1, 0] = 36.0 + 30.0 * (1.0 - gy_w)
+        diff_c[wy0:wy1, wx0:wx1, 1] = 48.0 + 40.0 * (1.0 - gy_w)
+        diff_c[wy0:wy1, wx0:wx1, 2] = 62.0 + 50.0 * (1.0 - gy_w)
         hmap_c[wy0:wy1, wx0:wx1] = 0.10
         rough_c[wy0:wy1, wx0:wx1] = 0.07
         mid_x = (wx0 + wx1) // 2
@@ -237,7 +287,7 @@ def generate_nz_architecture_textures():
         rough_c[wy0:wy1, mid_x - 6:mid_x + 6] = 0.42
     save_pbr_from_height("NZ_CommercialFacade", diff_c, hmap_c, rough_c, ao_c)
 
-    # 3. NZ_ColorsteelRoof: Iconic dark charcoal-slate NZ corrugated Colorsteel roofing (ribbed metal!)
+    # 3. NZ_ColorsteelRoof: Iconic dark Ironsand charcoal NZ corrugated Colorsteel roofing
     rib = np.broadcast_to(0.5 + 0.5 * np.sin(x * (2.0 * math.pi / 24.0)), (S, S)).astype(np.float32)
     n_r = rng.normal(0.0, 3.0, (S, S))
     diff_r = np.stack([
@@ -249,6 +299,15 @@ def generate_nz_architecture_textures():
     rough_r = np.full((S, S), 0.38, dtype=np.float32) + 0.08 * (1.0 - rib)
     ao_r = 0.72 + 0.28 * rib
     save_pbr_from_height("NZ_ColorsteelRoof", diff_r, hmap_r, rough_r, ao_r)
+
+    # 3b. NZ_RoofZinc: Iconic Otago weathered alpine silver-slate corrugated iron roofing!
+    diff_z = np.stack([
+        118.0 + 18.0 * rib + n_r,
+        124.0 + 18.0 * rib + n_r,
+        130.0 + 19.0 * rib + n_r,
+    ], axis=-1)
+    rough_z = np.full((S, S), 0.44, dtype=np.float32) + 0.10 * (1.0 - rib)
+    save_pbr_from_height("NZ_RoofZinc", diff_z, hmap_r, rough_z, ao_r)
 
     # 4. NZ_StoneFoundation: Rugged Central Otago grey-brown schist masonry blocks
     row_i = y // 48

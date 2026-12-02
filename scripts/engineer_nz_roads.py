@@ -435,7 +435,7 @@ def main():
                 r["points_cm"][end_i][2] = sp[2]
                 junction_clusters.append({
                     "x": sp[0], "y": sp[1], "z": sp[2],
-                    "radius_cm": float(r.get("width_cm", 760.0)) * 0.65 + 240.0,
+                    "radius_cm": min(float(r.get("width_cm", 760.0)) * 0.44 + 35.0, 410.0),
                     "kind": "roundabout_throat"
                 })
 
@@ -466,7 +466,7 @@ def main():
                 pinned_z_map[(ri, side)] = shared_z
             junction_clusters.append({
                 "x": cx, "y": cy, "z": shared_z,
-                "radius_cm": max_w * 0.62 + 260.0,
+                "radius_cm": min(max_w * 0.46 + 45.0, 475.0),
                 "kind": "intersection"
             })
 
@@ -505,7 +505,7 @@ def main():
                 pinned_z_map[(ri, side)] = pz
                 junction_clusters.append({
                     "x": px, "y": py, "z": pz,
-                    "radius_cm": mw * 0.62 + 240.0,
+                    "radius_cm": min(mw * 0.46 + 40.0, 460.0),
                     "kind": "t_junction"
                 })
 
@@ -657,6 +657,33 @@ def main():
                 if wt > w_max[py][px]:
                     w_max[py][px] = wt
                 w4 = (wt * wt * wt * wt + 1e-6) * 2.5  # Priority weight at junction centers!
+                z_acc[py][px] += cz * w4
+                w_sum[py][px] += w4
+
+    # Grade a wide perfectly coplanar plateau under EVERY roundabout + all approach throats (ZERO vertical edge lips!)
+    for isl in islands:
+        cx, cy, cz, irad = isl["x"], isl["y"], isl["z"], isl["radius_cm"]
+        flat_r = irad + 2600.0
+        blend_r = flat_r + 2400.0
+        pad_x = int(math.ceil(blend_r / sx)) + 1
+        pad_y = int(math.ceil(blend_r / sy)) + 1
+        cpx = int(round((cx + half_x) / sx))
+        cpy = int(round((cy + half_y) / sy))
+        for py in range(max(0, cpy - pad_y), min(h, cpy + pad_y + 1)):
+            wy = py * sy - half_y
+            for px in range(max(0, cpx - pad_x), min(w, cpx + pad_x + 1)):
+                wx = px * sx - half_x
+                d = math.hypot(wx - cx, wy - cy)
+                if d >= blend_r:
+                    continue
+                if d <= flat_r:
+                    wt = 1.0
+                else:
+                    u = (d - flat_r) / (blend_r - flat_r)
+                    wt = 1.0 - (u * u * (3.0 - 2.0 * u))
+                if wt > w_max[py][px]:
+                    w_max[py][px] = wt
+                w4 = (wt * wt * wt * wt + 1e-6) * 8.0
                 z_acc[py][px] += cz * w4
                 w_sum[py][px] += w4
 

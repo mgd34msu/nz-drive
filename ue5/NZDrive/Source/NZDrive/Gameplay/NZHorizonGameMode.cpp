@@ -51,6 +51,9 @@ void ANZHorizonGameMode::BeginPlay()
 	FString TeleportOverride;
 	if (FParse::Value(FCommandLine::Get(), TEXT("NZTeleport="), TeleportOverride))
 	{
+		TeleportOverride.ReplaceInline(TEXT("/"), TEXT(","));
+		TeleportOverride.ReplaceInline(TEXT("|"), TEXT(","));
+		TeleportOverride.ReplaceInline(TEXT(":"), TEXT(","));
 		TArray<FString> Parts;
 		TeleportOverride.ParseIntoArray(Parts, TEXT(","));
 		if (Parts.Num() >= 4)
@@ -59,8 +62,13 @@ void ANZHorizonGameMode::BeginPlay()
 			{
 				const FVector TargetLoc(FCString::Atof(*Parts[0]), FCString::Atof(*Parts[1]), FCString::Atof(*Parts[2]));
 				const float TargetYaw = FCString::Atof(*Parts[3]);
+				UE_LOG(LogTemp, Display, TEXT("[NZDrive] NZTeleport applied: (%.1f, %.1f, %.1f) Yaw=%.1f"), TargetLoc.X, TargetLoc.Y, TargetLoc.Z, TargetYaw);
 				Car->TeleportToLocation(TargetLoc, TargetYaw);
 			}
+		}
+		else
+		{
+			UE_LOG(LogTemp, Warning, TEXT("[NZDrive] NZTeleport parse failed (got '%s', parts=%d)"), *TeleportOverride, Parts.Num());
 		}
 	}
 	else if (FParse::Value(FCommandLine::Get(), TEXT("NZSpawn="), SpawnOverride))

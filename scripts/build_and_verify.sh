@@ -58,10 +58,10 @@ done
 
 echo "=== [3b] Capturing 4 $VER Civil-Engineering & Real-City Verification Shots ==="
 for tspec in \
-  "-327500,253300,35520,-6.0:ue5_${VER}_frankton_ysplit.png" \
-  "-322400,252500,35540,-12.0:ue5_${VER}_frankton_roundabout.png" \
-  "-300820,389600,32120,89.0:ue5_${VER}_kawarau_bridge.png" \
-  "-244500,210200,36060,-18.0:ue5_${VER}_queenstown_city.png"; do
+  "-327500/253300/35520/-6.0:ue5_${VER}_frankton_ysplit.png" \
+  "-322400/252500/35540/-12.0:ue5_${VER}_frankton_roundabout.png" \
+  "-300820/389600/32120/89.0:ue5_${VER}_kawarau_bridge.png" \
+  "-244500/210200/36060/-18.0:ue5_${VER}_queenstown_city.png"; do
   IFS=':' read -r tp fname <<< "$tspec"
   SLOG="/tmp/nz_${VER}_${fname%.png}.log"
   "$UE/Engine/Binaries/Linux/UnrealEditor" "$PROJ" /Game/Maps/Queenstown_CrownRange \
