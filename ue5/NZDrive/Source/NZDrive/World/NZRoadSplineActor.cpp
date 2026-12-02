@@ -57,6 +57,25 @@ namespace
 		}
 		return FMath::Sqrt(BestSq);
 	}
+
+	bool IsInsideNZTown(float X, float Y)
+	{
+		struct FTownZone { float CX, CY, Rad; };
+		static const FTownZone Towns[] = {
+			{ -845000.0f,  425000.0f, 115000.0f }, // Queenstown CBD & Fernhill
+			{ -285000.0f,  255000.0f,  95000.0f }, // Frankton / Five Mile / Remarkables Park
+			{  522000.0f, -552000.0f,  95000.0f }, // Arrowtown historic village
+			{ -620000.0f,  560000.0f,  75000.0f }, // Kelvin Heights
+			{  135000.0f,  155000.0f,  75000.0f }, // Lake Hayes Estate / Shotover Country
+		};
+		for (const FTownZone& T : Towns)
+		{
+			const float dX = X - T.CX;
+			const float dY = Y - T.CY;
+			if (dX * dX + dY * dY < T.Rad * T.Rad) return true;
+		}
+		return false;
+	}
 }
 
 void ANZRoadSplineActor::SetGlobalRoadClearanceData(
@@ -328,8 +347,10 @@ void ANZRoadSplineActor::BuildRoadFromPoints(const TArray<FVector>& WorldPointsC
 			SegMat = RoadNoPassMaterial;
 		}
 
-		// Keep uniform clean road decks (avoid abrupt isolated mid-block white sidewalk slabs jutting out of open grass!)
-		const bool bUseUrbanKerb = false;
+		// Authentic 15cm NZ concrete kerbs, dish gutters & 1.7m concrete footpaths on continuous urban streets inside towns!
+		const bool bSegInTown = IsInsideNZTown(SegMidW.X, SegMidW.Y);
+		const bool bUseUrbanKerb = !bIsBridge && !bIsClosedLoop && !bIsOneWay && UrbanRoadDeckMesh
+			&& (RoadKind != TEXT("Highway")) && (bIsUrban || bSegInTown) && (SegJuncDist > 1250.0f);
 		UStaticMesh* SegMesh = bUseUrbanKerb ? UrbanRoadDeckMesh.Get() : ActiveDeckMesh;
 
 		USplineMeshComponent* Seg = NewObject<USplineMeshComponent>(this);
@@ -513,8 +534,8 @@ void ANZRoadSplineActor::BuildRoadFromPoints(const TArray<FVector>& WorldPointsC
 						}
 					}
 
-					// Authentic NZ weathered timber rural paddock fence strictly on OPEN RURAL valleys (NEVER blocking town front yards!)
-					if (FenceHISM && !bIsUrban && JuncDist > 3000.0f && CurveDot > 0.994f && LocW.Z > 33500.0f && LocW.Z < 48000.0f)
+					// Authentic NZ weathered timber rural paddock fence strictly on OPEN RURAL valleys (NEVER inside Queenstown/Frankton/Arrowtown!)
+					if (FenceHISM && !bIsUrban && !IsInsideNZTown(LocW.X, LocW.Y) && JuncDist > 3000.0f && CurveDot > 0.994f && LocW.Z > 33500.0f && LocW.Z < 48000.0f)
 					{
 						const FVector FenceXY = LocW + RightW * ((HalfEdge + 340.0f) * Side);
 						const FVector NextLocW = RoadSpline->GetLocationAtDistanceAlongSpline(FMath::Min(TotalLen, Dist + PostStep), ESplineCoordinateSpace::World);

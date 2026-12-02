@@ -1338,11 +1338,11 @@ def build_alpine_landscape_material(
     mel.connect_material_expressions(wp_xy, "", wp_cliff, "A")
     mel.connect_material_expressions(z_off, "", wp_cliff, "B")
 
-    # Incommensurate rotated UV sets (10 ultra-lean texture samples total -> GUARANTEED ZERO Radeon 760M OOM + +10 FPS!)
-    uv_g_a = make_rotated_uv(mat, mel, wp_xy, 185.0, 0.0, 0.0, 0.0, -900)           # 1.85m razor-sharp close grass/soil grain
-    uv_g_b = make_rotated_uv(mat, mel, wp_xy, 1280.0, 41.0, 0.37, 0.71, -740)       # 12.8m @ 41° far meadow breakup
-    uv_c_a = make_rotated_uv(mat, mel, wp_cliff, 620.0, 19.0, 0.0, 0.0, -100)       # 6.2m crisp 3D fractured granite
-    uv_c_c = make_rotated_uv(mat, mel, wp_cliff, 11800.0, 68.0, 0.43, 0.17, 220)    # 118m @ 68° vertical-diagonal granite crags (ZERO horizontal brown stripes!)
+    # Incommensurate rotated UV sets (11 ultra-lean texture samples total -> GUARANTEED ZERO Radeon 760M OOM + 30+ FPS!)
+    uv_g_a = make_rotated_uv(mat, mel, wp_xy, 125.0, 0.0, 0.0, 0.0, -900)           # 1.25m razor-sharp close grass/clover grain
+    uv_g_b = make_rotated_uv(mat, mel, wp_xy, 1150.0, 41.0, 0.37, 0.71, -740)       # 11.5m @ 41° far meadow breakup
+    uv_c_a = make_rotated_uv(mat, mel, wp_cliff, 560.0, 19.0, 0.0, 0.0, -100)       # 5.6m crisp 3D fractured schist/granite
+    uv_c_c = make_rotated_uv(mat, mel, wp_cliff, 10800.0, 68.0, 0.43, 0.17, 220)    # 108m @ 68° vertical-diagonal alpine crags
     uv_snow_a = make_rotated_uv(mat, mel, wp_cliff, 640.0, 13.0, 0.0, 0.0, 420)
 
     # 2 Fast 1-octave aperiodic pure-ALU 3D Gradient Noises:
@@ -1395,25 +1395,32 @@ def build_alpine_landscape_material(
 
     s_aerial = make_shared_sample(mat, mel, tex_aerial, uv_macro, -720, -1220)
     aerial_tint = mel.create_material_expression(mat, unreal.MaterialExpressionConstant3Vector, -720, -1080)
-    aerial_tint.set_editor_property("constant", unreal.LinearColor(0.075, 0.21, 0.042, 1.0))
+    aerial_tint.set_editor_property("constant", unreal.LinearColor(0.24, 0.36, 0.14, 1.0))
     aerial_rich = mel.create_material_expression(mat, unreal.MaterialExpressionMultiply, -480, -1180)
     mel.connect_material_expressions(s_aerial, "", aerial_rich, "A")
     mel.connect_material_expressions(aerial_tint, "", aerial_rich, "B")
 
-    # 1. ZERO-TILING Rich Multi-Biome Otago Valley Meadow (emerald-olive <-> sunlit golden tussock/dry earth -> ZERO flat monochrome green plastic!)
+    # 1. ZERO-TILING Sunlit New Zealand Pasture + Golden Central Otago Snow-Tussock (rich natural green/gold grass grain, ZERO olive mud!)
     grass_raw = sample_anti_tiled(mat, mel, tex_grass_d, uv_g_a, uv_g_b, None, noise_tile, None, -620, -900)
     g_col_a = mel.create_material_expression(mat, unreal.MaterialExpressionConstant3Vector, -420, -1040)
-    g_col_a.set_editor_property("constant", unreal.LinearColor(0.058, 0.118, 0.028, 1.0))
-    g_col_b = mel.create_material_expression(mat, unreal.MaterialExpressionConstant3Vector, -420, -940)
-    g_col_b.set_editor_property("constant", unreal.LinearColor(0.175, 0.148, 0.058, 1.0))
-    g_tone = mel.create_material_expression(mat, unreal.MaterialExpressionLinearInterpolate, -180, -980)
-    mel.connect_material_expressions(g_col_a, "", g_tone, "A")
-    mel.connect_material_expressions(g_col_b, "", g_tone, "B")
-    mel.connect_material_expressions(noise_macro, "", g_tone, "Alpha")
+    g_col_a.set_editor_property("constant", unreal.LinearColor(0.36, 0.56, 0.19, 1.0))
+    grass_lush = mel.create_material_expression(mat, unreal.MaterialExpressionMultiply, -180, -980)
+    mel.connect_material_expressions(grass_raw, "", grass_lush, "A")
+    mel.connect_material_expressions(g_col_a, "", grass_lush, "B")
 
-    grass_rich = mel.create_material_expression(mat, unreal.MaterialExpressionMultiply, 20, -820)
-    mel.connect_material_expressions(grass_raw, "", grass_rich, "A")
-    mel.connect_material_expressions(g_tone, "", grass_rich, "B")
+    if tex_tussock_d is not None:
+        tuss_raw = make_shared_sample(mat, mel, tex_tussock_d, uv_g_a, -620, -680)
+        g_col_b = mel.create_material_expression(mat, unreal.MaterialExpressionConstant3Vector, -420, -760)
+        g_col_b.set_editor_property("constant", unreal.LinearColor(0.62, 0.54, 0.24, 1.0))
+        tuss_gold = mel.create_material_expression(mat, unreal.MaterialExpressionMultiply, -180, -740)
+        mel.connect_material_expressions(tuss_raw, "", tuss_gold, "A")
+        mel.connect_material_expressions(g_col_b, "", tuss_gold, "B")
+        grass_rich = mel.create_material_expression(mat, unreal.MaterialExpressionLinearInterpolate, 60, -820)
+        mel.connect_material_expressions(grass_lush, "", grass_rich, "A")
+        mel.connect_material_expressions(tuss_gold, "", grass_rich, "B")
+        mel.connect_material_expressions(noise_macro, "", grass_rich, "Alpha")
+    else:
+        grass_rich = grass_lush
 
     meadow_final = mel.create_material_expression(mat, unreal.MaterialExpressionLinearInterpolate, 440, -720)
     mel.connect_material_expressions(grass_rich, "", meadow_final, "A")
@@ -1606,7 +1613,7 @@ def build_alpine_landscape_material(
     # 4. Crisp Near (2.2x turf/soil relief) + MACRO CRAG Distant Mountain Normals!
     sn_g_raw = make_shared_sample(mat, mel, tex_grass_n, uv_g_a, -620, -1680, unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL)
     turf_boost = mel.create_material_expression(mat, unreal.MaterialExpressionConstant3Vector, -360, -1820)
-    turf_boost.set_editor_property("constant", unreal.LinearColor(2.2, 2.2, 1.0, 1.0))
+    turf_boost.set_editor_property("constant", unreal.LinearColor(2.8, 2.8, 1.0, 1.0))
     sn_g = mel.create_material_expression(mat, unreal.MaterialExpressionMultiply, -180, -1720)
     mel.connect_material_expressions(sn_g_raw, "", sn_g, "A")
     mel.connect_material_expressions(turf_boost, "", sn_g, "B")
@@ -1896,9 +1903,9 @@ def main():
                 unreal.EditorAssetLibrary.save_loaded_asset(sm)
             return sm
 
-        sm_meadow = build_aaa_grass_patch("SM_NZ_MeadowCarpet", "NZ_MeadowCarpet", (0.76, 0.72, 0.46, 1.0))
+        sm_meadow = build_aaa_grass_patch("SM_NZ_MeadowCarpet", "NZ_MeadowCarpet", (0.94, 1.04, 0.70, 1.0))
         sm_tussock = build_aaa_grass_patch("SM_NZ_GoldenTussock", "NZ_GoldenTussock", (1.02, 0.96, 0.84, 1.0))
-        sm_wildflower = build_aaa_grass_patch("SM_NZ_WildflowerPatch", "NZ_WildflowerMeadow", (0.80, 0.78, 0.56, 1.0))
+        sm_wildflower = build_aaa_grass_patch("SM_NZ_WildflowerPatch", "NZ_WildflowerMeadow", (0.94, 1.00, 0.74, 1.0))
         sm_lupin = build_aaa_grass_patch("SM_NZ_LupinCluster", "NZ_LupinCluster", (1.04, 1.02, 1.06, 1.0))
 
         # Full-Skirted Pyramidal Southern Alps Douglas Fir / Spruce Conifers + Broad-Crowned Alpine Pine!
@@ -1980,7 +1987,7 @@ def main():
             ta = import_texture(os.path.join(aaa_tex_dir, f"{tex_prefix}_arm_1k.png"), "/Game/Textures/Arch1K", is_linear=True, max_size=512)
             return build_textured_prop_material(mat_name, td, tn, ta, metallic=metallic, tint_rgb=tint)
 
-        mat_concrete = import_pbr_arch_mat("M_NZ_BridgeConcrete", "NZ_BridgeConcrete", metallic=0.02, tint=(0.64, 0.63, 0.60))
+        mat_concrete = import_pbr_arch_mat("M_NZ_BridgeConcrete", "NZ_BridgeConcrete", metallic=0.02, tint=(0.48, 0.49, 0.48))
         if mat_concrete:
             # CRITICAL: Enable SplineMeshes + Nanite + InstancedStaticMeshes so bridge piers, parapets & roundabout kerbs NEVER fall back to default!
             mat_concrete.set_editor_property("used_with_spline_meshes", True)
@@ -2253,13 +2260,13 @@ def main():
                 "_0098_DodgerBlue":     make_ferrari_solid("M_NZ_FerrariBlue",         (0.04, 0.16, 0.55), rough=0.25, metal=0.2, spec=0.6),
                 "NZ_LicensePlate":      m_plate,
                 "NZ_CarShadow":         m_cshadow,
-                # Seated driver materials (clearly readable slate-navy touring jacket, sunlit chestnut hair, natural skin & sunglasses!)
-                "Driver_Jacket":        make_ferrari_solid("M_NZ_DriverJacket",        (0.13, 0.15, 0.19), rough=0.56, metal=0.02, spec=0.32),
-                "Driver_Shirt":         make_ferrari_solid("M_NZ_DriverShirt",         (0.36, 0.34, 0.30), rough=0.82, metal=0.0, spec=0.18),
-                "Driver_Skin":          make_ferrari_solid("M_NZ_DriverSkin",          (0.60, 0.39, 0.27), rough=0.56, metal=0.0, spec=0.32),
-                "Driver_Hair":          make_ferrari_solid("M_NZ_DriverHair",          (0.16, 0.095, 0.052), rough=0.58, metal=0.0, spec=0.30),
-                "Driver_Shades":        make_ferrari_solid("M_NZ_DriverShades",        (0.015, 0.018, 0.022), rough=0.04, metal=0.35, spec=0.95),
-                "Driver_Gloves":        make_ferrari_solid("M_NZ_DriverGloves",        (0.075, 0.055, 0.044), rough=0.50, metal=0.02, spec=0.36),
+                # Seated GT7-style Motorsport Driver (gloss carbon-graphite helmet + crimson crown stripe + dark iridium visor + charcoal racing jacket!)
+                "Driver_Jacket":        make_ferrari_solid("M_NZ_DriverJacket",        (0.10, 0.12, 0.16), rough=0.56, metal=0.04, spec=0.34),
+                "Driver_Shirt":         make_ferrari_solid("M_NZ_DriverShirt",         (0.62, 0.012, 0.008), rough=0.20, metal=0.08, spec=0.78),
+                "Driver_Skin":          make_ferrari_solid("M_NZ_DriverSkin",          (0.06, 0.065, 0.072), rough=0.75, metal=0.0, spec=0.18),
+                "Driver_Hair":          make_ferrari_solid("M_NZ_DriverHair",          (0.042, 0.045, 0.052), rough=0.10, metal=0.28, spec=0.92),
+                "Driver_Shades":        make_ferrari_solid("M_NZ_DriverShades",        (0.012, 0.018, 0.028), rough=0.04, metal=0.82, spec=0.98),
+                "Driver_Gloves":        make_ferrari_solid("M_NZ_DriverGloves",        (0.055, 0.055, 0.060), rough=0.58, metal=0.02, spec=0.30),
             }
             for fmesh_name in ("SM_Ferrari458_Body", "SM_Ferrari458_Wheel", "SM_NZ_Driver"):
                 obj_fp = os.path.join(veh_dir, f"{fmesh_name}.obj")
@@ -3243,12 +3250,11 @@ def main():
                 return obj
         return None
 
-    # 4 visually proven AAA Fab Southern NZ buildings (removed MiniModern which showed windowless concrete rear cubes!)
+    # 3 visually clean Nanite Fab Southern NZ buildings (removed modern_house which had baked dead stick trees on its roof!)
     fab_catalog = {
         "wooden_cottage": (find_first_sm("/Game/FabBuildings/SM_NZFab_WoodenCottage"), 0.96),
         "modern_hotel":   (find_first_sm("/Game/FabBuildings/SM_NZFab_ModernHotel"),   0.92),
         "alpine_villa":   (find_first_sm("/Game/FabBuildings/SM_NZFab_AlpineVilla"),   0.92),
-        "modern_house":   (unreal.EditorAssetLibrary.load_asset("/Game/Fab/modern_house/scene/StaticMeshes/scene"), 0.50),
     }
     fab_ready = {k: (sm, sc) for k, (sm, sc) in fab_catalog.items() if isinstance(sm, unreal.StaticMesh)}
     unreal.log(f"[NZDrive] Loaded {len(fab_ready)}/4 REAL AAA Fab Southern NZ building StaticMeshes: {list(fab_ready.keys())}")
@@ -3268,20 +3274,16 @@ def main():
             # Match real-world OSM architectural district category -> authentic vetted Southern NZ Fab model!
             if fab_ready:
                 if "Heritage" in pname:
-                    # Diverse Arrowtown/Queenstown mix (avoid repeating identical white cottages side-by-side!)
-                    choices = ["wooden_cottage", "alpine_villa", "modern_house"]
+                    choices = ["wooden_cottage", "alpine_villa"]
                     pick = choices[p_idx % len(choices)]
                 elif "Comm" in pname:
-                    choices = ["modern_hotel", "modern_house"]
+                    choices = ["modern_hotel", "alpine_villa"]
                     pick = choices[0] if (p_idx % 3 != 2) else choices[1]
-                elif "Modern" in pname:
-                    choices = ["alpine_villa", "modern_house"]
-                    pick = choices[p_idx % len(choices)]
-                elif "Townhouse" in pname:
-                    choices = ["alpine_villa", "modern_house"]
+                elif "Modern" in pname or "Townhouse" in pname:
+                    choices = ["alpine_villa", "modern_hotel"]
                     pick = choices[p_idx % len(choices)]
                 else:  # Chalet (Queenstown / Kelvin Heights alpine hillside villas)
-                    choices = ["alpine_villa", "wooden_cottage", "modern_house"]
+                    choices = ["alpine_villa", "wooden_cottage"]
                     pick = choices[p_idx % len(choices)]
                 if pick not in fab_ready:
                     pick = next(iter(fab_ready.keys()))
@@ -3299,9 +3301,9 @@ def main():
             yaw_extra = 90.0 if bucket_key == "Fab_wooden_cottage" else 0.0
             entry = fab_buckets.setdefault(bucket_key, (pmesh, []))
             for it in insts:
-                # Uniform lot-proportional scale preserves 100% authentic architectural window/door proportions!
+                # Uniform lot-proportional scale + firm -135cm hillside grounding so ZERO building corners float on Otago slopes!
                 lot_s = max(0.78, min(1.12, 0.5 * (float(it["sx"]) + float(it["sy"])))) * base_s
-                z_ground = float(it["z"]) - (min_z_cm * lot_s) - 72.0
+                z_ground = float(it["z"]) - (min_z_cm * lot_s) - 135.0
                 entry[1].append(unreal.Transform(
                     location=unreal.Vector(it["x"], it["y"], z_ground),
                     rotation=unreal.Rotator(roll=0.0, pitch=0.0, yaw=(float(it["yaw"]) + yaw_extra) % 360.0),

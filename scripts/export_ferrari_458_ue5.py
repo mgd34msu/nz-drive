@@ -393,19 +393,20 @@ def build_seated_driver_mesh():
         add_mesh("Driver_Jacket", *make_capsule_limb(el, wr, 5.2, 4.0))
         add_mesh("Driver_Gloves", *make_ellipsoid(hd, (4.8, 3.6, 4.2), (0, 12, side * -18), 14, 10))
 
-    # 3. Neck, natural head, sculpted sunlit chestnut hair & touring sunglasses (crown Z ~ 125cm — unmistakably visible from chase & 3/4!)
-    add_mesh("Driver_Skin",   *make_capsule_limb((0.2, sy, 92.5 + dz), (2.6, sy, 101.0 + dz), 5.8, 5.5, 16, 6))
-    add_mesh("Driver_Skin",   *make_ellipsoid((3.5, sy, 107.2 + dz), (10.0, 8.0, 11.0), (0, 5, 0), 22, 16))
-    add_mesh("Driver_Skin",   *make_ellipsoid((6.2, sy, 102.8 + dz), (6.8, 5.6, 5.8), (0, 14, 0), 16, 12))
-    add_mesh("Driver_Skin",   *make_ellipsoid((1.8, sy - 7.9, 106.8 + dz), (2.3, 1.5, 3.2), (0, 0, -10), 10, 8))
-    add_mesh("Driver_Skin",   *make_ellipsoid((1.8, sy + 7.9, 106.8 + dz), (2.3, 1.5, 3.2), (0, 0,  10), 10, 8))
-    add_mesh("Driver_Hair",   *make_ellipsoid((2.0, sy, 109.4 + dz), (10.6, 8.6, 10.0), (0, -8, 0), 22, 16))
-    add_mesh("Driver_Hair",   *make_ellipsoid((-0.3, sy, 105.8 + dz), (8.8, 8.2, 7.6), (0, -14, 0), 18, 12))
-    add_mesh("Driver_Hair",   *make_ellipsoid((5.4, sy + 1.2, 115.0 + dz), (7.8, 7.0, 4.4), (0, 12, 8), 16, 10))
-    add_mesh("Driver_Shades", *make_ellipsoid((12.4, sy - 3.4, 108.2 + dz), (1.9, 3.3, 2.4), (0, 0, -12), 12, 8))
-    add_mesh("Driver_Shades", *make_ellipsoid((12.4, sy + 3.4, 108.2 + dz), (1.9, 3.3, 2.4), (0, 0,  12), 12, 8))
-    add_mesh("Driver_Shades", *make_capsule_limb((12.8, sy - 6.6, 109.0 + dz), (2.6, sy - 8.0, 108.8 + dz), 0.55, 0.55, 8, 4))
-    add_mesh("Driver_Shades", *make_capsule_limb((12.8, sy + 6.6, 109.0 + dz), (2.6, sy + 8.0, 108.8 + dz), 0.55, 0.55, 8, 4))
+    # 3. Neck balaclava & sculpted GT7-style Carbon-Graphite Motorsport Helmet (gloss shell + dark iridium visor + subtle crimson accent -> ZERO mannequin uncanny valley!)
+    add_mesh("Driver_Gloves", *make_capsule_limb((0.2, sy, 92.5 + dz), (2.4, sy, 101.2 + dz), 6.2, 5.8, 18, 6))
+    # Main Bell/Stilo aerodynamic GT helmet dome + chin guard + rear aero ducktail spoiler
+    add_mesh("Driver_Hair",   *make_ellipsoid((2.8, sy, 108.5 + dz), (12.8, 10.6, 11.4), (0, -4, 0), 28, 20))
+    add_mesh("Driver_Hair",   *make_ellipsoid((8.6, sy, 103.6 + dz), (9.2, 8.8, 6.8), (0, 12, 0), 22, 14))
+    add_mesh("Driver_Hair",   *make_ellipsoid((-5.4, sy, 105.6 + dz), (6.4, 9.6, 4.2), (0, -18, 0), 18, 10))
+    # Subtle matte-red GT racing stripe along helmet crown & twin top air-intake vents
+    add_mesh("Driver_Shirt",  *make_ellipsoid((2.2, sy, 114.6 + dz), (11.2, 2.2, 5.6), (0, -4, 0), 20, 10))
+    add_mesh("Driver_Jacket", *make_ellipsoid((1.2, sy - 3.6, 117.6 + dz), (4.6, 1.4, 1.3), (0, -6, 0), 12, 8))
+    add_mesh("Driver_Jacket", *make_ellipsoid((1.2, sy + 3.6, 117.6 + dz), (4.6, 1.4, 1.3), (0, -6, 0), 12, 8))
+    # Wrap-around dark iridium tinted visor & anodized pivot bolts
+    add_mesh("Driver_Shades", *make_ellipsoid((8.2, sy, 108.8 + dz), (8.4, 10.75, 4.6), (0, 4, 0), 24, 14))
+    add_mesh("Driver_Jacket", *make_ellipsoid((3.5, sy - 10.6, 108.4 + dz), (2.2, 0.8, 2.2), (0, 0, 0), 12, 8))
+    add_mesh("Driver_Jacket", *make_ellipsoid((3.5, sy + 10.6, 108.4 + dz), (2.2, 0.8, 2.2), (0, 0, 0), 12, 8))
 
     parts = []
     for mat, (Vs, Ns, UVs, Ts) in parts_by_mat.items():
@@ -611,8 +612,9 @@ def main():
             tris.append([i0, i0 + 1, i0 + 2])
         return (mat_name, np.array(verts), np.array(norms), np.array(uvs), np.array(tris, dtype=np.int64))
 
-    body_parts.append(make_dark_box("Interior_dark", -170.0, -95.0, -82.0, 82.0, 18.0, 68.0))
-    body_parts.append(make_dark_box("Interior_dark",  95.0,  165.0, -78.0, 78.0, 18.0, 62.0))
+    body_parts.append(make_dark_box("Interior_dark", -176.0, -92.0, -68.0, 68.0, 18.0, 74.0))
+    body_parts.append(make_dark_box("Interior_dark",   76.0, 154.0, -65.0, 65.0, 18.0, 73.0))
+    body_parts.append(make_dark_box("Interior_dark",  154.0, 195.0, -80.0, 80.0, 22.0, 68.0))
 
     # Crisp Underbody Grounding Contact-AO Shadow Quad right above tarmac
     sx_s, sy_s = 248.0, 118.0

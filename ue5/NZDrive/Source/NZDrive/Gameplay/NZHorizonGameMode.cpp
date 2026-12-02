@@ -29,7 +29,9 @@ void ANZHorizonGameMode::BeginPlay()
 	if (GEngine)
 	{
 		GEngine->bEnableOnScreenDebugMessages = false;
+		GEngine->Exec(GetWorld(), TEXT("DisableAllScreenMessages"));
 	}
+	GAreScreenMessagesEnabled = false;
 	LoadManifestFromDisk();
 	float TimeOverride = -1.0f;
 	if (FParse::Value(FCommandLine::Get(), TEXT("NZTime="), TimeOverride))
@@ -204,13 +206,14 @@ void ANZHorizonGameMode::Tick(float DeltaSeconds)
 		static double SampleTimeSec = 0.0;
 		++TotalFrames;
 		const float ClampedDt = FMath::Min(DeltaSeconds, 0.05f);
-		if (TotalFrames >= 20 && TotalFrames < 55 && DeltaSeconds > 0.0001f)
+		// Wait past initial cold shader/streaming warmup (frames 1..44), then measure steady-state FPS over frames 45..85!
+		if (TotalFrames >= 45 && TotalFrames < 85 && DeltaSeconds > 0.0001f)
 		{
 			++SampleFrames;
 			SampleTimeSec += DeltaSeconds;
 		}
 		AutoCaptureTimer += ClampedDt;
-		if (!bCaptureRequested && TotalFrames >= 55 && AutoCaptureTimer >= 2.5f)
+		if (!bCaptureRequested && TotalFrames >= 85 && AutoCaptureTimer >= 3.4f)
 		{
 			bCaptureRequested = true;
 			const double AvgFps = (SampleTimeSec > 0.01) ? (SampleFrames / SampleTimeSec) : 0.0;
@@ -218,7 +221,7 @@ void ANZHorizonGameMode::Tick(float DeltaSeconds)
 				AvgFps, (AvgFps > 0.0) ? (1000.0 / AvgFps) : 0.0, SampleFrames, *AutoCapturePath);
 			FScreenshotRequest::RequestScreenshot(AutoCapturePath, true, false);
 		}
-		else if (bCaptureRequested && AutoCaptureTimer >= 3.4f)
+		else if (bCaptureRequested && AutoCaptureTimer >= 4.2f)
 		{
 			FGenericPlatformMisc::RequestExit(false);
 		}
