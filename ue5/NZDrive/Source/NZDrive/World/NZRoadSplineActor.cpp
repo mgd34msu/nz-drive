@@ -163,7 +163,7 @@ void ANZRoadSplineActor::BuildRoadFromPoints(const TArray<FVector>& WorldPointsC
 				++CountZ;
 			}
 		}
-		const float RingZ = (CountZ > 0) ? static_cast<float>(SumZ / CountZ) + 23.0f : (Pts[0].Z + 23.0f);
+		const float RingZ = (CountZ > 0) ? static_cast<float>(SumZ / CountZ) + 16.0f : (Pts[0].Z + 16.0f);
 		for (FVector& P : Pts)
 		{
 			P.Z = RingZ;

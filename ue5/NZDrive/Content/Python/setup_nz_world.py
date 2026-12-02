@@ -2281,11 +2281,11 @@ def main():
                 ok = mel.connect_material_property(final_paint, "", unreal.MaterialProperty.MP_BASE_COLOR)
                 unreal.log(f"[NZDrive] M_NZ_FerrariPaint BaseColor connected={ok} (Dual-Layer MSM_CLEAR_COAT + Dark Carbon Backface!)")
                 for prop, val, y in (
-                    (unreal.MaterialProperty.MP_METALLIC, 0.08, 60),
-                    (unreal.MaterialProperty.MP_ROUGHNESS, 0.11, 130),
-                    (unreal.MaterialProperty.MP_SPECULAR, 0.55, 200),
-                    (unreal.MaterialProperty.MP_CUSTOM_DATA0, 0.96, 270),   # Rich liquid clearcoat weight
-                    (unreal.MaterialProperty.MP_CUSTOM_DATA1, 0.025, 340),  # Razor-sharp mirror clearcoat for Lumen/SSR!
+                    (unreal.MaterialProperty.MP_METALLIC, 0.22, 60),
+                    (unreal.MaterialProperty.MP_ROUGHNESS, 0.05, 130),
+                    (unreal.MaterialProperty.MP_SPECULAR, 0.65, 200),
+                    (unreal.MaterialProperty.MP_CUSTOM_DATA0, 1.00, 270),   # Full automotive clearcoat
+                    (unreal.MaterialProperty.MP_CUSTOM_DATA1, 0.015, 340),  # Mirror-sharp clearcoat for Lumen Reflections!
                 ):
                     c = mel.create_material_expression(mat, unreal.MaterialExpressionConstant, -220, y)
                     c.set_editor_property("r", float(val))
@@ -2315,8 +2315,9 @@ def main():
                 save_material_safe(mat)
                 return mat
 
-            def make_ferrari_solid(mname, rgb, rough=0.35, metal=0.0, spec=0.5, emissive=None):
+            def make_ferrari_solid(mname, rgb, rough=0.35, metal=0.0, spec=0.5, emissive=None, two_sided=True):
                 mat = create_material("/Game/Vehicles/Ferrari458", mname)
+                mat.set_editor_property("two_sided", bool(two_sided))
                 mel = unreal.MaterialEditingLibrary
                 mel.delete_all_material_expressions(mat)
                 c3 = mel.create_material_expression(mat, unreal.MaterialExpressionConstant3Vector, -280, -120)
@@ -2331,9 +2332,19 @@ def main():
                     c.set_editor_property("r", float(val))
                     mel.connect_material_property(c, "", prop)
                 if emissive is not None:
-                    ec = mel.create_material_expression(mat, unreal.MaterialExpressionConstant3Vector, -280, 300)
+                    ec = mel.create_material_expression(mat, unreal.MaterialExpressionConstant3Vector, -460, 300)
                     ec.set_editor_property("constant", unreal.LinearColor(emissive[0], emissive[1], emissive[2], 1.0))
-                    mel.connect_material_property(ec, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+                    # Dynamic dusk/night EmissiveBoost parameter (0 in daylight, 18 when headlights turn on!)
+                    eb = mel.create_material_expression(mat, unreal.MaterialExpressionScalarParameter, -460, 420)
+                    eb.set_editor_property("parameter_name", "EmissiveBoost")
+                    eb.set_editor_property("default_value", 0.0)
+                    eb_add = mel.create_material_expression(mat, unreal.MaterialExpressionAdd, -280, 400)
+                    eb_add.set_editor_property("const_b", 1.0)
+                    mel.connect_material_expressions(eb, "", eb_add, "A")
+                    em_mul = mel.create_material_expression(mat, unreal.MaterialExpressionMultiply, -120, 340)
+                    mel.connect_material_expressions(ec, "", em_mul, "A")
+                    mel.connect_material_expressions(eb_add, "", em_mul, "B")
+                    mel.connect_material_property(em_mul, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
                 save_material_safe(mat)
                 return mat
 
@@ -2383,6 +2394,7 @@ def main():
                 mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
                 mat.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_DEFAULT_LIT)
                 mat.set_editor_property("translucency_lighting_mode", unreal.TranslucencyLightingMode.TLM_SURFACE_PER_PIXEL_LIGHTING)
+                mat.set_editor_property("two_sided", True)
                 for ssr_prop in ("screen_space_reflections", "b_screen_space_reflections"):
                     try:
                         mat.set_editor_property(ssr_prop, True)
@@ -2408,16 +2420,52 @@ def main():
 
             m_plate = build_textured_prop_material("M_NZ_Plate458", plate_tex, tex_nor=plate_nor, roughness=0.20, metallic=0.34)
             m_cshadow = make_car_shadow_mat(shadow_tex)
-            m_grille = make_ferrari_pbr("M_NZ_FerrariGrille", grille_d, grille_n, grille_r, metal=0.72, spec=0.78, albedo_boost=3.6)
-            m_tire = make_ferrari_pbr("M_NZ_FerrariTirePBR", tire_d, tire_n, tire_r, metal=0.04, spec=0.44, albedo_boost=4.4)
+            m_grille = make_ferrari_pbr("M_NZ_FerrariGrille", grille_d, grille_n, grille_r, metal=0.68, spec=0.72, albedo_boost=2.4)
+            # Authentic dark vulcanized charcoal rubber tires (NOT pale tan-grey!)
+            m_tire = make_ferrari_pbr("M_NZ_FerrariTirePBR", tire_d, tire_n, tire_r, metal=0.02, spec=0.34, albedo_boost=1.18)
+            gauges_fp = os.path.join(aaa_tex_dir, "NZ_FerrariGauges_1k.png")
+            gauges_tex = import_texture(gauges_fp, "/Game/Vehicles/Ferrari458", "T_NZ_FerrariGauges") if os.path.exists(gauges_fp) else None
+            badge_fp = os.path.join(aaa_tex_dir, "NZ_FerrariBadge_512.png")
+            badge_tex = import_texture(badge_fp, "/Game/Vehicles/Ferrari458", "T_NZ_FerrariBadge") if os.path.exists(badge_fp) else None
+
+            def make_ferrari_gauges_mat(gtex):
+                mat = create_material("/Game/Vehicles/Ferrari458", "M_NZ_FerrariGauges")
+                mat.set_editor_property("two_sided", True)
+                mel = unreal.MaterialEditingLibrary
+                mel.delete_all_material_expressions(mat)
+                if gtex:
+                    tc = mel.create_material_expression(mat, unreal.MaterialExpressionTextureCoordinate, -640, 0)
+                    sd = make_shared_sample(mat, mel, gtex, tc, -420, -80)
+                    mel.connect_material_property(sd, "", unreal.MaterialProperty.MP_BASE_COLOR)
+                    eb = mel.create_material_expression(mat, unreal.MaterialExpressionScalarParameter, -420, 180)
+                    eb.set_editor_property("parameter_name", "EmissiveBoost")
+                    eb.set_editor_property("default_value", 0.0)
+                    eb_m = mel.create_material_expression(mat, unreal.MaterialExpressionMultiply, -240, 180)
+                    eb_m.set_editor_property("const_b", 0.12)
+                    mel.connect_material_expressions(eb, "", eb_m, "A")
+                    eb_a = mel.create_material_expression(mat, unreal.MaterialExpressionAdd, -100, 160)
+                    eb_a.set_editor_property("const_b", 0.35)
+                    mel.connect_material_expressions(eb_m, "", eb_a, "A")
+                    em = mel.create_material_expression(mat, unreal.MaterialExpressionMultiply, 60, 80)
+                    mel.connect_material_expressions(sd, "", em, "A")
+                    mel.connect_material_expressions(eb_a, "", em, "B")
+                    mel.connect_material_property(em, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+                rc = mel.create_material_expression(mat, unreal.MaterialExpressionConstant, -180, -200)
+                rc.set_editor_property("r", 0.14)
+                mel.connect_material_property(rc, "", unreal.MaterialProperty.MP_ROUGHNESS)
+                save_material_safe(mat)
+                return mat
+
+            m_gauges = make_ferrari_gauges_mat(gauges_tex)
+            m_badge = build_textured_prop_material("M_NZ_FerrariBadge", badge_tex, roughness=0.16, metallic=0.45) if badge_tex else make_ferrari_solid("M_NZ_FerrariCaliper", (0.92, 0.68, 0.02), rough=0.18, metal=0.35, spec=0.8)
             f_mats = {
                 "Body_Color":           make_ferrari_clearcoat(),
                 "Ferrari_Grille":       m_grille,
                 "Mirror_Glass":         make_ferrari_solid("M_NZ_FerrariMirror",       (0.84, 0.87, 0.90), rough=0.02, metal=0.98, spec=1.0),
                 "Ferrari_BrakeCaliper": make_ferrari_solid("M_NZ_FerrariBrembo",       (0.68, 0.015, 0.012), rough=0.18, metal=0.25, spec=0.75),
-                # Multi-layered deep ruby taillight lens (rich crimson jewel, ZERO white/chrome bullseye!)
-                "Taillight_Glass":      make_ferrari_solid("M_NZ_FerrariTaillight",    (0.42, 0.004, 0.004), rough=0.04, metal=0.05, spec=0.85, emissive=(0.06, 0.001, 0.001)),
-                "Turn_Signal_LED":      make_ferrari_solid("M_NZ_FerrariLED",          (0.28, 0.006, 0.005), rough=0.08, metal=0.04, spec=0.60, emissive=(0.08, 0.002, 0.001)),
+                # Multi-layered deep ruby taillight lens (subtle in daylight, vivid glowing ruby LED rings at dusk via EmissiveBoost!)
+                "Taillight_Glass":      make_ferrari_solid("M_NZ_FerrariTaillight",    (0.42, 0.004, 0.004), rough=0.04, metal=0.05, spec=0.85, emissive=(0.14, 0.003, 0.002)),
+                "Turn_Signal_LED":      make_ferrari_solid("M_NZ_FerrariLED",          (0.32, 0.006, 0.004), rough=0.08, metal=0.04, spec=0.60, emissive=(0.18, 0.004, 0.002)),
                 "Glass_Gray":           make_ferrari_windscreen(),
                 "Projector_Glass":      make_ferrari_solid("M_NZ_FerrariHeadlight",    (0.75, 0.82, 0.90), rough=0.04, metal=0.2, spec=1.0, emissive=(2.2, 2.4, 2.8)),
                 "metal_chrome":         make_ferrari_solid("M_NZ_FerrariChrome",       (0.84, 0.86, 0.88), rough=0.08, metal=0.96, spec=0.95),
@@ -2430,9 +2478,10 @@ def main():
                 "Leather":              make_ferrari_solid("M_NZ_FerrariLeather",      (0.11, 0.082, 0.062), rough=0.50, metal=0.0, spec=0.35),
                 "Leather_red":          make_ferrari_solid("M_NZ_FerrariLeathRed",     (0.38, 0.03, 0.03), rough=0.48, metal=0.0, spec=0.35),
                 "Carpet":               make_ferrari_solid("M_NZ_FerrariCarpet",       (0.03, 0.03, 0.032), rough=0.92, metal=0.0, spec=0.1),
-                "Ferrari_Yellow":       make_ferrari_solid("M_NZ_FerrariCaliper",      (0.92, 0.68, 0.02), rough=0.18, metal=0.35, spec=0.8),
+                "Ferrari_Yellow":       m_badge,
                 "_0098_DodgerBlue":     make_ferrari_solid("M_NZ_FerrariBlue",         (0.04, 0.16, 0.55), rough=0.25, metal=0.2, spec=0.6),
                 "NZ_LicensePlate":      m_plate,
+                "NZ_FerrariGauges":     m_gauges,
                 "NZ_CarShadow":         m_cshadow,
                 # Natural open-top road driver (dark chestnut hair, classic sunglasses, matte charcoal leather driving jacket & off-white collar!)
                 "Driver_Jacket":        make_ferrari_solid("M_NZ_DriverJacket",        (0.085, 0.095, 0.115), rough=0.64, metal=0.02, spec=0.28),
@@ -2506,9 +2555,9 @@ def main():
                 av_mats = {
                     "Mt_Body":              av_paint,
                     "Mt_MirrorCover":       av_paint,
-                    "Mt_ABS_Black_Mat":     f_mats["plastic_gray"],
+                    "Mt_ABS_Black_Mat":     m_grille,
                     "Mt_Abs_Black_Gloss":   f_mats["Carbon_Fiber"],
-                    "Mt_Interior_Black":    f_mats["Interior_dark"],
+                    "Mt_Interior_Black":    f_mats["Leather"],
                     "Mt_Metal_Black_Glossy":f_mats["Carbon_Fiber"],
                     "Mt_Metal_Brushed":     f_mats["metal_gray"],
                     "Mt_Chrome":            f_mats["metal_chrome"],
@@ -2520,10 +2569,10 @@ def main():
                     "Mt_Reflector_BL":      f_mats["Taillight_Glass"],
                     "Mt_Reflector_TL":      f_mats["Taillight_Glass"],
                     "Mt_Reflector_RL":      f_mats["Taillight_Glass"],
-                    "Mt_BrakeCaliper":      f_mats["Ferrari_Yellow"],
+                    "Mt_BrakeCaliper":      make_ferrari_solid("M_NZ_AventadorCaliper", (0.92, 0.68, 0.02), rough=0.18, metal=0.35, spec=0.8),
                     "Mt_AlloyWheels":       make_ferrari_solid("M_NZ_AventadorRim", (0.09, 0.095, 0.105), rough=0.18, metal=0.92, spec=0.88),
                     "Mt_Tyres":             f_mats["Tires"],
-                    "Mt_AventadorAtlas":    f_mats["Interior_light"],
+                    "Mt_AventadorAtlas":    f_mats["Interior_dark"],
                 }
                 for amesh_name in ("SM_Aventador_Body", "SM_Aventador_Wheel"):
                     a_fp = os.path.join(veh_dir, f"{amesh_name}.obj")
@@ -3493,11 +3542,11 @@ def main():
             if r.get("closed_loop"):
                 spawned_rbs += 1
 
-        # Spawn ALL seamless coplanar dark-asphalt Junction Aprons as ONE GPU-Instanced HISM (cuts ~150 CPU primitives!)
+        # Spawn ALL seamless coplanar dark-asphalt Junction Aprons as ONE GPU-Instanced HISM (aligned at +15.8cm coplanar with ground roads!)
         if apron_mesh and aprons:
             apron_xforms = [
                 unreal.Transform(
-                    location=unreal.Vector(ap["x"], ap["y"], ap["z"] + 21.8),
+                    location=unreal.Vector(ap["x"], ap["y"], ap["z"] + 15.8),
                     rotation=unreal.Rotator(0.0, 0.0, 0.0),
                     scale=unreal.Vector(ap["radius_cm"] / 100.0, ap["radius_cm"] / 100.0, 1.0),
                 )
@@ -3505,11 +3554,11 @@ def main():
             ]
             unreal.NZLandscapeBuilder.spawn_props_hism(world_ctx, apron_mesh, 0, mi_junc_clean or mat_apron, "NZ_JunctionAprons_HISM", apron_xforms, 180000.0, False, True)
 
-        # Spawn ALL raised NZTA Roundabout Central Islands (concrete mountable kerb + planted green dome!)
+        # Spawn ALL raised NZTA Roundabout Central Islands (aligned at +16.2cm coplanar with roundabout ring!)
         if island_mesh and islands:
             isl_xforms = [
                 unreal.Transform(
-                    location=unreal.Vector(isl["x"], isl["y"], isl["z"] + 23.0),
+                    location=unreal.Vector(isl["x"], isl["y"], isl["z"] + 16.2),
                     rotation=unreal.Rotator(0.0, 0.0, 0.0),
                     scale=unreal.Vector(isl["radius_cm"] / 100.0, isl["radius_cm"] / 100.0, 1.0),
                 )
@@ -3517,7 +3566,7 @@ def main():
             ]
             unreal.NZLandscapeBuilder.spawn_props_hism(world_ctx, island_mesh, -1, None, "NZ_RoundaboutIslands_HISM", isl_xforms, 180000.0, True, True)
 
-        # Spawn ALL Waka Kotahi NZTA MOTSAM pavement markings via 5 GPU-Instanced HISMs (cuts ~1,000 individual Actors -> +6 FPS!)
+        # Spawn ALL Waka Kotahi NZTA MOTSAM pavement markings via 5 GPU-Instanced HISMs (flush +19.2cm on +16cm road surface!)
         markings = eng.get("pavement_markings", [])
         marking_meshes = {
             "GIVE_WAY_BAR": unreal.EditorAssetLibrary.load_asset("/Game/Meshes/SM_NZMarking_GiveWay"),
@@ -3532,7 +3581,7 @@ def main():
             if kind not in marking_meshes or not marking_meshes[kind]:
                 continue
             mark_buckets.setdefault(kind, []).append(unreal.Transform(
-                location=unreal.Vector(mk["x"], mk["y"], mk["z"] + 28.9),
+                location=unreal.Vector(mk["x"], mk["y"], mk["z"] + 19.2),
                 rotation=unreal.Rotator(roll=0.0, pitch=float(mk.get("pitch_deg", 0.0)), yaw=mk["yaw_deg"]),
                 scale=unreal.Vector(float(mk.get("scale_x", 1.0)), float(mk.get("scale_y", 1.0)), 1.0),
             ))
@@ -3714,9 +3763,9 @@ def main():
         fence_mesh = unreal.EditorAssetLibrary.load_asset("/Game/Meshes/SM_NZ_WoodenFence")
         parked_body = unreal.EditorAssetLibrary.load_asset("/Game/Vehicles/SportsCar/SM_SportsCar")
         parked_wheel = unreal.EditorAssetLibrary.load_asset("/Game/Vehicles/SportsCar/SM_SportsCar_Wheel")
+        # Authentic NZ street furniture only (removed US-style red fire_hydrant — NZ uses flush underground hydrants!)
         urban_props = (
             load_first_sm_in("/Game/PolyHavenV51/painted_wooden_bench")
-            + load_first_sm_in("/Game/PolyHavenV51/fire_hydrant")
             + load_first_sm_in("/Game/PolyHavenV51/metal_trash_can")
         )
         if all_bldg_locs and road_excl_pts:

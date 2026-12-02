@@ -263,7 +263,67 @@ def generate_vehicle_detail_textures():
     Image.fromarray(tdiff, "RGB").save(os.path.join(OUT_TEX_DIR, "NZ_TireTread_diff_1k.png"))
     Image.fromarray(trough, "L").save(os.path.join(OUT_TEX_DIR, "NZ_TireTread_rough_1k.png"))
     save_normal_from_height(th_s, 3.8, os.path.join(OUT_TEX_DIR, "NZ_TireTread_nor_1k.png"))
-    print("[Ferrari458] Generated 1K Honeycomb Grille + Pirelli P-Zero Tire Tread PBR textures!")
+
+    # 3. Authentic 1K Ferrari 458 Spider Yellow Central Tachometer + Dual TFT Instrument Cluster (T_NZ_FerrariGauges_1K.png)
+    gw, gh = 1024, 512
+    gimg = Image.new("RGB", (gw, gh), (14, 15, 18))
+    gd = ImageDraw.Draw(gimg)
+    # Carbon bezel backdrop
+    gd.rounded_rectangle([16, 20, gw - 16, gh - 20], radius=48, fill=(20, 22, 26), outline=(55, 58, 64), width=6)
+    # Left TFT telemetry screen (oil/water/tyre temps & trip computer)
+    gd.rounded_rectangle([54, 96, 306, 416], radius=24, fill=(10, 14, 22), outline=(72, 76, 84), width=4)
+    gd.rectangle([76, 128, 284, 144], fill=(220, 38, 32))
+    for iy, bar_w in enumerate((175, 145, 190, 130, 160)):
+        by = 178 + iy * 42
+        gd.rectangle([78, by, 280, by + 16], fill=(28, 34, 46))
+        gd.rectangle([78, by, 78 + bar_w, by + 16], fill=(42, 165, 240) if iy < 3 else (245, 185, 32))
+    # Right TFT speed / gear / map display
+    gd.rounded_rectangle([718, 96, 970, 416], radius=24, fill=(10, 14, 22), outline=(72, 76, 84), width=4)
+    gd.ellipse([782, 138, 906, 262], outline=(235, 240, 248), width=5)
+    gd.rectangle([756, 304, 932, 328], fill=(220, 36, 28))
+    gd.rectangle([756, 348, 886, 368], fill=(90, 110, 135))
+    # Iconic Central Giallo Modena Yellow 10,000 RPM Tachometer!
+    cx, cy, r_out = 512, 256, 192
+    gd.ellipse([cx - r_out - 14, cy - r_out - 14, cx + r_out + 14, cy + r_out + 14], fill=(48, 52, 58), outline=(140, 145, 152), width=5)
+    gd.ellipse([cx - r_out, cy - r_out, cx + r_out, cy + r_out], fill=(242, 198, 24), outline=(28, 28, 30), width=6)
+    for ti in range(41):
+        frac = ti / 40.0
+        ang = math.radians(135.0 + frac * 270.0)
+        is_maj = (ti % 4 == 0)
+        is_red = (frac >= 0.82)
+        r0 = r_out - (36 if is_maj else 20)
+        r1 = r_out - 8
+        col = (210, 18, 18) if is_red else (18, 18, 20)
+        gd.line([cx + math.cos(ang)*r0, cy + math.sin(ang)*r0, cx + math.cos(ang)*r1, cy + math.sin(ang)*r1], fill=col, width=(6 if is_maj else 3))
+    # Center needle & cap pointing at ~1,100 RPM idle
+    n_ang = math.radians(160.0)
+    gd.line([cx - math.cos(n_ang)*24, cy - math.sin(n_ang)*24, cx + math.cos(n_ang)*(r_out - 26), cy + math.sin(n_ang)*(r_out - 26)], fill=(215, 20, 18), width=10)
+    gd.ellipse([cx - 24, cy - 24, cx + 24, cy + 24], fill=(24, 26, 30), outline=(150, 154, 160), width=4)
+    gimg.save(os.path.join(OUT_TEX_DIR, "NZ_FerrariGauges_1k.png"))
+
+    # 4. Crisp 512px Scuderia-style Crested Shield & Wheel Center Cap Texture (NZ_FerrariBadge_512.png)
+    bs = 512
+    bimg = Image.new("RGB", (bs, bs), (235, 188, 18))
+    bd = ImageDraw.Draw(bimg)
+    # Italian tricolor top band
+    bd.rectangle([0, 0, bs, 34], fill=(16, 132, 54))
+    bd.rectangle([0, 34, bs, 68], fill=(242, 242, 240))
+    bd.rectangle([0, 68, bs, 102], fill=(208, 24, 24))
+    # Metallic dark border
+    bd.rectangle([0, 0, bs - 1, bs - 1], outline=(24, 24, 28), width=18)
+    # Crisp dark prancing horse silhouette emblem in center
+    horse_poly = [
+        (235, 155), (275, 148), (305, 178), (288, 208), (332, 228), (344, 272),
+        (308, 268), (294, 305), (322, 368), (295, 382), (264, 326), (238, 348),
+        (252, 412), (218, 418), (196, 355), (168, 392), (144, 376), (178, 312),
+        (162, 264), (192, 224), (214, 188),
+    ]
+    bd.polygon(horse_poly, fill=(14, 14, 16))
+    # Subtle S / F crest bars below
+    bd.rectangle([168, 434, 232, 466], fill=(14, 14, 16))
+    bd.rectangle([280, 434, 344, 466], fill=(14, 14, 16))
+    bimg.save(os.path.join(OUT_TEX_DIR, "NZ_FerrariBadge_512.png"))
+    print("[Ferrari458] Generated 1K Honeycomb Grille, Tire Tread, Yellow Tachometer Gauges & Scuderia Crest textures!")
 
 
 def build_seated_driver_mesh():
@@ -370,49 +430,46 @@ def build_seated_driver_mesh():
                 T.append([a, d, c])
         return np.array(V), np.array(N), np.array(UV), np.array(T, dtype=np.int64)
 
-    # Seat centerline Y = -44.5cm (exact LHD Ferrari 458 driver's seat — naturally tucked inside Spider cockpit!)
-    sy = -44.5
-    dz = 6.2
+    # Seat centerline Y = -34.6cm, shifted +16cm forward to match the shifted Ferrari 458 Spider cockpit & steering wheel!
+    sy = -34.6
+    sx = 15.0
+    dz = 3.8
 
-    # 1. Pelvis, thighs & tailored motorsport racing jacket torso (reclined ~16 deg naturally in bucket seat)
-    add_mesh("Driver_Jacket", *make_ellipsoid((5.0, sy, 48.0 + dz*0.4), (14.5, 18.0, 13.5), (0, -14, 0), 18, 12))
-    add_mesh("Driver_Jacket", *make_ellipsoid((2.0, sy, 67.0 + dz*0.8), (14.5, 22.5, 19.0), (0, -16, 0), 20, 14))
-    add_mesh("Driver_Jacket", *make_ellipsoid((0.0, sy, 84.5 + dz), (13.5, 26.5, 12.2), (0, -12, 0), 20, 12))     # broad racing-suit shoulders
-    # Raised Nomex racing collar & HANS neck brace resting naturally on shoulders
-    add_mesh("Driver_Jacket", *make_capsule_limb((-1.2, sy, 90.0 + dz), (1.0, sy, 96.5 + dz), 9.4, 8.6, 16, 6))
-    add_mesh("Driver_Shirt",  *make_ellipsoid((4.5, sy, 91.0 + dz), (7.2, 9.2, 6.2), (0, -10, 0), 14, 10))
+    # 1. Pelvis, thighs & tailored motorsport touring leather jacket torso (reclined ~16 deg naturally in bucket seat)
+    add_mesh("Driver_Jacket", *make_ellipsoid((5.0 + sx, sy, 48.0 + dz*0.4), (14.5, 17.5, 13.5), (0, -14, 0), 18, 12))
+    add_mesh("Driver_Jacket", *make_ellipsoid((2.0 + sx, sy, 67.0 + dz*0.8), (14.0, 21.0, 18.5), (0, -16, 0), 20, 14))
+    add_mesh("Driver_Jacket", *make_ellipsoid((0.0 + sx, sy, 84.0 + dz), (12.8, 24.5, 11.5), (0, -12, 0), 20, 12))
+    # Tailored jacket collar
+    add_mesh("Driver_Jacket", *make_capsule_limb((-1.2 + sx, sy, 89.5 + dz), (1.0 + sx, sy, 95.5 + dz), 8.6, 7.8, 16, 6))
+    add_mesh("Driver_Shirt",  *make_ellipsoid((4.5 + sx, sy, 90.5 + dz), (6.5, 8.2, 5.4), (0, -10, 0), 14, 10))
     # Thighs seated on cushion reaching toward pedals
-    add_mesh("Driver_Jacket", *make_capsule_limb((6.0, sy - 9.5, 44.0), (42.0, sy - 10.0, 45.0), 8.2, 6.8))
-    add_mesh("Driver_Jacket", *make_capsule_limb((6.0, sy + 9.5, 44.0), (42.0, sy + 10.0, 45.0), 8.2, 6.8))
+    add_mesh("Driver_Jacket", *make_capsule_limb((6.0 + sx, sy - 9.0, 44.0), (42.0 + sx, sy - 9.5, 45.0), 8.0, 6.6))
+    add_mesh("Driver_Jacket", *make_capsule_limb((6.0 + sx, sy + 9.0, 44.0), (42.0 + sx, sy + 9.5, 45.0), 8.0, 6.6))
 
     # 2. Articulated arms & gloved hands gripping steering wheel rim at 9-and-3!
     for side in (-1.0, 1.0):
-        sh = (1.0,  sy + side * 21.5, 83.5 + dz)
-        el = (20.5, sy + side * 22.5, 73.5 + dz*0.6)
-        wr = (41.0, sy + side * 15.2, 82.0)
-        hd = (44.5, sy + side * 14.5, 83.5)
-        add_mesh("Driver_Jacket", *make_ellipsoid(sh, (7.4, 7.2, 7.6)))
-        add_mesh("Driver_Jacket", *make_capsule_limb(sh, el, 6.4, 5.4))
-        add_mesh("Driver_Jacket", *make_capsule_limb(el, wr, 5.2, 4.0))
-        add_mesh("Driver_Gloves", *make_ellipsoid(hd, (4.8, 3.6, 4.2), (0, 12, side * -18), 14, 10))
+        sh = (1.0 + sx,  sy + side * 20.5, 83.0 + dz)
+        el = (19.0 + sx, sy + side * 21.5, 73.0 + dz*0.6)
+        wr = (36.0 + sx, sy + side * 14.5, 79.5)
+        hd = (39.5 + sx, sy + side * 14.0, 80.5)
+        add_mesh("Driver_Jacket", *make_ellipsoid(sh, (7.0, 6.8, 7.2)))
+        add_mesh("Driver_Jacket", *make_capsule_limb(sh, el, 6.0, 5.0))
+        add_mesh("Driver_Jacket", *make_capsule_limb(el, wr, 4.9, 3.8))
+        add_mesh("Driver_Gloves", *make_ellipsoid(hd, (4.5, 3.4, 4.0), (0, 12, side * -18), 14, 10))
 
     # 3. Natural open-top touring driver head (sculpted short dark-brown hair + classic sunglasses + tailored collared leather jacket!)
-    # Fits a road-going Ferrari 458 Spider on NZ scenic highways (no awkward race helmet in an open road convertible!)
-    add_mesh("Driver_Skin",   *make_capsule_limb((0.2, sy, 92.0 + dz), (2.2, sy, 100.5 + dz), 5.6, 5.2, 16, 6))
-    # Anatomically proportioned cranium, jawline & ears
-    add_mesh("Driver_Skin",   *make_ellipsoid((3.2, sy, 107.2 + dz), (9.4, 7.6, 10.4), (0, -3, 0), 24, 16))
-    add_mesh("Driver_Skin",   *make_ellipsoid((5.8, sy, 102.6 + dz), (6.4, 5.8, 5.4), (0, 8, 0), 18, 12))
-    add_mesh("Driver_Skin",   *make_ellipsoid((2.2, sy - 7.8, 106.5 + dz), (1.8, 1.1, 2.8), (0, 0, 0), 10, 8))
-    add_mesh("Driver_Skin",   *make_ellipsoid((2.2, sy + 7.8, 106.5 + dz), (1.8, 1.1, 2.8), (0, 0, 0), 10, 8))
-    # Layered wind-swept dark-brown hair covering back, sides & crown naturally
-    add_mesh("Driver_Hair",   *make_ellipsoid((1.2, sy, 110.2 + dz), (10.1, 8.3, 8.8), (0, -6, 0), 26, 18))
-    add_mesh("Driver_Hair",   *make_ellipsoid((-1.8, sy, 106.4 + dz), (7.6, 7.8, 7.2), (0, -14, 0), 22, 14))
-    add_mesh("Driver_Hair",   *make_ellipsoid((3.2, sy, 115.2 + dz), (8.2, 6.8, 4.4), (0, 4, 0), 20, 12))
-    # Classic dark-tinted wrap sunglasses & temple arms
-    add_mesh("Driver_Shades", *make_ellipsoid((10.8, sy - 3.2, 108.2 + dz), (1.6, 3.0, 2.2), (0, 0, -10), 14, 10))
-    add_mesh("Driver_Shades", *make_ellipsoid((10.8, sy + 3.2, 108.2 + dz), (1.6, 3.0, 2.2), (0, 0,  10), 14, 10))
-    add_mesh("Driver_Shades", *make_capsule_limb((10.4, sy - 6.6, 108.4 + dz), (2.5, sy - 7.6, 108.6 + dz), 0.55, 0.50, 8, 4))
-    add_mesh("Driver_Shades", *make_capsule_limb((10.4, sy + 6.6, 108.4 + dz), (2.5, sy + 7.6, 108.6 + dz), 0.55, 0.50, 8, 4))
+    add_mesh("Driver_Skin",   *make_capsule_limb((0.2 + sx, sy, 91.5 + dz), (2.2 + sx, sy, 99.8 + dz), 5.4, 5.0, 16, 6))
+    add_mesh("Driver_Skin",   *make_ellipsoid((3.2 + sx, sy, 106.2 + dz), (9.0, 7.3, 9.8), (0, -3, 0), 24, 16))
+    add_mesh("Driver_Skin",   *make_ellipsoid((5.6 + sx, sy, 101.8 + dz), (6.1, 5.5, 5.1), (0, 8, 0), 18, 12))
+    add_mesh("Driver_Skin",   *make_ellipsoid((2.2 + sx, sy - 7.5, 105.5 + dz), (1.7, 1.0, 2.6), (0, 0, 0), 10, 8))
+    add_mesh("Driver_Skin",   *make_ellipsoid((2.2 + sx, sy + 7.5, 105.5 + dz), (1.7, 1.0, 2.6), (0, 0, 0), 10, 8))
+    add_mesh("Driver_Hair",   *make_ellipsoid((1.2 + sx, sy, 109.2 + dz), (9.7, 8.0, 8.4), (0, -6, 0), 26, 18))
+    add_mesh("Driver_Hair",   *make_ellipsoid((-1.8 + sx, sy, 105.4 + dz), (7.4, 7.5, 6.8), (0, -14, 0), 22, 14))
+    add_mesh("Driver_Hair",   *make_ellipsoid((3.2 + sx, sy, 114.0 + dz), (7.8, 6.5, 4.1), (0, 4, 0), 20, 12))
+    add_mesh("Driver_Shades", *make_ellipsoid((10.4 + sx, sy - 3.0, 107.2 + dz), (1.5, 2.9, 2.1), (0, 0, -10), 14, 10))
+    add_mesh("Driver_Shades", *make_ellipsoid((10.4 + sx, sy + 3.0, 107.2 + dz), (1.5, 2.9, 2.1), (0, 0,  10), 14, 10))
+    add_mesh("Driver_Shades", *make_capsule_limb((10.0 + sx, sy - 6.3, 107.4 + dz), (2.5 + sx, sy - 7.3, 107.6 + dz), 0.50, 0.45, 8, 4))
+    add_mesh("Driver_Shades", *make_capsule_limb((10.0 + sx, sy + 6.3, 107.4 + dz), (2.5 + sx, sy + 7.3, 107.6 + dz), 0.50, 0.45, 8, 4))
 
     parts = []
     for mat, (Vs, Ns, UVs, Ts) in parts_by_mat.items():
@@ -539,24 +596,32 @@ def main():
     z_shift = w_min_z
     shift = np.array([x_mid, y_mid, z_shift])
 
-    # Strip coincident inverted-normal backface duplicates across ALL body submeshes AND separate Mirror_Glass + Grille UVs!
+    # Strip coincident inverted-normal backface duplicates ONLY on exterior Body_Color (KEEP 100% of interior/A-pillar/steering/cockpit faces intact!)
     cleaned_body_parts = []
     mirror_parts = []
     stripped_total = 0
     for (m, V, N, uv, idx) in body_parts:
         Vs = V - shift
-        before = len(idx)
-        Vs, N_clean, uv, idx_clean = strip_coincident_backfaces(Vs, N, uv, idx, center_ref=np.array([0.0, 0.0, 52.0]))
-        stripped_total += (before - len(idx_clean))
+        if m == "Body_Color":
+            before = len(idx)
+            Vs, N_clean, uv, idx_clean = strip_coincident_backfaces(Vs, N, uv, idx, center_ref=np.array([0.0, 0.0, 52.0]))
+            stripped_total += (before - len(idx_clean))
+        else:
+            N_clean, idx_clean = N, idx
 
         uv_out = uv.copy()
         if m == "Ferrari_Grille":
-            # Crisp 10cm world-scale planar projection for hexagonal honeycomb rear & front grilles!
             uv_out[:, 0] = Vs[:, 1] / 12.0
             uv_out[:, 1] = Vs[:, 2] / 12.0
             cleaned_body_parts.append((m, Vs, N_clean, uv_out, idx_clean))
+        elif m == "Ferrari_Yellow":
+            # Map Scuderia shield badge UVs cleanly onto fender shields!
+            x0, x1 = float(Vs[:, 0].min()), float(Vs[:, 0].max())
+            z0, z1 = float(Vs[:, 2].min()), float(Vs[:, 2].max())
+            uv_out[:, 0] = np.clip((Vs[:, 0] - x0) / max(x1 - x0, 1.0), 0.0, 1.0)
+            uv_out[:, 1] = np.clip(1.0 - (Vs[:, 2] - z0) / max(z1 - z0, 1.0), 0.0, 1.0)
+            cleaned_body_parts.append((m, Vs, N_clean, uv_out, idx_clean))
         elif m in ("Body_Color", "Interior_light", "metal_chrome"):
-            # Separate rear-facing side-mirror glass faces (|Y|>84, 72<Z<105, 10<X<95, nx<-0.62) into Mirror_Glass!
             p0, p1, p2 = Vs[idx_clean[:, 0]], Vs[idx_clean[:, 1]], Vs[idx_clean[:, 2]]
             cent = (p0 + p1 + p2) / 3.0
             na = (N_clean[idx_clean[:, 0]] + N_clean[idx_clean[:, 1]] + N_clean[idx_clean[:, 2]]) / 3.0
@@ -618,9 +683,23 @@ def main():
             tris.append([i0, i0 + 1, i0 + 2])
         return (mat_name, np.array(verts), np.array(norms), np.array(uvs), np.array(tris, dtype=np.int64))
 
-    body_parts.append(make_dark_box("Interior_dark", -176.0, -92.0, -68.0, 68.0, 18.0, 74.0))
-    body_parts.append(make_dark_box("Interior_dark",   76.0, 154.0, -65.0, 65.0, 18.0, 73.0))
-    body_parts.append(make_dark_box("Interior_dark",  154.0, 195.0, -80.0, 80.0, 22.0, 68.0))
+    # Matte-black inner wheel-arch liners & solid interior firewall bulkhead (ZERO road light leaks & ZERO front tire visible inside cockpit!)
+    body_parts.append(make_dark_box("Interior_dark", -174.0, -90.0, -76.0, 76.0, 16.0, 74.0))
+    body_parts.append(make_dark_box("Interior_dark",   86.0, 174.0, -76.0, 76.0, 16.0, 74.0))
+    body_parts.append(make_dark_box("Interior_dark",   68.0,  94.0, -84.0, 84.0, 14.0, 79.0))  # solid cockpit firewall!
+    body_parts.append(make_dark_box("Interior_dark",  -90.0,  72.0, -80.0, 80.0, 14.0, 22.0))  # solid underbody floorpan!
+
+    # Illuminated Ferrari 458 Spider Yellow Central Tachometer & Dual TFT Instrument Cluster inside gauge binnacle (Y = -34.6cm)!
+    V_g = np.array([
+        [72.2, -34.6 - 14.5, 74.0],
+        [70.8, -34.6 - 14.5, 86.5],
+        [70.8, -34.6 + 14.5, 86.5],
+        [72.2, -34.6 + 14.5, 74.0],
+    ], dtype=np.float64)
+    N_g = np.tile(np.array([[-0.99, 0.0, 0.14]], dtype=np.float64), (4, 1))
+    UV_g = np.array([[0.0, 1.0], [0.0, 0.0], [1.0, 0.0], [1.0, 1.0]], dtype=np.float64)
+    T_g = np.array([[0, 1, 2], [0, 2, 3]], dtype=np.int64)
+    body_parts.append(("NZ_FerrariGauges", V_g, N_g, UV_g, T_g))
 
     # Crisp Underbody Grounding Contact-AO Shadow Quad right above tarmac
     sx_s, sy_s = 248.0, 118.0

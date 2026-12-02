@@ -245,9 +245,9 @@ void ANZHorizonGameMode::Tick(float DeltaSeconds)
 		{
 			const float CurKph = Car->GetSpeedKph();
 			const float TargetYaw = Shot.bHasTeleport ? Shot.TeleportYaw : (SpawnSpots.IsValidIndex(Shot.SpawnIdx) ? SpawnSpots[Shot.SpawnIdx].YawDeg : Car->GetActorRotation().Yaw);
-			if (BatchFrames < 18)
+			if (BatchFrames < 32 || (BatchFrames < 52 && CurKph < 126.0f))
 			{
-				// Clean rolling start at target speed along exact road tangent so vehicle stays centered in the left lane!
+				// Clean rolling cruise along exact road tangent so all 3 motion shots exceed 125 km/h cleanly in-lane!
 				if (UPrimitiveComponent* RootP = Cast<UPrimitiveComponent>(Car->GetRootComponent()))
 				{
 					const float YawRad = FMath::DegreesToRadians(TargetYaw);
@@ -256,8 +256,8 @@ void ANZHorizonGameMode::Tick(float DeltaSeconds)
 				}
 			}
 			const float YawErr = FMath::FindDeltaAngleDegrees(Car->GetActorRotation().Yaw, TargetYaw);
-			const float SteerHold = FMath::Clamp(YawErr * 0.06f, -0.30f, 0.30f);
-			const float Throt = (CurKph < Shot.CruiseKph) ? 1.0f : 0.35f;
+			const float SteerHold = FMath::Clamp(YawErr * 0.07f, -0.35f, 0.35f);
+			const float Throt = (CurKph < Shot.CruiseKph) ? 1.0f : 0.45f;
 			Car->SetAutomatedControls(Throt, 0.0f, SteerHold, false);
 		}
 		else if (Car && !bBatchCaptureSent)
@@ -601,7 +601,9 @@ void ANZHorizonGameMode::ApplyQualityPreset(bool bShowcase)
 		ExecCvar(TEXT("r.ReflectionMethod 1"));
 		ExecCvar(TEXT("r.Lumen.DiffuseIndirect.Allow 1"));
 		ExecCvar(TEXT("r.Lumen.Reflections.Allow 1"));
-		ExecCvar(TEXT("r.Lumen.Reflections.SmoothBias 0.65"));
+		ExecCvar(TEXT("r.Lumen.Reflections.SmoothBias 0.75"));
+		ExecCvar(TEXT("r.Lumen.Reflections.MaxRoughnessToTrace 0.65"));
+		ExecCvar(TEXT("r.Lumen.Reflections.ScreenTraces 1"));
 		ExecCvar(TEXT("r.Shadow.Virtual.Enable 0"));
 		ExecCvar(TEXT("r.Shadow.CSM.MaxCascades 4"));
 		ExecCvar(TEXT("r.Shadow.MaxCSMResolution 2048"));

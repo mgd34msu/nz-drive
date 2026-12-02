@@ -1303,22 +1303,8 @@ int32 UNZLandscapeBuilder::SpawnTownLotDressing(
 			}
 		}
 
-		// 2. NZ timber front-yard boundary fences running parallel to the street 1.4m behind the footpath (framing driveways!)
+		// 2. Clean residential yard boundary hedges (removed orphaned 1-panel disconnected wooden fence stubs!)
 		const float FrontDist = FMath::Max(720.0f, DistToRoad - 720.0f);
-		if (FenceHISM && bInVillage && DistToRoad < 3200.0f)
-		{
-			for (float SideSign : {-1.0f, 1.0f})
-			{
-				const float FX = BLoc.X + ToRoad.X * FrontDist + SideDir.X * (SideSign * 420.0f);
-				const float FY = BLoc.Y + ToRoad.Y * FrontDist + SideDir.Y * (SideSign * 420.0f);
-				FVector FLoc, FNorm;
-				if (!IsNearAnyRoad(FX, FY, 660.0f) && TraceTerrain(FX, FY, FLoc, FNorm) && FNorm.Z > 0.78f)
-				{
-					FenceHISM->AddInstance(FTransform(FRotator(0.f, StreetYaw + 90.0f, 0.f), FLoc - FVector(0.f, 0.f, 8.f), FVector(0.88f, 0.88f, 0.85f)), true);
-					++Total;
-				}
-			}
-		}
 
 		// 3. Lush manicured garden hedges & street-side shrubs flanking each residential lot cleanly behind the footpath!
 		for (float SideSign : {-1.0f, 1.0f})

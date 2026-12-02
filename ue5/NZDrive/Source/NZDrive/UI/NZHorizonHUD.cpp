@@ -175,7 +175,8 @@ void ANZHorizonHUD::LoadMiniMapRoads()
 		const TSharedPtr<FJsonObject> Obj = Val->AsObject();
 		if (!Obj.IsValid()) continue;
 		const FString Kind = Obj->GetStringField(TEXT("kind"));
-		if (Kind != TEXT("Highway") && Kind != TEXT("Secondary") && Kind != TEXT("Tertiary") && Kind != TEXT("Residential")) continue;
+		// Strictly match the exact 3D paved spline road classes spawned in the world (Highway, Secondary, Tertiary -> 100% 1:1 map-to-world accuracy!)
+		if (Kind != TEXT("Highway") && Kind != TEXT("Secondary") && Kind != TEXT("Tertiary")) continue;
 
 		const TArray<TSharedPtr<FJsonValue>>* PtsJson = nullptr;
 		if (!Obj->TryGetArrayField(TEXT("points_cm"), PtsJson) || !PtsJson || PtsJson->Num() < 2) continue;
@@ -305,18 +306,19 @@ void ANZHorizonHUD::DrawHUD()
 
 	// Clean original motorsport telemetry footer pill right beneath the Tachometer (NO raw box!)
 	{
-		const float BarW = 196.f * S;
+		const float BarW = 224.f * S;
 		const float BarH = 21.f * S;
 		const float BarX = TachX - BarW * 0.5f - 8.f * S;
 		const float BarY = TachY + DialSize * 0.495f + 4.f * S;
-		DrawRect(FLinearColor(0.025f, 0.035f, 0.050f, 0.72f), BarX, BarY, BarW, BarH);
+		DrawRect(FLinearColor(0.025f, 0.035f, 0.050f, 0.78f), BarX, BarY, BarW, BarH);
 		DrawRect(FLinearColor(0.94f, 0.16f, 0.16f, 0.96f), BarX, BarY, 3.5f * S, BarH);
-		DrawText(Spec.Model.ToUpper(), FLinearColor(0.95f, 0.97f, 1.0f, 0.96f), BarX + 10.f * S, BarY + 4.f * S, SmallFont, 0.80f * S);
+		const FString MarqueTxt = FString::Printf(TEXT("%s %s"), *Spec.Make.ToUpper(), *Spec.Model.ToUpper());
+		DrawText(MarqueTxt, FLinearColor(0.95f, 0.97f, 1.0f, 0.96f), BarX + 9.f * S, BarY + 4.f * S, SmallFont, 0.72f * S);
 		// Illuminated TCS & ABS motorsport status pills
-		DrawRect(FLinearColor(0.14f, 0.62f, 0.92f, 0.28f), BarX + 122.f * S, BarY + 3.5f * S, 30.f * S, 14.f * S);
-		DrawText(TEXT("TCS"), FLinearColor(0.76f, 0.92f, 1.0f, 0.95f), BarX + 126.f * S, BarY + 4.5f * S, SmallFont, 0.72f * S);
-		DrawRect(FLinearColor(0.14f, 0.62f, 0.92f, 0.28f), BarX + 157.f * S, BarY + 3.5f * S, 30.f * S, 14.f * S);
-		DrawText(TEXT("ABS"), FLinearColor(0.76f, 0.92f, 1.0f, 0.95f), BarX + 161.f * S, BarY + 4.5f * S, SmallFont, 0.72f * S);
+		DrawRect(FLinearColor(0.14f, 0.62f, 0.92f, 0.28f), BarX + 154.f * S, BarY + 3.5f * S, 28.f * S, 14.f * S);
+		DrawText(TEXT("TCS"), FLinearColor(0.76f, 0.92f, 1.0f, 0.95f), BarX + 157.f * S, BarY + 4.5f * S, SmallFont, 0.68f * S);
+		DrawRect(FLinearColor(0.14f, 0.62f, 0.92f, 0.28f), BarX + 187.f * S, BarY + 3.5f * S, 28.f * S, 14.f * S);
+		DrawText(TEXT("ABS"), FLinearColor(0.76f, 0.92f, 1.0f, 0.95f), BarX + 190.f * S, BarY + 4.5f * S, SmallFont, 0.68f * S);
 	}
 
 	// =================================================================================================

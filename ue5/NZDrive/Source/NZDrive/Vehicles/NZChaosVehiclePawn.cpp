@@ -66,11 +66,11 @@ ANZChaosVehiclePawn::ANZChaosVehiclePawn()
 	GlassVisualMesh->SetVisibility(false);
 
 	// Exact 2011 Ferrari 458 Spider wheel hub positions in clean upright car-space (outer rim face = +Y)
-	// Exact CAD hub coordinates from 2011 Ferrari 458 Spider GLB (+10cm Z pre-compensation for resting Chaos suspension sag -> tight supercar arch fitment!)
-	WheelBaseLocations[0] = FVector( 115.5f, -84.2f, 45.8f); // FL
-	WheelBaseLocations[1] = FVector( 115.5f,  82.9f, 46.0f); // FR
-	WheelBaseLocations[2] = FVector(-149.5f, -82.1f, 45.8f); // BL
-	WheelBaseLocations[3] = FVector(-149.6f,  82.4f, 45.8f); // BR
+	// Exact CAD hub coordinates matching SM_Ferrari458_Body's wheelbase-centered origin (+17.05cm forward shift!)
+	WheelBaseLocations[0] = FVector( 132.5f, -84.2f, 45.8f); // FL
+	WheelBaseLocations[1] = FVector( 132.5f,  82.9f, 46.0f); // FR
+	WheelBaseLocations[2] = FVector(-132.5f, -82.1f, 45.8f); // BL
+	WheelBaseLocations[3] = FVector(-132.5f,  82.4f, 45.8f); // BR
 
 	auto MakeWheelVis = [&](const TCHAR* CompName, int32 Idx, bool bLeftSide) -> UStaticMeshComponent*
 	{
@@ -598,10 +598,10 @@ void ANZChaosVehiclePawn::ApplyCarVisualMeshes(const FNZCarSpec& Spec)
 	}
 	else
 	{
-		WheelBaseLocations[0] = FVector( 115.5f, -84.2f, 45.8f); // FL
-		WheelBaseLocations[1] = FVector( 115.5f,  82.9f, 46.0f); // FR
-		WheelBaseLocations[2] = FVector(-149.5f, -82.1f, 45.8f); // BL
-		WheelBaseLocations[3] = FVector(-149.6f,  82.4f, 45.8f); // BR
+		WheelBaseLocations[0] = FVector( 132.5f, -84.2f, 45.8f); // FL
+		WheelBaseLocations[1] = FVector( 132.5f,  82.9f, 46.0f); // FR
+		WheelBaseLocations[2] = FVector(-132.5f, -82.1f, 45.8f); // BL
+		WheelBaseLocations[3] = FVector(-132.5f,  82.4f, 45.8f); // BR
 	}
 	UStaticMeshComponent* WComps[4] = { WheelMeshFL, WheelMeshFR, WheelMeshBL, WheelMeshBR };
 	for (int32 i = 0; i < 4; ++i)
@@ -775,10 +775,10 @@ void ANZChaosVehiclePawn::UpdateCameraForMode(float DeltaSeconds)
 		TargetRot = FRotator(-5.0f, -28.0f, 0.0f);
 		TargetFOV = 64.0f;
 		break;
-	case 4: // Cockpit Driver Eye Camera (LHD driver seat looking cleanly through windscreen over steering wheel & hood!)
+	case 4: // Cockpit Driver Eye Camera (LHD driver seat looking cleanly through windscreen over steering wheel & yellow rev counter!)
 		TargetArm = 0.0f;
-		TargetLoc = bActiveCarIsAventador ? FVector(22.0f, -40.0f, 83.5f) : FVector(16.0f, -44.5f, 91.5f);
-		TargetRot = FRotator(-3.0f, 0.0f, 0.0f);
+		TargetLoc = bActiveCarIsAventador ? FVector(22.0f, -40.0f, 83.5f) : FVector(14.0f, -34.6f, 92.5f);
+		TargetRot = FRotator(-3.5f, 0.0f, 0.0f);
 		TargetFOV = 74.0f;
 		break;
 	case 5: // Front 3/4 Showcase
@@ -795,7 +795,7 @@ void ANZChaosVehiclePawn::UpdateCameraForMode(float DeltaSeconds)
 		break;
 	default: // Wheel & Caliper Close-Up Showcase (clean exterior side-on angle framing front-right wheel, tire & caliper!)
 		TargetArm = 135.0f;
-		TargetLoc = bActiveCarIsAventador ? FVector(136.0f, 86.0f, 36.0f) : FVector(115.5f, 83.0f, 38.0f);
+		TargetLoc = bActiveCarIsAventador ? FVector(136.0f, 86.0f, 36.0f) : FVector(132.5f, 83.0f, 38.0f);
 		TargetRot = FRotator(-3.5f, -90.0f, 0.0f);
 		TargetFOV = 46.0f;
 		break;
@@ -815,9 +815,38 @@ void ANZChaosVehiclePawn::UpdateCameraForMode(float DeltaSeconds)
 void ANZChaosVehiclePawn::ToggleHeadlights()
 {
 	bHeadlightsOn = !bHeadlightsOn;
-	const float Intensity = bHeadlightsOn ? 180000.0f : 0.0f;
-	if (LeftHeadlight) LeftHeadlight->SetIntensity(Intensity);
-	if (RightHeadlight) RightHeadlight->SetIntensity(Intensity);
+	const float Intensity = bHeadlightsOn ? 380000.0f : 0.0f;
+	if (LeftHeadlight)
+	{
+		LeftHeadlight->SetIntensity(Intensity);
+		LeftHeadlight->SetRelativeRotation(FRotator(-2.2f, 0.0f, 0.0f));
+		LeftHeadlight->SetOuterConeAngle(28.0f);
+	}
+	if (RightHeadlight)
+	{
+		RightHeadlight->SetIntensity(Intensity);
+		RightHeadlight->SetRelativeRotation(FRotator(-2.2f, 0.0f, 0.0f));
+		RightHeadlight->SetOuterConeAngle(28.0f);
+	}
+	// Illuminate rear ruby LED tail rings, license plate & cockpit gauges at dusk/night!
+	if (BodyVisualMesh)
+	{
+		const float NightBoost = bHeadlightsOn ? 18.0f : 0.0f;
+		for (int32 i = 0; i < BodyVisualMesh->GetNumMaterials(); ++i)
+		{
+			if (UMaterialInterface* M = BodyVisualMesh->GetMaterial(i))
+			{
+				const FString MN = M->GetName().ToLower();
+				if (MN.Contains(TEXT("taillight")) || MN.Contains(TEXT("led")) || MN.Contains(TEXT("gauge")) || MN.Contains(TEXT("plate")))
+				{
+					if (UMaterialInstanceDynamic* MID = BodyVisualMesh->CreateAndSetMaterialInstanceDynamic(i))
+					{
+						MID->SetScalarParameterValue(TEXT("EmissiveBoost"), MN.Contains(TEXT("plate")) ? (bHeadlightsOn ? 0.55f : 0.0f) : NightBoost);
+					}
+				}
+			}
+		}
+	}
 }
 
 void ANZChaosVehiclePawn::ResetToRoad()

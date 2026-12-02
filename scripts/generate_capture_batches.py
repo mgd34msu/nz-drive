@@ -173,16 +173,16 @@ def main():
     # Batch 3: 3 motion shots (>=120 km/h) + 4 golden/dusk + 1 Kawarau off-bridge + 1 lake chase (9 shots)
     b3 = [
         # (c) 3 shots in motion >= 120 km/h
-        {"output": shot_path("motion_highway"),  "spawn": 3, "cam": 0, "car": 0, "time": 16.55, "cruise_kph": 142.0, "quality": "Showcase"},
-        {"output": shot_path("motion_town"),     "teleport": [-535000, 315000, 32600, -14.0], "lane_offset": 110, "cam": 0, "car": 0, "time": 16.55, "cruise_kph": 135.0, "quality": "Showcase"},
-        {"output": shot_path("motion_mountain"), "spawn": 1, "cam": 0, "car": 0, "time": 16.55, "cruise_kph": 136.0, "quality": "Showcase"},
+        {"output": shot_path("motion_highway"),  "spawn": 3, "cam": 0, "car": 0, "time": 16.55, "cruise_kph": 144.0, "quality": "Showcase"},
+        {"output": shot_path("motion_town"),     "teleport": [-535000, 315000, 32600, -14.0], "lane_offset": 110, "cam": 0, "car": 0, "time": 16.55, "cruise_kph": 140.0, "quality": "Showcase"},
+        {"output": shot_path("motion_mountain"), "spawn": 1, "cam": 0, "car": 0, "time": 16.55, "cruise_kph": 144.0, "quality": "Showcase"},
         # (e) frankton_lake & queenstown_centre at golden hour (17.4h) & dusk (19.8h)
         {"output": shot_path("frankton_lake_golden"),     "spawn": 0, "cam": 0, "car": 0, "time": 17.45, "quality": "Showcase"},
         {"output": shot_path("frankton_lake_dusk"),       "spawn": 0, "cam": 0, "car": 0, "time": 19.65, "quality": "Showcase"},
         {"output": shot_path("queenstown_centre_golden"), "teleport": [-885975, 429540, 31556, 134.7], "lane_offset": 110, "cam": 0, "car": 0, "time": 17.45, "quality": "Showcase"},
         {"output": shot_path("queenstown_centre_dusk"),   "teleport": [-885975, 429540, 31556, 134.7], "lane_offset": 110, "cam": 0, "car": 0, "time": 19.65, "quality": "Showcase"},
-        # (f) Kawarau Falls Bridge seen from off the bridge (east riverbank looking across river at piers, girders & deck!)
-        {"output": shot_path("kawarau_bridge_side"),      "teleport": [-303200, 398500, 32120, 89.0], "lane_offset": 110, "cam": 0, "car": 0, "time": 16.55,
+        # (f) Kawarau Falls Bridge seen from off the bridge (east riverbank looking across river at piers, girders & deck, car parked cleanly on bridge deck!)
+        {"output": shot_path("kawarau_bridge_side"),      "teleport": [-304263, 401340, 32120, 89.0], "lane_offset": 110, "cam": 0, "car": 0, "time": 16.55,
          "free_cam": [-294800, 397200, 31820, -2.5, 168.0, 56.0], "hide_hud": True, "quality": "Showcase"},
         # (g) Car partly in Lake Wakatipu, chase camera (clean shallow Frankton foreshore!)
         {"output": shot_path("lake_submerged"),           "teleport": [-510468, 309160, 31020, 25.0], "lane_offset": 0, "cam": 0, "car": 0, "time": 16.55, "quality": "Showcase"},
