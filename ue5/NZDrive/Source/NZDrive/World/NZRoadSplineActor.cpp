@@ -273,7 +273,9 @@ void ANZRoadSplineActor::BuildRoadFromPoints(const TArray<FVector>& WorldPointsC
 		}
 	}
 
-	const float WidthScale = (RoadWidthCm + 180.0f) / 100.0f;
+	// Scale width cleanly: urban / roundabout / one-way segments have no gravel shoulder apron -> tighter true asphalt width!
+	const float ExtraShoulder = (bIsClosedLoop || bIsOneWay || bIsUrban) ? 45.0f : 180.0f;
+	const float WidthScale = (RoadWidthCm + ExtraShoulder) / 100.0f;
 	const float CullDist = (RoadKind == TEXT("Highway")) ? 380000.0f : (RoadKind == TEXT("Secondary") ? 260000.0f : 150000.0f);
 	const bool bDoRails = bGenerateGuardrailsOnCurves && !bIsBridge && !bIsClosedLoop && GuardrailMesh && (RoadKind == TEXT("Highway") || RoadKind == TEXT("Secondary"));
 	const float HalfEdge = RoadWidthCm * 0.5f + 78.0f;
@@ -286,6 +288,7 @@ void ANZRoadSplineActor::BuildRoadFromPoints(const TArray<FVector>& WorldPointsC
 		const float D0 = SampleDists[i];
 		const float D1 = SampleDists[i + 1];
 		const float SegLen = FMath::Max(20.0f, D1 - D0);
+		const float DMidSeg = 0.5f * (D0 + D1);
 
 		const FVector P0 = RoadSpline->GetLocationAtDistanceAlongSpline(D0, ESplineCoordinateSpace::Local);
 		const FVector P1 = RoadSpline->GetLocationAtDistanceAlongSpline(D1, ESplineCoordinateSpace::Local);
@@ -295,13 +298,43 @@ void ANZRoadSplineActor::BuildRoadFromPoints(const TArray<FVector>& WorldPointsC
 		const FVector T0 = Dir0L * SegLen;
 		const FVector T1 = Dir1L * SegLen;
 
+		const FVector SegMidW = RoadSpline->GetLocationAtDistanceAlongSpline(DMidSeg, ESplineCoordinateSpace::World);
+		const float SegJuncDist = DistToNearestJunctionCm(SegMidW.X, SegMidW.Y);
+		const FVector SegDir0W = RoadSpline->GetDirectionAtDistanceAlongSpline(D0, ESplineCoordinateSpace::World).GetSafeNormal2D();
+		const FVector SegDir1W = RoadSpline->GetDirectionAtDistanceAlongSpline(D1, ESplineCoordinateSpace::World).GetSafeNormal2D();
+		const float SegBendDot = FVector::DotProduct(SegDir0W, SegDir1W);
+
+		// Select authentic Waka Kotahi (NZTA MOTSAM) pavement marking material for THIS exact segment!
+		UMaterialInterface* SegMat = RoadMaterial;
+		if (bIsClosedLoop && RoadRoundaboutMaterial)
+		{
+			SegMat = RoadRoundaboutMaterial;
+		}
+		else if (!bIsBridge && SegJuncDist < 1080.0f && RoadJunctionCleanMaterial)
+		{
+			// Inside a junction, Y-split, or roundabout throat -> clean unmarked basalt asphalt (ZERO crossing white lines!)
+			SegMat = RoadJunctionCleanMaterial;
+		}
+		else if (bIsOneWay)
+		{
+			if (LaneCount <= 1 && RoadOneWaySingleMaterial)
+				SegMat = RoadOneWaySingleMaterial;
+			else if (RoadOneWayDualMaterial)
+				SegMat = RoadOneWayDualMaterial;
+		}
+		else if (RoadNoPassMaterial && (bIsBridge || SegBendDot < 0.991f || SegJuncDist < 2800.0f))
+		{
+			// Iconic New Zealand solid yellow no-overtaking centerline on blind curves, bridges & junction approaches!
+			SegMat = RoadNoPassMaterial;
+		}
+
 		USplineMeshComponent* Seg = NewObject<USplineMeshComponent>(this);
 		Seg->CreationMethod = EComponentCreationMethod::Instance;
 		Seg->SetMobility(EComponentMobility::Static);
 		Seg->SetStaticMesh(ActiveDeckMesh);
-		if (RoadMaterial)
+		if (SegMat)
 		{
-			Seg->SetMaterial(0, RoadMaterial);
+			Seg->SetMaterial(0, SegMat);
 		}
 		if (bIsBridge && BridgeConcreteMaterial && ActiveDeckMesh->GetStaticMaterials().Num() > 1)
 		{

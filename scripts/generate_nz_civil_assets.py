@@ -409,29 +409,32 @@ def generate_shaped_sign_mesh(filename, shape="circle", radius_cm=42.0, center_z
     add_cylinder(verts, uvs, norms, post_faces, -4.5, 0.0, -45.0, center_z - 4.0, 4.2, n_sides=8)
 
     # Shaped sign plate (front face at x=+2.0 facing +X, back grey aluminum face at x=-1.5 facing -X)
+    # ALL shapes use COUNTER-CLOCKWISE (py, pz) ordering so front face normals point +X cleanly after UE5 OBJ import!
     if shape == "triangle":
-        # Inverted GIVE WAY equilateral triangle
+        # Inverted GIVE WAY equilateral triangle (CCW in (py, pz) -> +X front face!)
         pts2d = [
             (-radius_cm * 1.10,  radius_cm * 0.92),
-            ( radius_cm * 1.10,  radius_cm * 0.92),
             ( 0.0,              -radius_cm * 1.04),
+            ( radius_cm * 1.10,  radius_cm * 0.92),
         ]
     elif shape == "octagon":
         pts2d = [(math.cos(math.radians(22.5 + k * 45.0)) * radius_cm, math.sin(math.radians(22.5 + k * 45.0)) * radius_cm) for k in range(8)]
     elif shape == "diamond":
-        pts2d = [(0.0, radius_cm * 1.18), (radius_cm * 1.18, 0.0), (0.0, -radius_cm * 1.18), (-radius_cm * 1.18, 0.0)]
+        # Warning diamond (CCW in (py, pz) -> +X front face!)
+        pts2d = [(0.0, radius_cm * 1.18), (-radius_cm * 1.18, 0.0), (0.0, -radius_cm * 1.18), (radius_cm * 1.18, 0.0)]
     else:  # circle
         pts2d = [(math.cos(k * 2.0 * math.pi / 20.0) * radius_cm, math.sin(k * 2.0 * math.pi / 20.0) * radius_cm) for k in range(20)]
 
-    # Map local (py, pz) onto UV [0..1] (note: facing +X in UE5 left-handed coords, looking at sign from +X: +Y is left, -Y is right!)
+    # Map local (py, pz) onto UV [0..1] accounting for UE5 OBJ Y-mirror (py_ue = -py_obj):
+    # Facing the +X front of the sign from +X looking toward -X: LEFT is +Y_ue (-py_obj), RIGHT is -Y_ue (+py_obj)!
+    # So u=0 at py_obj < 0 and u=1 at py_obj > 0 -> u = 0.5 + py / scale (reads "80", "STOP", "GIVE WAY" left-to-right!).
     def uv_of(py, pz):
         if shape == "diamond":
-            # Rotate 45 deg so square diamond texture maps cleanly to diamond corners!
-            u = 0.5 + (-py - pz) / (radius_cm * 2.36)
-            v = 0.5 + (pz - py) / (radius_cm * 2.36)
+            u = 0.5 + (py - pz) / (radius_cm * 2.36)
+            v = 0.5 + (pz + py) / (radius_cm * 2.36)
             return (max(0.0, min(1.0, u)), max(0.0, min(1.0, v)))
         scale = radius_cm * 2.15
-        u = 0.5 - py / scale
+        u = 0.5 + py / scale
         v = 0.5 + pz / scale
         return (max(0.0, min(1.0, u)), max(0.0, min(1.0, v)))
 
@@ -473,13 +476,13 @@ def generate_traffic_signal_mesh():
     add_cylinder(verts, uvs, norms, post_faces, -10.0, 0.0, -50.0, 345.0, 7.5, n_sides=10)
     # Signal housing box behind lens face
     add_box(verts, uvs, norms, post_faces, 2.0, 0.0, 290.0, 24.0, 34.0, 96.0)
-    # Front 3-aspect lens plate facing +X
+    # Front 3-aspect lens plate facing +X (CCW in (py, pz) -> +X outward normal!)
     b = len(verts) + 1
     verts.extend([
-        (14.6,  16.0, 243.0),
         (14.6, -16.0, 243.0),
-        (14.6, -16.0, 337.0),
+        (14.6,  16.0, 243.0),
         (14.6,  16.0, 337.0),
+        (14.6, -16.0, 337.0),
     ])
     uvs.extend([(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)])
     norms.extend([(1.0, 0.0, 0.0)] * 4)
@@ -660,9 +663,120 @@ def generate_nz_bridge_pier_mesh():
     write_obj(os.path.join(OUT_MESH, "SM_NZBridgePier.obj"), verts, uvs, norms, [("Mat_Concrete", faces)])
 
 
+def generate_nz_pavement_markings():
+    """Generate authentic Waka Kotahi (NZTA MOTSAM) retroreflective white thermoplastic pavement markings:
+      1. NZ_Mark_GiveWay     - 600mmx300mm thick dashed Give Way holding line + elongated white inverted Give Way triangle
+      2. NZ_Mark_Stop        - Solid 300mm white Stop limit bar + elongated painted white 'STOP' legend
+      3. NZ_Mark_ArrowAhead  - Elongated NZTA straight-ahead approach lane arrow
+      4. NZ_Mark_GoreChevron - White-bordered diagonal hatched flush median chevron island for Y-splits / slip lanes
+      5. NZ_Mark_Zebra       - Official NZ pedestrian zebra crossing bars
+    Each exports a crisp 512x512 RGB color PNG + 512x512 linear alpha mask PNG (with subtle pebble-wear stipple!)
+    and a flat +Z-up UV-mapped .OBJ quad mesh oriented along +X = traffic direction!"""
+    S = 512
+    rng = np.random.default_rng(7701)
+    # Realistic basalt chipseal wear mask (breaks up paint edges slightly so markings look truly painted on tarmac!)
+    wear = rng.uniform(0.76, 1.0, (S, S)).astype(np.float32)
+
+    def save_marking(stem, mask_img):
+        arr = np.asarray(mask_img.convert("L"), dtype=np.float32) / 255.0
+        # Crisp retroreflective thermoplastic white/warm-ivory road paint with subtle tire-track wear
+        alpha = np.clip(arr * wear * 255.0, 0, 255).astype(np.uint8)
+        rgb = np.zeros((S, S, 3), dtype=np.uint8)
+        rgb[:, :, 0] = 226
+        rgb[:, :, 1] = 228
+        rgb[:, :, 2] = 224
+        Image.fromarray(rgb, "RGB").save(os.path.join(OUT_TEX, f"{stem}_diff_512.png"))
+        Image.fromarray(alpha, "L").save(os.path.join(OUT_TEX, f"{stem}_alpha_512.png"))
+
+    # 1. NZ_Mark_GiveWay: Top = thick 600mmx300mm white Give Way holding dashes, Bottom = elongated inverted Give Way triangle!
+    m = Image.new("L", (S, S), 0)
+    d = ImageDraw.Draw(m)
+    # 5 thick MOTSAM Give Way limit dashes across full lane width (y = 24..72)
+    for x0 in (18, 120, 222, 324, 426):
+        d.rectangle([x0, 24, x0 + 68, 74], fill=255)
+    # Elongated Waka Kotahi white inverted Give Way triangle (y = 175..468, outer + inner cutout)
+    d.polygon([(148, 175), (364, 175), (256, 468)], fill=255)
+    d.polygon([(192, 210), (320, 210), (256, 392)], fill=0)
+    save_marking("NZ_Mark_GiveWay", m)
+
+    # 2. NZ_Mark_Stop: Top = solid 300mm white Stop bar, Bottom = bold elongated 'STOP' pavement legend!
+    m = Image.new("L", (S, S), 0)
+    d = ImageDraw.Draw(m)
+    d.rectangle([16, 24, 496, 78], fill=255)
+    # Tall elongated road-perspective lettering (stretched 2.2x vertically like real NZ road paint!)
+    txt = Image.new("L", (256, 128), 0)
+    dt = ImageDraw.Draw(txt)
+    f_stop = get_font(86)
+    bb = dt.textbbox((0, 0), "STOP", font=f_stop)
+    tw, th = bb[2] - bb[0], bb[3] - bb[1]
+    dt.text((128 - tw / 2 - bb[0], 64 - th / 2 - bb[1]), "STOP", fill=255, font=f_stop)
+    txt_stretched = txt.resize((390, 260), Image.Resampling.LANCZOS)
+    m.paste(txt_stretched, (61, 180))
+    save_marking("NZ_Mark_Stop", m)
+
+    # 3. NZ_Mark_ArrowAhead: Official Waka Kotahi elongated white straight-ahead directional lane arrow!
+    m = Image.new("L", (S, S), 0)
+    d = ImageDraw.Draw(m)
+    # Pointed arrowhead (y = 32..205) + slender shaft (y = 190..480)
+    d.polygon([(256, 32), (382, 205), (302, 205), (302, 480), (210, 480), (210, 205), (130, 205)], fill=255)
+    save_marking("NZ_Mark_ArrowAhead", m)
+
+    # 4. NZ_Mark_GoreChevron: Official Waka Kotahi white-bordered diagonal-hatched V-chevron flush median!
+    m = Image.new("L", (S, S), 0)
+    d = ImageDraw.Draw(m)
+    # V-shaped gore polygon (narrow tip at bottom y=492 pointing into oncoming traffic, wide base at top y=20 between split lanes!)
+    outer_v = [(256, 492), (34, 20), (478, 20)]
+    inner_v = [(256, 434), (72, 44), (440, 44)]
+    # Draw crisp white border lines
+    d.polygon(outer_v, fill=255)
+    d.polygon(inner_v, fill=0)
+    # Draw diagonal chevron stripes clipped strictly inside inner_v
+    chev = Image.new("L", (S, S), 0)
+    dc = ImageDraw.Draw(chev)
+    for cy in range(-40, 480, 68):
+        # Chevron bars slanting cleanly forward/outward from centerline like NZTA flush medians!
+        dc.polygon([(256, cy + 56), (40, cy - 30), (40, cy - 2), (256, cy + 84)], fill=255)
+        dc.polygon([(256, cy + 56), (472, cy - 30), (472, cy - 2), (256, cy + 84)], fill=255)
+    clip_mask = Image.new("L", (S, S), 0)
+    ImageDraw.Draw(clip_mask).polygon(inner_v, fill=255)
+    chev_clipped = Image.fromarray(np.minimum(np.asarray(chev), np.asarray(clip_mask)), "L")
+    m = Image.fromarray(np.maximum(np.asarray(m), np.asarray(chev_clipped)), "L")
+    save_marking("NZ_Mark_GoreChevron", m)
+
+    # 5. NZ_Mark_Zebra: Crisp Waka Kotahi white pedestrian zebra crossing bars!
+    m = Image.new("L", (S, S), 0)
+    d = ImageDraw.Draw(m)
+    for x0 in range(24, 488, 66):
+        d.rectangle([x0, 28, x0 + 36, 484], fill=255)
+    save_marking("NZ_Mark_Zebra", m)
+
+    # Build 5 flat +Z-up UV-mapped .OBJ quad meshes oriented along +X = traffic travel direction!
+    # Verified for UE5 OBJ Y-mirror (py_ue = -py_obj): back-left = (-hx, +hy_obj), front-left = (+hx, +hy_obj)!
+    def write_marking_quad(filename, len_x_cm, wid_y_cm):
+        hx, hy = len_x_cm * 0.5, wid_y_cm * 0.5
+        verts = [
+            (-hx,  hy, 0.0),  # back-left  (driver's left = -Y_ue = +Y_obj, u=0, v_obj=0 -> PNG bottom-left)
+            (-hx, -hy, 0.0),  # back-right (driver's right = +Y_ue = -Y_obj, u=1, v_obj=0 -> PNG bottom-right)
+            ( hx, -hy, 0.0),  # front-right (u=1, v_obj=1 -> PNG top-right)
+            ( hx,  hy, 0.0),  # front-left  (u=0, v_obj=1 -> PNG top-left)
+        ]
+        uvs = [(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)]
+        norms = [(0.0, 0.0, 1.0)] * 4
+        faces = [(1, 2, 3), (1, 3, 4)]
+        write_obj(os.path.join(OUT_MESH, filename), verts, uvs, norms, [("Mat_RoadMarking", faces)])
+
+    write_marking_quad("SM_NZMarking_GiveWay.obj",     520.0, 380.0)
+    write_marking_quad("SM_NZMarking_Stop.obj",        520.0, 380.0)
+    write_marking_quad("SM_NZMarking_ArrowAhead.obj",  480.0, 195.0)
+    write_marking_quad("SM_NZMarking_GoreChevron.obj", 1150.0, 440.0)
+    write_marking_quad("SM_NZMarking_Zebra.obj",       320.0, 720.0)
+    print("[NZCivil] Generated 5 authentic Waka Kotahi NZTA MOTSAM pavement markings & quad meshes!")
+
+
 if __name__ == "__main__":
     generate_nzta_sign_textures()
     generate_nz_architecture_textures()
+    generate_nz_pavement_markings()
     generate_shaped_sign_mesh("SM_NZSign_Triangle.obj", shape="triangle", radius_cm=46.0, center_z=212.0)
     generate_shaped_sign_mesh("SM_NZSign_Octagon.obj", shape="octagon", radius_cm=42.0, center_z=212.0)
     generate_shaped_sign_mesh("SM_NZSign_Circle.obj", shape="circle", radius_cm=40.0, center_z=212.0)
@@ -672,4 +786,4 @@ if __name__ == "__main__":
     generate_roundabout_island_mesh()
     generate_nz_bridge_deck_mesh()
     generate_nz_bridge_pier_mesh()
-    print("[NZCivil] ALL Waka Kotahi NZTA signs, bridges, roundabouts, aprons & architectural assets complete!")
+    print("[NZCivil] ALL Waka Kotahi NZTA signs, bridges, roundabouts, aprons, markings & architectural assets complete!")

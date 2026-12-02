@@ -299,6 +299,40 @@ void ANZHorizonGameMode::Tick(float DeltaSeconds)
 				bTestWaterRecovered = true;
 			}
 		}
+		else if (PhysicsTestTime < 24.8f)
+		{
+			// Stage 5: Live Civil-Engineering Drive-Through across User Image 1 & 2's exact Frankton Y-Split -> Frankton Roundabout!
+			static bool bMovedToCivilStage = false;
+			static FVector CivilStartLoc = FVector::ZeroVector;
+			static float CivilPeakKph = 0.0f;
+			static float CivilMaxPitchDeg = 0.0f;
+			static float CivilMaxRollDeg = 0.0f;
+			if (!bMovedToCivilStage)
+			{
+				bMovedToCivilStage = true;
+				Car->TeleportToLocation(FVector(-327500.0f, 253300.0f, 35520.0f), -6.0f);
+				CivilStartLoc = Car->GetActorLocation();
+			}
+			const float TCivil = PhysicsTestTime - 20.5f;
+			if (TCivil < 0.35f)
+			{
+				Car->SetAutomatedControls(0.0f, 0.0f, 0.0f, false);
+			}
+			else
+			{
+				Car->SetAutomatedControls(0.55f, 0.0f, 0.0f, false);
+				CivilPeakKph = FMath::Max(CivilPeakKph, Kph);
+				CivilMaxPitchDeg = FMath::Max(CivilMaxPitchDeg, FMath::Abs(Car->GetActorRotation().Pitch));
+				CivilMaxRollDeg = FMath::Max(CivilMaxRollDeg, FMath::Abs(Car->GetActorRotation().Roll));
+			}
+			if (TCivil >= 4.2f)
+			{
+				const float DistM = FVector::Dist2D(CivilStartLoc, Car->GetActorLocation()) * 0.01f;
+				const bool bCivilPass = (CivilPeakKph >= 55.0f && DistM >= 35.0f && CivilMaxPitchDeg < 12.0f);
+				UE_LOG(LogTemp, Log, TEXT("[NZDrive] CIVIL DRIVE-THROUGH (Frankton Y-Split): %s | PeakSpeed=%.1f kph | Dist=%.1f m | MaxPitch=%.1f deg | MaxRoll=%.1f deg"),
+					bCivilPass ? TEXT("PASS") : TEXT("FAIL"), CivilPeakKph, DistM, CivilMaxPitchDeg, CivilMaxRollDeg);
+			}
+		}
 		else
 		{
 			UE_LOG(LogTemp, Log, TEXT("[NZDrive] PHYSICS TEST SUMMARY: PeakSpeed=%.1f kph | MaxGear=%d | MaxSlip=%.1f deg | MaxRoll=%.1f deg | MaxWaterDepth=%.1f cm | WaterRecovered=%s"),

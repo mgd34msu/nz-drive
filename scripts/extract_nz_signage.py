@@ -191,10 +191,16 @@ def main():
         gz = sample_z(sx_cm, sy_cm)
         if gz < lake_z + 80.0:
             return False
-        for existing in signs:
-            if math.hypot(sx_cm - existing["x"], sy_cm - existing["y"]) < min_sep_cm:
-                return False
         yaw_deg = math.degrees(math.atan2(face_dy, face_dx))
+        for existing in signs:
+            d_ex = math.hypot(sx_cm - existing["x"], sy_cm - existing["y"])
+            # Prevent duplicate same-kind signs facing the same direction within 34m on the same approach!
+            if existing["kind"] == kind:
+                da = abs(((yaw_deg - existing["yaw_deg"] + 180.0) % 360.0) - 180.0)
+                if da < 55.0 and d_ex < 3400.0:
+                    return False
+            if d_ex < min_sep_cm:
+                return False
         signs.append({
             "kind": kind,
             "x": round(sx_cm, 1),
@@ -203,6 +209,19 @@ def main():
             "yaw_deg": round(yaw_deg, 1),
         })
         return True
+
+    # Build list of all junction & roundabout centers so GIVE_WAY / STOP signs ALWAYS face APPROACHING traffic!
+    junc_pts = [(ap["x"], ap["y"]) for ap in aprons] + [(isl["x"], isl["y"]) for isl in eng.get("roundabout_islands", [])]
+
+    def nearest_junc(x, y):
+        best_d = 9000.0
+        best = None
+        for jx, jy in junc_pts:
+            d = math.hypot(x - jx, y - jy)
+            if d < best_d:
+                best_d = d
+                best = (jx, jy, d)
+        return best
 
     # 1. Real-world OSM node signs (GIVE WAY, STOP, TRAFFIC SIGNALS, PEDESTRIAN CROSSING) strictly on our modeled highways!
     for el in osm.get("elements", []):
@@ -228,12 +247,22 @@ def main():
         d, px, py, pz, ux, uy, rw, is_br, is_rb, ri = hit
         if is_br or is_rb:
             continue
-        # Left-hand-drive kerbside offset (in UE5 XY, Right of (ux, uy) is (-uy, ux); Left is (uy, -ux))
-        # Try kerbside on side nearest to actual OSM node first, then opposite kerbside if blocked by an adjacent lane!
+        # Left-hand-drive kerbside offset (in UE5 XY, Left of (ux, uy) is (uy, -ux) -> faces (-ux, -uy))
         lx, ly = uy, -ux
         rx, ry = -uy, ux
-        side_dot = (nx - px) * lx + (ny - py) * ly
-        order = [(lx, ly, -ux, -uy), (rx, ry, ux, uy)] if side_dot >= 0 else [(rx, ry, ux, uy), (lx, ly, -ux, -uy)]
+        # If this is a GIVE_WAY or STOP sign near a junction/roundabout, ALWAYS orient it facing AWAY from the junction
+        # (i.e. directly into oncoming traffic approaching the junction/roundabout!) on the driver's LEFT kerb!
+        jhit = nearest_junc(px, py) if skind in ("GIVE_WAY", "STOP") else None
+        if jhit is not None:
+            jx, jy, _ = jhit
+            # Traffic approaching (jx, jy) travels along (ux, uy) if dot((ux, uy), (jx-px, jy-py)) > 0
+            if (jx - px) * ux + (jy - py) * uy >= 0.0:
+                order = [(lx, ly, -ux, -uy)]
+            else:
+                order = [(rx, ry, ux, uy)]
+        else:
+            side_dot = (nx - px) * lx + (ny - py) * ly
+            order = [(lx, ly, -ux, -uy), (rx, ry, ux, uy)] if side_dot >= 0 else [(rx, ry, ux, uy), (lx, ly, -ux, -uy)]
         off = rw * 0.5 + 175.0
         for ox, oy, fdx, fdy in order:
             if try_add_sign(skind, px + ox * off, py + oy * off, fdx, fdy, min_sep_cm=1800.0 if skind != "CROSSING" else 3500.0):

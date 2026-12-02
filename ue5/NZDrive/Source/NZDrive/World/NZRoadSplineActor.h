@@ -48,10 +48,39 @@ public:
 	bool bIsBridge = false;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="NZDrive|Road")
+	bool bIsOneWay = false;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="NZDrive|Road")
+	int32 LaneCount = 2;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="NZDrive|Road")
+	bool bIsUrban = false;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="NZDrive|Road")
 	TObjectPtr<UStaticMesh> RoadSegmentMesh;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="NZDrive|Road")
 	TObjectPtr<UMaterialInterface> RoadMaterial;
+
+	/** NZTA solid yellow no-overtaking centerline on blind curves, bridges & junction approaches */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="NZDrive|Road")
+	TObjectPtr<UMaterialInterface> RoadNoPassMaterial;
+
+	/** NZTA 1-way single-lane slip lane (NO centerline, NO gravel shoulder) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="NZDrive|Road")
+	TObjectPtr<UMaterialInterface> RoadOneWaySingleMaterial;
+
+	/** NZTA 1-way 2-lane carriageway (short white lane-divider dashes, NO gravel shoulder) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="NZDrive|Road")
+	TObjectPtr<UMaterialInterface> RoadOneWayDualMaterial;
+
+	/** NZTA circular roundabout circulating ring (short lane dashes, NO outer edge lines, NO gravel shoulder) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="NZDrive|Road")
+	TObjectPtr<UMaterialInterface> RoadRoundaboutMaterial;
+
+	/** Clean unmarked asphalt inside junctions, Y-splits & roundabout throats (ZERO crossing white lines!) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="NZDrive|Road")
+	TObjectPtr<UMaterialInterface> RoadJunctionCleanMaterial;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="NZDrive|Road")
 	TObjectPtr<UStaticMesh> BridgeDeckMesh;

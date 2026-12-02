@@ -941,36 +941,85 @@ def build_asphalt_material(tex_asph_d, tex_asph_n, tex_asph_r, tex_asph2_d, tex_
     mel.connect_material_expressions(asph_tone, "", asph_worn, "A")
     mel.connect_material_expressions(rut_darken, "", asph_worn, "B")
 
-    # 3. Weathered Pebble-Broken Painted NZ Highway Lines (v=0.135, 0.865, center=0.50 — crisp realistic width!)
+    # 3. Parameterized Waka Kotahi (NZTA MOTSAM) Painted Highway, One-Way, Roundabout, No-Passing & Junction Markings!
     edge_l = make_v_band(0.135, 0.0085, 220.0, 340)
     edge_r = make_v_band(0.865, 0.0085, 220.0, 440)
-    center_line = make_v_band(0.500, 0.0082, 220.0, 540)
+    center_line = make_v_band(0.500, 0.0085, 220.0, 540)
 
-    u_dash_mul = mel.create_material_expression(mat, unreal.MaterialExpressionMultiply, -820, 640)
+    def make_scalar_param(pname, default_val, x_pos, y_pos):
+        p = mel.create_material_expression(mat, unreal.MaterialExpressionScalarParameter, x_pos, y_pos)
+        p.set_editor_property("parameter_name", pname)
+        p.set_editor_property("default_value", float(default_val))
+        return p
+
+    p_white_dash = make_scalar_param("WhiteDashAlpha", 1.0, -400, 600)
+    p_short_dash = make_scalar_param("ShortDashAlpha", 0.0, -400, 700)
+    p_yellow_nopass = make_scalar_param("YellowNoPassAlpha", 0.0, -400, 800)
+    p_edge_alpha = make_scalar_param("EdgeLineAlpha", 1.0, -400, 420)
+    p_show_shoulder = make_scalar_param("ShowShoulder", 1.0, 80, 900)
+
+    # Standard NZ 2-way highway dashed centerline (3m dash / 7m gap)
+    u_dash_mul = mel.create_material_expression(mat, unreal.MaterialExpressionMultiply, -820, 600)
     u_dash_mul.set_editor_property("const_b", 2.0)
     mel.connect_material_expressions(u_mask, "", u_dash_mul, "A")
-    u_frac = mel.create_material_expression(mat, unreal.MaterialExpressionFrac, -680, 640)
+    u_frac = mel.create_material_expression(mat, unreal.MaterialExpressionFrac, -680, 600)
     mel.connect_material_expressions(u_dash_mul, "", u_frac, "")
-    u_sub = mel.create_material_expression(mat, unreal.MaterialExpressionSubtract, -540, 640)
+    u_sub = mel.create_material_expression(mat, unreal.MaterialExpressionSubtract, -540, 600)
     u_sub.set_editor_property("const_b", 0.62)
     mel.connect_material_expressions(u_frac, "", u_sub, "A")
     u_sharp = mel.create_material_expression(mat, unreal.MaterialExpressionMultiply, -400, 640)
     u_sharp.set_editor_property("const_b", 80.0)
     mel.connect_material_expressions(u_sub, "", u_sharp, "A")
-    dash_mask = mel.create_material_expression(mat, unreal.MaterialExpressionClamp, -260, 640)
+    dash_mask = mel.create_material_expression(mat, unreal.MaterialExpressionClamp, -260, 600)
     mel.connect_material_expressions(u_sharp, "", dash_mask, "")
 
-    center_dashed = mel.create_material_expression(mat, unreal.MaterialExpressionMultiply, -80, 580)
+    # Short NZTA roundabout / multi-lane circulating white lane dashes
+    u_sd_mul = mel.create_material_expression(mat, unreal.MaterialExpressionMultiply, -820, 700)
+    u_sd_mul.set_editor_property("const_b", 3.0)
+    mel.connect_material_expressions(u_mask, "", u_sd_mul, "A")
+    u_sd_frac = mel.create_material_expression(mat, unreal.MaterialExpressionFrac, -680, 700)
+    mel.connect_material_expressions(u_sd_mul, "", u_sd_frac, "")
+    u_sd_sub = mel.create_material_expression(mat, unreal.MaterialExpressionSubtract, -540, 700)
+    u_sd_sub.set_editor_property("const_b", 0.56)
+    mel.connect_material_expressions(u_sd_frac, "", u_sd_sub, "A")
+    u_sd_sharp = mel.create_material_expression(mat, unreal.MaterialExpressionMultiply, -400, 740)
+    u_sd_sharp.set_editor_property("const_b", 80.0)
+    mel.connect_material_expressions(u_sd_sub, "", u_sd_sharp, "A")
+    sdash_mask = mel.create_material_expression(mat, unreal.MaterialExpressionClamp, -260, 700)
+    mel.connect_material_expressions(u_sd_sharp, "", sdash_mask, "")
+
+    # Gate white dashed & short lane dashes by MaterialInstance parameters
+    wd_gated = mel.create_material_expression(mat, unreal.MaterialExpressionMultiply, -140, 600)
+    mel.connect_material_expressions(dash_mask, "", wd_gated, "A")
+    mel.connect_material_expressions(p_white_dash, "", wd_gated, "B")
+
+    sd_gated = mel.create_material_expression(mat, unreal.MaterialExpressionMultiply, -140, 700)
+    mel.connect_material_expressions(sdash_mask, "", sd_gated, "A")
+    mel.connect_material_expressions(p_short_dash, "", sd_gated, "B")
+
+    center_white_pattern = mel.create_material_expression(mat, unreal.MaterialExpressionMax, -20, 640)
+    mel.connect_material_expressions(wd_gated, "", center_white_pattern, "A")
+    mel.connect_material_expressions(sd_gated, "", center_white_pattern, "B")
+
+    center_dashed = mel.create_material_expression(mat, unreal.MaterialExpressionMultiply, 100, 600)
     mel.connect_material_expressions(center_line, "", center_dashed, "A")
-    mel.connect_material_expressions(dash_mask, "", center_dashed, "B")
+    mel.connect_material_expressions(center_white_pattern, "", center_dashed, "B")
+
+    # Iconic New Zealand Solid Yellow No-Overtaking Centerline!
+    center_yellow_raw = mel.create_material_expression(mat, unreal.MaterialExpressionMultiply, 100, 760)
+    mel.connect_material_expressions(center_line, "", center_yellow_raw, "A")
+    mel.connect_material_expressions(p_yellow_nopass, "", center_yellow_raw, "B")
 
     edges_max = mel.create_material_expression(mat, unreal.MaterialExpressionMax, -80, 390)
     mel.connect_material_expressions(edge_l, "", edges_max, "A")
     mel.connect_material_expressions(edge_r, "", edges_max, "B")
+    edges_gated = mel.create_material_expression(mat, unreal.MaterialExpressionMultiply, 40, 400)
+    mel.connect_material_expressions(edges_max, "", edges_gated, "A")
+    mel.connect_material_expressions(p_edge_alpha, "", edges_gated, "B")
 
-    raw_lines = mel.create_material_expression(mat, unreal.MaterialExpressionMax, 100, 460)
-    mel.connect_material_expressions(edges_max, "", raw_lines, "A")
-    mel.connect_material_expressions(center_dashed, "", raw_lines, "B")
+    raw_white_lines = mel.create_material_expression(mat, unreal.MaterialExpressionMax, 180, 480)
+    mel.connect_material_expressions(edges_gated, "", raw_white_lines, "A")
+    mel.connect_material_expressions(center_dashed, "", raw_white_lines, "B")
 
     # Break up paint cleanly with anti-tiled asphalt grain so NO two dashes look identical!
     asph_r_ch = mel.create_material_expression(mat, unreal.MaterialExpressionComponentMask, 100, -180)
@@ -987,38 +1036,53 @@ def build_asphalt_material(tex_asph_d, tex_asph_n, tex_asph_r, tex_asph2_d, tex_
     wear_clamp = mel.create_material_expression(mat, unreal.MaterialExpressionClamp, 540, 260)
     mel.connect_material_expressions(wear_mul, "", wear_clamp, "")
 
-    worn_lines = mel.create_material_expression(mat, unreal.MaterialExpressionMultiply, 660, 360)
-    mel.connect_material_expressions(raw_lines, "", worn_lines, "A")
-    mel.connect_material_expressions(wear_clamp, "", worn_lines, "B")
+    worn_white = mel.create_material_expression(mat, unreal.MaterialExpressionMultiply, 660, 360)
+    mel.connect_material_expressions(raw_white_lines, "", worn_white, "A")
+    mel.connect_material_expressions(wear_clamp, "", worn_white, "B")
+
+    worn_yellow = mel.create_material_expression(mat, unreal.MaterialExpressionMultiply, 660, 520)
+    mel.connect_material_expressions(center_yellow_raw, "", worn_yellow, "A")
+    mel.connect_material_expressions(wear_clamp, "", worn_yellow, "B")
 
     paint_col = mel.create_material_expression(mat, unreal.MaterialExpressionConstant3Vector, 420, -200)
     paint_col.set_editor_property("constant", unreal.LinearColor(0.68, 0.70, 0.68, 1.0))
 
-    asph_painted = mel.create_material_expression(mat, unreal.MaterialExpressionLinearInterpolate, 740, -340)
-    mel.connect_material_expressions(asph_worn, "", asph_painted, "A")
-    mel.connect_material_expressions(paint_col, "", asph_painted, "B")
-    mel.connect_material_expressions(worn_lines, "", asph_painted, "Alpha")
+    yellow_col = mel.create_material_expression(mat, unreal.MaterialExpressionConstant3Vector, 420, -80)
+    yellow_col.set_editor_property("constant", unreal.LinearColor(0.84, 0.56, 0.03, 1.0))
 
-    # 4. Anti-Tiled Cool Grey NZ Crushed-Shingle Gravel Shoulder (NO warm brown dirt, NO tiling!)
-    v_ctr = mel.create_material_expression(mat, unreal.MaterialExpressionSubtract, -820, 780)
+    asph_white = mel.create_material_expression(mat, unreal.MaterialExpressionLinearInterpolate, 700, -340)
+    mel.connect_material_expressions(asph_worn, "", asph_white, "A")
+    mel.connect_material_expressions(paint_col, "", asph_white, "B")
+    mel.connect_material_expressions(worn_white, "", asph_white, "Alpha")
+
+    asph_painted = mel.create_material_expression(mat, unreal.MaterialExpressionLinearInterpolate, 830, -340)
+    mel.connect_material_expressions(asph_white, "", asph_painted, "A")
+    mel.connect_material_expressions(yellow_col, "", asph_painted, "B")
+    mel.connect_material_expressions(worn_yellow, "", asph_painted, "Alpha")
+
+    # 4. Anti-Tiled Cool Grey NZ Crushed-Shingle Gravel Shoulder (gated by ShowShoulder -> 0 on urban roads/roundabouts/junctions!)
+    v_ctr = mel.create_material_expression(mat, unreal.MaterialExpressionSubtract, -820, 820)
     v_ctr.set_editor_property("const_b", 0.5)
     mel.connect_material_expressions(v_mask, "", v_ctr, "A")
-    v_abs = mel.create_material_expression(mat, unreal.MaterialExpressionAbs, -680, 780)
+    v_abs = mel.create_material_expression(mat, unreal.MaterialExpressionAbs, -680, 820)
     mel.connect_material_expressions(v_ctr, "", v_abs, "")
-    edge_jitter = mel.create_material_expression(mat, unreal.MaterialExpressionMultiply, -540, 860)
+    edge_jitter = mel.create_material_expression(mat, unreal.MaterialExpressionMultiply, -540, 900)
     edge_jitter.set_editor_property("const_b", 0.030)
     mel.connect_material_expressions(noise_blend, "", edge_jitter, "A")
-    v_noisy = mel.create_material_expression(mat, unreal.MaterialExpressionAdd, -400, 800)
+    v_noisy = mel.create_material_expression(mat, unreal.MaterialExpressionAdd, -400, 840)
     mel.connect_material_expressions(v_abs, "", v_noisy, "A")
     mel.connect_material_expressions(edge_jitter, "", v_noisy, "B")
-    sh_sub = mel.create_material_expression(mat, unreal.MaterialExpressionSubtract, -240, 800)
+    sh_sub = mel.create_material_expression(mat, unreal.MaterialExpressionSubtract, -240, 840)
     sh_sub.set_editor_property("const_b", 0.405)
     mel.connect_material_expressions(v_noisy, "", sh_sub, "A")
-    sh_mul = mel.create_material_expression(mat, unreal.MaterialExpressionMultiply, -80, 800)
+    sh_mul = mel.create_material_expression(mat, unreal.MaterialExpressionMultiply, -80, 840)
     sh_mul.set_editor_property("const_b", 38.0)
     mel.connect_material_expressions(sh_sub, "", sh_mul, "A")
-    shoulder_mask = mel.create_material_expression(mat, unreal.MaterialExpressionClamp, 80, 800)
-    mel.connect_material_expressions(sh_mul, "", shoulder_mask, "")
+    sh_clamp = mel.create_material_expression(mat, unreal.MaterialExpressionClamp, 80, 820)
+    mel.connect_material_expressions(sh_mul, "", sh_clamp, "")
+    shoulder_mask = mel.create_material_expression(mat, unreal.MaterialExpressionMultiply, 220, 840)
+    mel.connect_material_expressions(sh_clamp, "", shoulder_mask, "A")
+    mel.connect_material_expressions(p_show_shoulder, "", shoulder_mask, "B")
 
     grav_raw = sample_anti_tiled(mat, mel, tex_gravel_d, uv_grav_a, uv_grav_b, None, noise_blend, None, -620, -40)
     grav_desat_f = mel.create_material_expression(mat, unreal.MaterialExpressionConstant, -320, 40)
@@ -1082,6 +1146,67 @@ def build_asphalt_material(tex_asph_d, tex_asph_n, tex_asph_r, tex_asph2_d, tex_
     mel.connect_material_expressions(shoulder_mask, "", r_final, "Alpha")
     mel.connect_material_property(r_final, "", unreal.MaterialProperty.MP_ROUGHNESS)
 
+    save_material_safe(mat)
+    return mat
+
+
+def create_asphalt_mi(mi_name, parent_mat, white_dash=1.0, short_dash=0.0, yellow_nopass=0.0, edge_alpha=1.0, show_shoulder=1.0):
+    """Create a Waka Kotahi NZTA asphalt MaterialInstanceConstant inheriting M_NZ_Asphalt's exact basalt tarmac!"""
+    pkg = "/Game/Materials"
+    full = f"{pkg}/{mi_name}"
+    if unreal.EditorAssetLibrary.does_asset_exist(full):
+        mi = unreal.EditorAssetLibrary.load_asset(full)
+    else:
+        factory = unreal.MaterialInstanceConstantFactoryNew()
+        mi = unreal.AssetToolsHelpers.get_asset_tools().create_asset(mi_name, pkg, unreal.MaterialInstanceConstant, factory)
+    mel = unreal.MaterialEditingLibrary
+    mel.set_material_instance_parent(mi, parent_mat)
+    mel.set_material_instance_scalar_parameter_value(mi, "WhiteDashAlpha", float(white_dash))
+    mel.set_material_instance_scalar_parameter_value(mi, "ShortDashAlpha", float(short_dash))
+    mel.set_material_instance_scalar_parameter_value(mi, "YellowNoPassAlpha", float(yellow_nopass))
+    mel.set_material_instance_scalar_parameter_value(mi, "EdgeLineAlpha", float(edge_alpha))
+    mel.set_material_instance_scalar_parameter_value(mi, "ShowShoulder", float(show_shoulder))
+    if os.environ.get("NZ_NULL_RHI", "0") != "1":
+        mel.update_material_instance(mi)
+    else:
+        try:
+            mi.post_edit_change()
+        except Exception:
+            pass
+    unreal.EditorAssetLibrary.save_loaded_asset(mi)
+    return mi
+
+
+def build_road_marking_material(mat_name, tex_diff, tex_alpha):
+    """Alpha-masked weathered retroreflective Waka Kotahi NZTA thermoplastic pavement paint material!"""
+    mat = create_material("/Game/Materials", mat_name)
+    mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_MASKED)
+    mat.set_editor_property("opacity_mask_clip_value", 0.36)
+    mat.set_editor_property("two_sided", False)
+    mel = unreal.MaterialEditingLibrary
+    mel.delete_all_material_expressions(mat)
+
+    if tex_diff:
+        td = mel.create_material_expression(mat, unreal.MaterialExpressionTextureSample, -420, -140)
+        td.texture = tex_diff
+        tint = mel.create_material_expression(mat, unreal.MaterialExpressionConstant3Vector, -420, 40)
+        tint.set_editor_property("constant", unreal.LinearColor(0.70, 0.72, 0.69, 1.0))
+        mul = mel.create_material_expression(mat, unreal.MaterialExpressionMultiply, -180, -80)
+        mel.connect_material_expressions(td, "", mul, "A")
+        mel.connect_material_expressions(tint, "", mul, "B")
+        mel.connect_material_property(mul, "", unreal.MaterialProperty.MP_BASE_COLOR)
+    if tex_alpha:
+        ta = mel.create_material_expression(mat, unreal.MaterialExpressionTextureSample, -420, 180)
+        ta.texture = tex_alpha
+        ta.set_editor_property("sampler_type", unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR)
+        mel.connect_material_property(ta, "R", unreal.MaterialProperty.MP_OPACITY_MASK)
+
+    r_c = mel.create_material_expression(mat, unreal.MaterialExpressionConstant, -180, 140)
+    r_c.set_editor_property("r", 0.56)
+    mel.connect_material_property(r_c, "", unreal.MaterialProperty.MP_ROUGHNESS)
+    s_c = mel.create_material_expression(mat, unreal.MaterialExpressionConstant, -180, 220)
+    s_c.set_editor_property("r", 0.32)
+    mel.connect_material_property(s_c, "", unreal.MaterialProperty.MP_SPECULAR)
     save_material_safe(mat)
     return mat
 
@@ -1772,9 +1897,9 @@ def main():
                     old_ap = f"/Game/Textures/Arch1K/{tex_prefix}_{suf}"
                     if unreal.EditorAssetLibrary.does_asset_exist(old_ap):
                         unreal.EditorAssetLibrary.delete_asset(old_ap)
-            td = import_texture(os.path.join(aaa_tex_dir, f"{tex_prefix}_diff_1k.png"), "/Game/Textures/Arch1K")
-            tn = import_texture(os.path.join(aaa_tex_dir, f"{tex_prefix}_nor_dx_1k.png"), "/Game/Textures/Arch1K", is_normal=True)
-            ta = import_texture(os.path.join(aaa_tex_dir, f"{tex_prefix}_arm_1k.png"), "/Game/Textures/Arch1K", is_linear=True)
+            td = import_texture(os.path.join(aaa_tex_dir, f"{tex_prefix}_diff_1k.png"), "/Game/Textures/Arch1K", max_size=512)
+            tn = import_texture(os.path.join(aaa_tex_dir, f"{tex_prefix}_nor_dx_1k.png"), "/Game/Textures/Arch1K", is_normal=True, max_size=512)
+            ta = import_texture(os.path.join(aaa_tex_dir, f"{tex_prefix}_arm_1k.png"), "/Game/Textures/Arch1K", is_linear=True, max_size=512)
             return build_textured_prop_material(mat_name, td, tn, ta, metallic=metallic, tint_rgb=tint)
 
         mat_concrete = import_pbr_arch_mat("M_NZ_BridgeConcrete", "NZ_BridgeConcrete", metallic=0.02, tint=(0.94, 0.94, 0.92))
@@ -1802,6 +1927,23 @@ def main():
         for smat_name, tfname in sign_tex_specs:
             stex = import_texture(os.path.join(aaa_tex_dir, tfname), "/Game/Textures/NZSigns", smat_name.replace("M_NZ_", ""))
             build_textured_prop_material(smat_name, stex, roughness=0.26, metallic=0.08)
+
+        # Authentic Waka Kotahi NZTA MOTSAM Pavement Marking Materials & Quad Meshes!
+        marking_specs = (
+            ("M_NZ_Mark_GiveWay",     "NZ_Mark_GiveWay",     "SM_NZMarking_GiveWay"),
+            ("M_NZ_Mark_Stop",        "NZ_Mark_Stop",        "SM_NZMarking_Stop"),
+            ("M_NZ_Mark_ArrowAhead",  "NZ_Mark_ArrowAhead",  "SM_NZMarking_ArrowAhead"),
+            ("M_NZ_Mark_GoreChevron", "NZ_Mark_GoreChevron", "SM_NZMarking_GoreChevron"),
+            ("M_NZ_Mark_Zebra",       "NZ_Mark_Zebra",       "SM_NZMarking_Zebra"),
+        )
+        for mname, tstem, smname in marking_specs:
+            md_tex = import_texture(os.path.join(aaa_tex_dir, f"{tstem}_diff_512.png"), "/Game/Textures/NZMarkings")
+            ma_tex = import_texture(os.path.join(aaa_tex_dir, f"{tstem}_alpha_512.png"), "/Game/Textures/NZMarkings", is_linear=True)
+            m_mk = build_road_marking_material(mname, md_tex, ma_tex)
+            sm_mk = import_obj_mesh(os.path.join(aaa_mesh_dir, f"{smname}.obj"), "/Game/Meshes", smname, disable_nanite=True, gen_collision=False)
+            if sm_mk and m_mk:
+                sm_mk.set_material(0, m_mk)
+                unreal.EditorAssetLibrary.save_loaded_asset(sm_mk)
 
         for cname in (
             "SM_RoadJunctionApron",
@@ -1854,6 +1996,13 @@ def main():
             tex_asph2_d, tex_asph2_r,
             tex_grav_d, tex_grav_n, tex_grav_r,
         )
+        # 6 Waka Kotahi NZTA MOTSAM Asphalt Material Instances (identical basalt tarmac, zero crossing lines in junctions!)
+        create_asphalt_mi("MI_NZ_Highway_Dashed",  mat_asphalt, white_dash=1.0, short_dash=0.0, yellow_nopass=0.0, edge_alpha=1.0, show_shoulder=1.0)
+        create_asphalt_mi("MI_NZ_Highway_NoPass",  mat_asphalt, white_dash=0.0, short_dash=0.0, yellow_nopass=1.0, edge_alpha=1.0, show_shoulder=1.0)
+        create_asphalt_mi("MI_NZ_OneWay_Single",   mat_asphalt, white_dash=0.0, short_dash=0.0, yellow_nopass=0.0, edge_alpha=1.0, show_shoulder=0.0)
+        create_asphalt_mi("MI_NZ_OneWay_Dual",     mat_asphalt, white_dash=0.0, short_dash=1.0, yellow_nopass=0.0, edge_alpha=1.0, show_shoulder=0.0)
+        create_asphalt_mi("MI_NZ_Roundabout_Ring", mat_asphalt, white_dash=0.0, short_dash=1.0, yellow_nopass=0.0, edge_alpha=0.0, show_shoulder=0.0)
+        create_asphalt_mi("MI_NZ_Junction_Clean",  mat_asphalt, white_dash=0.0, short_dash=0.0, yellow_nopass=0.0, edge_alpha=0.0, show_shoulder=0.0)
         mat_apron = build_asphalt_apron_material(tex_asph_d, tex_asph_n, tex_asph_r)
         mat_concrete = unreal.EditorAssetLibrary.load_asset("/Game/Materials/M_NZ_BridgeConcrete")
 
@@ -2137,6 +2286,13 @@ def main():
     mat_apron = unreal.EditorAssetLibrary.load_asset("/Game/Materials/M_NZ_AsphaltApron")
     island_mesh = unreal.EditorAssetLibrary.load_asset("/Game/Meshes/SM_RoundaboutIsland")
 
+    mi_hw_dashed = unreal.EditorAssetLibrary.load_asset("/Game/Materials/MI_NZ_Highway_Dashed") or mat_asphalt
+    mi_hw_nopass = unreal.EditorAssetLibrary.load_asset("/Game/Materials/MI_NZ_Highway_NoPass") or mat_asphalt
+    mi_ow_single = unreal.EditorAssetLibrary.load_asset("/Game/Materials/MI_NZ_OneWay_Single") or mat_asphalt
+    mi_ow_dual = unreal.EditorAssetLibrary.load_asset("/Game/Materials/MI_NZ_OneWay_Dual") or mat_asphalt
+    mi_rb_ring = unreal.EditorAssetLibrary.load_asset("/Game/Materials/MI_NZ_Roundabout_Ring") or mat_asphalt
+    mi_junc_clean = unreal.EditorAssetLibrary.load_asset("/Game/Materials/MI_NZ_Junction_Clean") or mat_asphalt
+
     road_excl_pts = []
     if road_cls and os.path.exists(eng_path):
         with open(eng_path, "r") as f:
@@ -2195,8 +2351,16 @@ def main():
             road_actor.set_editor_property("SpeedLimitKph", int(r.get("speed_limit_kph", 100)))
             road_actor.set_editor_property("bIsClosedLoop", bool(r.get("closed_loop", False)))
             road_actor.set_editor_property("bIsBridge", bool(r.get("bridge", False)))
+            road_actor.set_editor_property("bIsOneWay", bool(r.get("oneway", False)))
+            road_actor.set_editor_property("LaneCount", int(r.get("lanes", 2)))
+            road_actor.set_editor_property("bIsUrban", bool(r.get("is_urban", False)))
             road_actor.set_editor_property("RoadSegmentMesh", road_deck_mesh)
-            road_actor.set_editor_property("RoadMaterial", mat_asphalt)
+            road_actor.set_editor_property("RoadMaterial", mi_hw_dashed)
+            road_actor.set_editor_property("RoadNoPassMaterial", mi_hw_nopass)
+            road_actor.set_editor_property("RoadOneWaySingleMaterial", mi_ow_single)
+            road_actor.set_editor_property("RoadOneWayDualMaterial", mi_ow_dual)
+            road_actor.set_editor_property("RoadRoundaboutMaterial", mi_rb_ring)
+            road_actor.set_editor_property("RoadJunctionCleanMaterial", mi_junc_clean)
             road_actor.set_editor_property("BridgeDeckMesh", bridge_deck_mesh)
             road_actor.set_editor_property("BridgePierMesh", bridge_pier_mesh)
             road_actor.set_editor_property("BridgeConcreteMaterial", mat_concrete)
@@ -2243,7 +2407,36 @@ def main():
                 smc.set_cast_shadow(True)
                 smc.set_collision_profile_name("BlockAll")
 
-        unreal.log(f"[NZDrive] Spawned {spawned_roads} civil-engineered NZ highways ({spawned_rbs} closed roundabouts, {spawned_bridges} bridges, {len(aprons)} junction aprons, {len(islands)} roundabout islands)!")
+        # Spawn ALL real Waka Kotahi NZTA MOTSAM thermoplastic pavement markings (Give Way bars/triangles, Stop bars, Gore chevrons, Lane arrows & Zebra crossings!)
+        markings = eng.get("pavement_markings", [])
+        marking_meshes = {
+            "GIVE_WAY_BAR": unreal.EditorAssetLibrary.load_asset("/Game/Meshes/SM_NZMarking_GiveWay"),
+            "STOP_BAR":     unreal.EditorAssetLibrary.load_asset("/Game/Meshes/SM_NZMarking_Stop"),
+            "ARROW_AHEAD":  unreal.EditorAssetLibrary.load_asset("/Game/Meshes/SM_NZMarking_ArrowAhead"),
+            "GORE_CHEVRON": unreal.EditorAssetLibrary.load_asset("/Game/Meshes/SM_NZMarking_GoreChevron"),
+            "ZEBRA":        unreal.EditorAssetLibrary.load_asset("/Game/Meshes/SM_NZMarking_Zebra"),
+        }
+        spawned_marks = 0
+        for idx, mk in enumerate(markings):
+            m_sm = marking_meshes.get(mk["kind"])
+            if not m_sm:
+                continue
+            # Flush +0.9cm above the +23cm (+5.0cm crown = +28.0cm) road deck surface, hugging exact longitudinal pitch!
+            ma = actor_sys.spawn_actor_from_class(
+                unreal.StaticMeshActor,
+                unreal.Vector(mk["x"], mk["y"], mk["z"] + 28.9),
+                unreal.Rotator(roll=0.0, pitch=float(mk.get("pitch_deg", 0.0)), yaw=mk["yaw_deg"]),
+            )
+            ma.set_actor_label(f"NZ_Marking_{mk['kind']}_{idx}")
+            ma.set_actor_scale3d(unreal.Vector(float(mk.get("scale_x", 1.0)), float(mk.get("scale_y", 1.0)), 1.0))
+            smc = ma.static_mesh_component
+            smc.set_static_mesh(m_sm)
+            smc.set_cast_shadow(False)
+            smc.set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION)
+            smc.set_editor_property("ld_max_draw_distance", 140000.0)
+            spawned_marks += 1
+
+        unreal.log(f"[NZDrive] Spawned {spawned_roads} civil-engineered NZ highways ({spawned_rbs} closed roundabouts, {spawned_bridges} bridges, {len(aprons)} junction aprons, {len(islands)} roundabout islands, {spawned_marks} Waka Kotahi MOTSAM pavement markings)!")
 
     # 7b. Spawn ALL 259 Real-World 1:1 OpenStreetMap Waka Kotahi NZ Road Signs (ONLY where they actually exist in Southern NZ!)
     signs_path = os.path.join(NZDATA_DIR, "signs_ue5.json")
@@ -2308,9 +2501,10 @@ def main():
             smc.set_static_mesh(bm)
             smc.set_cast_shadow(True)
             smc.set_collision_profile_name("BlockAll")
-            smc.set_editor_property("ld_max_draw_distance", 220000.0)
+            smc.set_editor_property("ld_max_draw_distance", 175000.0)
             try:
                 smc.set_editor_property("affect_distance_field_lighting", False)
+                smc.set_editor_property("cast_contact_shadow", False)
             except Exception:
                 pass
             spawned_btiles += 1

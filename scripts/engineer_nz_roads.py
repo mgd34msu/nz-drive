@@ -321,6 +321,10 @@ def merge_continuous_ways(open_ways):
                 continue
             if bool(r1.get("bridge")) != bool(r2.get("bridge")):
                 continue
+            if bool(r1.get("oneway")) != bool(r2.get("oneway")):
+                continue
+            if int(r1.get("lanes", 2)) != int(r2.get("lanes", 2)):
+                continue
             # Require smooth collinearity (outward vectors point in opposite directions -> dot < -0.78 => bend < 38 deg)
             d1 = end_dir(r1["points_cm"], s1 == 1)
             d2 = end_dir(r2["points_cm"], s2 == 1)
@@ -328,9 +332,18 @@ def merge_continuous_ways(open_ways):
             if dot > -0.72:
                 continue
 
-            # Orient both so r1 ends at shared node and r2 starts at shared node
-            p1 = list(r1["points_cm"]) if s1 == 1 else list(reversed(r1["points_cm"]))
-            p2 = list(r2["points_cm"]) if s2 == 0 else list(reversed(r2["points_cm"]))
+            # For oneway roads, preserve exact travel direction (only merge tail-to-head!)
+            if r1.get("oneway"):
+                if s1 == 1 and s2 == 0:
+                    p1, p2 = list(r1["points_cm"]), list(r2["points_cm"])
+                elif s1 == 0 and s2 == 1:
+                    p1, p2 = list(r2["points_cm"]), list(r1["points_cm"])
+                else:
+                    continue
+            else:
+                # Orient both so r1 ends at shared node and r2 starts at shared node
+                p1 = list(r1["points_cm"]) if s1 == 1 else list(reversed(r1["points_cm"]))
+                p2 = list(r2["points_cm"]) if s2 == 0 else list(reversed(r2["points_cm"]))
             combined = p1[:-1] + p2
             r1["points_cm"] = dedupe_pts(combined, 35.0)
             r1["width_cm"] = max(float(r1.get("width_cm", 720.0)), float(r2.get("width_cm", 720.0)))
@@ -354,7 +367,45 @@ def main():
     with open(ROADS_RAW) as f:
         raw_roads = json.load(f)
 
-    major_raw = [r for r in raw_roads if r["kind"] in ("Highway", "Secondary", "Tertiary") and len(r["points_cm"]) >= 2]
+    # Enrich raw roads with authentic OSM oneway, lanes & urban speed tags from cached OSM roads JSON!
+    osm_roads_cache = "/home/buzzkill/Projects/nz-drive/data/cache/osm/queenstown_roads.json"
+    osm_tags_by_id = {}
+    if os.path.exists(osm_roads_cache):
+        with open(osm_roads_cache) as f:
+            for el in json.load(f).get("elements", []):
+                if el.get("type") == "way":
+                    osm_tags_by_id[el["id"]] = el.get("tags", {})
+
+    major_raw = []
+    for r in raw_roads:
+        if r["kind"] not in ("Highway", "Secondary", "Tertiary") or len(r["points_cm"]) < 2:
+            continue
+        rec = dict(r)
+        tags = osm_tags_by_id.get(rec.get("id"), {})
+        ow_val = str(tags.get("oneway", "")).lower()
+        is_rb_tag = (tags.get("junction") == "roundabout") or ("roundabout" in rec["name"].lower())
+        is_oneway = (ow_val in ("yes", "1", "true", "-1")) or is_rb_tag
+        if ow_val == "-1":
+            rec["points_cm"] = list(reversed(rec["points_cm"]))
+        try:
+            lanes = int(str(tags.get("lanes", "")).split(";")[0].strip())
+        except Exception:
+            lanes = 1 if (is_oneway and not is_rb_tag) else 2
+        lanes = max(1, min(3, lanes))
+        rec["oneway"] = is_oneway
+        rec["lanes"] = lanes
+        rec["is_urban"] = (int(rec.get("speed_limit_kph", 100)) <= 60) or is_rb_tag
+        # Set true Waka Kotahi NZTA carriageway widths (3.5m/lane + sealed edge)
+        if is_rb_tag:
+            rec["width_cm"] = 840.0
+        elif is_oneway and lanes == 1:
+            rec["width_cm"] = 520.0
+        elif is_oneway and lanes >= 2:
+            rec["width_cm"] = 760.0
+        else:
+            rec["width_cm"] = max(720.0, float(rec.get("width_cm", 760.0)))
+        major_raw.append(rec)
+
     rb_raw = [r for r in major_raw if "roundabout" in r["name"].lower()]
     open_raw = [r for r in major_raw if "roundabout" not in r["name"].lower()]
 
@@ -572,6 +623,23 @@ def main():
                 })
     print(f"[NZEng] Engineered {len(islands)} raised NZTA roundabout central islands!")
 
+    # Smoothly coplanar-level every road approach vertex within 42m of ANY roundabout center -> ZERO vertical slip-lane steps!
+    for isl in islands:
+        icx, icy, icz, irad = isl["x"], isl["y"], isl["z"], isl["radius_cm"]
+        flat_d = irad + 2400.0
+        blend_d = irad + 4600.0
+        for r in all_roads:
+            if r["is_roundabout"]:
+                continue
+            for p in r["points_cm"]:
+                d = math.hypot(p[0] - icx, p[1] - icy)
+                if d <= flat_d:
+                    p[2] = icz
+                elif d < blend_d:
+                    u = (d - flat_d) / (blend_d - flat_d)
+                    w_bl = 1.0 - (u * u * (3.0 - 2.0 * u))
+                    p[2] = p[2] * (1.0 - w_bl) + icz * w_bl
+
     # 5. Re-carve smooth engineered roadbeds + aprons cleanly into 16-bit DEM (skipping bridge riverbeds!)
     w_max = [[0.0] * w for _ in range(h)]
     z_acc = [[0.0] * w for _ in range(h)]
@@ -713,9 +781,9 @@ def main():
             val = int(round(32768.0 + (zf - orig_z) * (128.0 / sz)))
             out_u16[py][px] = max(0, min(65535, val))
 
-            # Grass mask: 255 on open dry meadow, 0 on roads/aprons (< 10.5m), lakes, or alpine peaks (> 1180m)
+            # Grass mask: 255 on open dry meadow, 0 on roads/aprons (< 12.5m -> ZERO grass blades poking over white edge lines!), lakes, or alpine peaks (> 1180m)
             d_road = math.sqrt(road_dist_sq[py][px])
-            if d_road < 1050.0 or zf < lake_z + 90.0 or zf > 118000.0:
+            if d_road < 1250.0 or zf < lake_z + 90.0 or zf > 118000.0:
                 road_mask[py][px] = 0
             elif d_road < 1350.0:
                 road_mask[py][px] = int(round(255.0 * (d_road - 1050.0) / 300.0))
@@ -725,10 +793,220 @@ def main():
     write_png_16(OUT_HEIGHT, w, h, out_u16)
     write_png_8(OUT_ROAD_MASK, w, h, road_mask)
 
+    # 6. Generate REAL Waka Kotahi (NZTA MOTSAM) Thermoplastic Pavement Markings:
+    #    - GIVE_WAY_BAR + ARROW_AHEAD on every inbound roundabout approach
+    #    - GORE_CHEVRON flush painted hatched median in diverging Y-splits (e.g., Frankton Rd & Five Mile!)
+    #    - STOP_BAR at every real-world OSM highway=stop junction
+    #    - ZEBRA at real-world OSM highway=crossing nodes
+    pavement_markings = []
+
+    def sample_final_z(wx, wy):
+        fx = (wx + half_x) / sx
+        fy = (wy + half_y) / sy
+        ix = max(0, min(w - 2, int(math.floor(fx))))
+        iy = max(0, min(h - 2, int(math.floor(fy))))
+        tx = max(0.0, min(1.0, fx - ix))
+        ty = max(0.0, min(1.0, fy - iy))
+        z00 = orig_z + (out_u16[iy][ix] - 32768) * (sz / 128.0)
+        z10 = orig_z + (out_u16[iy][ix + 1] - 32768) * (sz / 128.0)
+        z01 = orig_z + (out_u16[iy + 1][ix] - 32768) * (sz / 128.0)
+        z11 = orig_z + (out_u16[iy + 1][ix + 1] - 32768) * (sz / 128.0)
+        return (z00 * (1 - tx) + z10 * tx) * (1 - ty) + (z01 * (1 - tx) + z11 * tx) * ty
+
+    def point_along_from_end(pts, from_tail, dist_cm):
+        """Return (x, y, z, travel_dx, travel_dy) dist_cm back from start or end, with travel dir pointing INTO the end."""
+        ordered = list(reversed(pts)) if from_tail else list(pts)
+        acc = 0.0
+        for i in range(len(ordered) - 1):
+            a, b = ordered[i], ordered[i + 1]
+            dx, dy = b[0] - a[0], b[1] - a[1]
+            sl = math.hypot(dx, dy)
+            if sl < 1.0:
+                continue
+            if acc + sl >= dist_cm:
+                t = (dist_cm - acc) / sl
+                px = a[0] + dx * t
+                py = a[1] + dy * t
+                pz = a[2] + (b[2] - a[2]) * t
+                # Travel direction INTO the end is opposite (b - a), i.e., (a - b)!
+                return px, py, pz, -dx / sl, -dy / sl
+            acc += sl
+        return None
+
+    # 6a. Roundabout Inbound Approaches: Give Way holding bar + triangle + approach lane arrow!
+    for r in all_roads:
+        if r["is_roundabout"] or r.get("bridge") or len(r["points_cm"]) < 2:
+            continue
+        rw = float(r.get("width_cm", 760.0))
+        is_ow = bool(r.get("oneway"))
+        for side in (0, -1):
+            # If one-way road, ONLY the tail end (side == -1) enters the roundabout; start end (side == 0) is an EXIT!
+            if is_ow and side == 0:
+                continue
+            ep = r["points_cm"][side]
+            # Check if this endpoint meets a roundabout ring!
+            near_rb = None
+            for isl in islands:
+                d_c = math.hypot(ep[0] - isl["x"], ep[1] - isl["y"])
+                if abs(d_c - (isl["radius_cm"] + 420.0)) < 1100.0:
+                    near_rb = isl
+                    break
+            if near_rb is None:
+                continue
+            from_tail = (side == -1)
+            # Place Give Way holding line + triangle 6.8m back from ring centerline (~2.6m back from outer ring edge!)
+            gw = point_along_from_end(r["points_cm"], from_tail, 680.0)
+            if gw:
+                gx, gy, gz, tdx, tdy = gw
+                # Left-hand-drive lane offset: center for 1-way carriageway, left half-lane for 2-way highway!
+                lx, ly = tdy, -tdx
+                lat_off = 0.0 if is_ow else (rw * 0.24)
+                mx, my = gx + lx * lat_off, gy + ly * lat_off
+                lane_scale_y = min(1.25, max(0.78, (rw * (0.86 if is_ow else 0.44)) / 380.0))
+                pavement_markings.append({
+                    "kind": "GIVE_WAY_BAR",
+                    "x": round(mx, 1), "y": round(my, 1), "z": round(near_rb["z"], 1),
+                    "yaw_deg": round(math.degrees(math.atan2(tdy, tdx)), 1),
+                    "scale_x": 1.0, "scale_y": round(lane_scale_y, 2),
+                })
+            # Place directional ahead arrow 15.5m back from ring centerline!
+            ar = point_along_from_end(r["points_cm"], from_tail, 1550.0)
+            if ar:
+                ax, ay, az, tdx, tdy = ar
+                lx, ly = tdy, -tdx
+                lat_off = 0.0 if is_ow else (rw * 0.24)
+                pavement_markings.append({
+                    "kind": "ARROW_AHEAD",
+                    "x": round(ax + lx * lat_off, 1), "y": round(ay + ly * lat_off, 1),
+                    "z": round(sample_final_z(ax + lx * lat_off, ay + ly * lat_off), 1),
+                    "yaw_deg": round(math.degrees(math.atan2(tdy, tdx)), 1),
+                    "scale_x": 1.0, "scale_y": 1.0,
+                })
+
+    # 6b. Y-Split Diverging Gore Chevron Flush Medians (e.g. User Image 1's Frankton Y-split & Five Mile splits!)
+    for k, members in end_buckets.items():
+        if len(members) == 3:
+            # Find the 2 diverging branches whose outward directions point roughly the same way (dot > 0.45 -> acute V-split!)
+            dirs = []
+            for ri, side in members:
+                pts_m = all_roads[ri]["points_cm"]
+                if len(pts_m) < 2:
+                    continue
+                if side == 0:
+                    dx, dy = pts_m[1][0] - pts_m[0][0], pts_m[1][1] - pts_m[0][1]
+                else:
+                    dx, dy = pts_m[-2][0] - pts_m[-1][0], pts_m[-2][1] - pts_m[-1][1]
+                l = math.hypot(dx, dy)
+                if l > 1.0:
+                    dirs.append((ri, side, dx / l, dy / l, pts_m[side]))
+            if len(dirs) == 3:
+                best_pair = None
+                best_dot = 0.45
+                for a in range(3):
+                    for b in range(a + 1, 3):
+                        dot = dirs[a][2] * dirs[b][2] + dirs[a][3] * dirs[b][3]
+                        if dot > best_dot:
+                            best_dot = dot
+                            best_pair = (dirs[a], dirs[b])
+                if best_pair is not None:
+                    da, db = best_pair
+                    bx, by = da[2] + db[2], da[3] + db[3]
+                    bl = math.hypot(bx, by)
+                    if bl > 0.1:
+                        bx, by = bx / bl, by / bl
+                        ep = da[4]
+                        # Center chevron 8.5m forward into the V-split between the two diverging branches!
+                        cx_g = ep[0] + bx * 850.0
+                        cy_g = ep[1] + by * 850.0
+                        cz_g = sample_final_z(cx_g, cy_g)
+                        pavement_markings.append({
+                            "kind": "GORE_CHEVRON",
+                            "x": round(cx_g, 1), "y": round(cy_g, 1), "z": round(cz_g, 1),
+                            "yaw_deg": round(math.degrees(math.atan2(by, bx)), 1),
+                            "scale_x": 1.0, "scale_y": 0.92,
+                        })
+
+    # 6c. Real-World OSM STOP Limit Bars & Pedestrian Zebra Crossings!
+    osm_signs_cache = "/home/buzzkill/Projects/nz-drive/data/cache/osm/queenstown_signs.json"
+    if os.path.exists(osm_signs_cache):
+        c_lat, c_lon = m["center_lat"], m["center_lon"]
+        EARTH_R = 6_378_137.0
+        with open(osm_signs_cache) as f:
+            osm_s = json.load(f)
+        for el in osm_s.get("elements", []):
+            if el.get("type") != "node":
+                continue
+            hw = el.get("tags", {}).get("highway", "")
+            if hw not in ("stop", "crossing"):
+                continue
+            nx = math.radians(el["lon"] - c_lon) * EARTH_R * math.cos(math.radians(c_lat)) * 100.0
+            ny = -math.radians(el["lat"] - c_lat) * EARTH_R * 100.0
+            # Match nearest non-bridge, non-roundabout road segment
+            best_d = 750.0
+            best_hit = None
+            for r in all_roads:
+                if r["is_roundabout"] or r.get("bridge"):
+                    continue
+                pts = r["points_cm"]
+                rw = float(r.get("width_cm", 760.0))
+                for i in range(len(pts) - 1):
+                    ax, ay, az = pts[i]
+                    bx, by, bz = pts[i + 1]
+                    vx, vy = bx - ax, by - ay
+                    l2 = vx * vx + vy * vy
+                    if l2 < 10.0:
+                        continue
+                    t = max(0.0, min(1.0, ((nx - ax) * vx + (ny - ay) * vy) / l2))
+                    px, py = ax + vx * t, ay + vy * t
+                    d = math.hypot(nx - px, ny - py)
+                    if d < best_d:
+                        sl = math.sqrt(l2)
+                        best_d = d
+                        best_hit = (px, py, vx / sl, vy / sl, rw, bool(r.get("oneway")))
+            if best_hit is None:
+                continue
+            px, py, ux, uy, rw, is_ow = best_hit
+            if hw == "crossing":
+                if all(math.hypot(px - mk["x"], py - mk["y"]) > 2800.0 for mk in pavement_markings if mk["kind"] == "ZEBRA"):
+                    pavement_markings.append({
+                        "kind": "ZEBRA",
+                        "x": round(px, 1), "y": round(py, 1), "z": round(sample_final_z(px, py), 1),
+                        "yaw_deg": round(math.degrees(math.atan2(uy, ux)), 1),
+                        "scale_x": 1.0, "scale_y": round(min(1.15, rw / 720.0), 2),
+                    })
+            elif hw == "stop":
+                # Orient STOP bar toward nearest junction apron
+                best_j = min(aprons, key=lambda ap: math.hypot(px - ap["x"], py - ap["y"])) if aprons else None
+                if best_j and math.hypot(px - best_j["x"], py - best_j["y"]) < 4500.0:
+                    if (best_j["x"] - px) * ux + (best_j["y"] - py) * uy < 0.0:
+                        ux, uy = -ux, -uy
+                lx, ly = uy, -ux
+                lat_off = 0.0 if is_ow else (rw * 0.24)
+                mx, my = px + lx * lat_off, py + ly * lat_off
+                if all(math.hypot(mx - mk["x"], my - mk["y"]) > 2200.0 for mk in pavement_markings if mk["kind"] == "STOP_BAR"):
+                    pavement_markings.append({
+                        "kind": "STOP_BAR",
+                        "x": round(mx, 1), "y": round(my, 1), "z": round(sample_final_z(mx, my), 1),
+                        "yaw_deg": round(math.degrees(math.atan2(uy, ux)), 1),
+                        "scale_x": 1.0, "scale_y": round(min(1.1, (rw * 0.45) / 380.0), 2),
+                    })
+
+    # Compute exact road-hugging longitudinal pitch_deg for every pavement marking so markings NEVER clip on sloped roads!
+    for mk in pavement_markings:
+        yr = math.radians(mk["yaw_deg"])
+        fx, fy = math.cos(yr), math.sin(yr)
+        zf = sample_final_z(mk["x"] + fx * 260.0, mk["y"] + fy * 260.0)
+        zb = sample_final_z(mk["x"] - fx * 260.0, mk["y"] - fy * 260.0)
+        mk["z"] = round(0.5 * (zf + zb), 1)
+        mk["pitch_deg"] = round(math.degrees(math.atan2(zf - zb, 520.0)), 2)
+
+    print(f"[NZEng] Generated {len(pavement_markings)} real Waka Kotahi NZTA MOTSAM pavement markings!")
+
     out_payload = {
         "roads": all_roads,
         "aprons": aprons,
         "roundabout_islands": islands,
+        "pavement_markings": pavement_markings,
     }
     with open(ROADS_ENG, "w") as f:
         json.dump(out_payload, f)
