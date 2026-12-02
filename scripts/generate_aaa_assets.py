@@ -448,18 +448,18 @@ def write_obj(path, verts, uvs, norms, faces, groups=None):
 
 
 def generate_beveled_road_deck():
-    # Crisp crowned 2-lane highway deck with tight crushed-gravel shoulders dropping cleanly underground at ±50cm
-    # so roadside meadow grass kisses the exact outer gravel shoulder edge with ZERO bare flat gap!
+    # Crisp 2-lane highway deck with uniform upward (0,0,1) carriageway normals (ZERO left/right lane sun-shade split!)
+    # and steep underground skirts at ±48cm so lush alpine grass kisses right up to the seal edge!
     profile = [
-        (-56.0, -145.0, 0.00, -0.74, 0.67),
-        (-48.0,  -30.0, 0.04, -0.48, 0.88),
-        (-41.0,    0.5, 0.09, -0.10, 0.995),
-        (-28.0,    3.2, 0.22, -0.04, 0.999),
-        (  0.0,    5.0, 0.50,  0.00, 1.000),
-        ( 28.0,    3.2, 0.78,  0.04, 0.999),
-        ( 41.0,    0.5, 0.91,  0.10, 0.995),
-        ( 48.0,  -30.0, 0.96,  0.48, 0.88),
-        ( 56.0, -145.0, 1.00,  0.74, 0.67),
+        (-54.0, -145.0, 0.00, -0.74, 0.67),
+        (-47.0,  -28.0, 0.04, -0.45, 0.89),
+        (-41.0,    0.8, 0.09,  0.00, 1.000),
+        (-28.0,    1.8, 0.22,  0.00, 1.000),
+        (  0.0,    2.6, 0.50,  0.00, 1.000),
+        ( 28.0,    1.8, 0.78,  0.00, 1.000),
+        ( 41.0,    0.8, 0.91,  0.00, 1.000),
+        ( 47.0,  -28.0, 0.96,  0.45, 0.89),
+        ( 54.0, -145.0, 1.00,  0.74, 0.67),
     ]
     x_steps = 4
     verts, uvs, norms, faces = [], [], [], []
@@ -480,6 +480,62 @@ def generate_beveled_road_deck():
             faces.append((i00, i10, i11))
             faces.append((i00, i11, i01))
     write_obj(os.path.join(OUT_MESH_DIR, "SM_RoadDeckBeveled.obj"), verts, uvs, norms, faces)
+
+
+def generate_urban_road_deck():
+    """Real New Zealand urban street deck (Queenstown CBD, Arrowtown, Frankton, Five Mile):
+    Slot 0 = NZ basalt asphalt carriageway (-41..+41)
+    Slot 1 = Raised 14cm bevelled concrete kerbs + 1.8m brushed-concrete pedestrian footpaths on both sides!"""
+    verts, uvs, norms = [], [], []
+    asph_faces, conc_faces = [], []
+
+    def extrude(prof, face_list, x_steps=4):
+        base = len(verts) + 1
+        n_p = len(prof)
+        for ix in range(x_steps + 1):
+            u = ix / float(x_steps)
+            x = -50.0 + 100.0 * u
+            for y, z, v, ny, nz in prof:
+                verts.append((x, y, z))
+                uvs.append((u, 1.0 - v))
+                norms.append((0.0, ny, nz))
+        for ix in range(x_steps):
+            for ip in range(n_p - 1):
+                i00 = base + ix * n_p + ip
+                i10 = base + (ix + 1) * n_p + ip
+                i01 = base + ix * n_p + (ip + 1)
+                i11 = base + (ix + 1) * n_p + (ip + 1)
+                face_list.append((i00, i10, i11))
+                face_list.append((i00, i11, i01))
+
+    # Slot 0: Crowned flat-normal urban carriageway
+    extrude([
+        (-41.5, 0.8, 0.08, 0.0, 1.0),
+        (-28.0, 1.8, 0.22, 0.0, 1.0),
+        (  0.0, 2.5, 0.50, 0.0, 1.0),
+        ( 28.0, 1.8, 0.78, 0.0, 1.0),
+        ( 41.5, 0.8, 0.92, 0.0, 1.0),
+    ], asph_faces, x_steps=4)
+
+    # Slot 1: Raised 15cm NZ concrete kerb + gutter + 1.7m concrete footpath + buried foundation skirt!
+    for side in (-1.0, 1.0):
+        p = [
+            (41.5 * side,   0.8, 0.00,  0.0,  1.0),
+            (42.8 * side,   0.4, 0.06,  0.0,  1.0),  # concrete dish gutter
+            (43.2 * side,  15.5, 0.16, -side, 0.15), # crisp 15cm kerb face
+            (45.0 * side,  16.2, 0.24,  0.0,  1.0),  # kerb top
+            (64.0 * side,  18.0, 0.76,  0.0,  1.0),  # wide brushed-concrete footpath!
+            (65.5 * side,  -6.0, 0.84,  side, 0.20), # outer footpath edge
+            (72.0 * side, -135.0, 1.00, side * 0.7, 0.7),
+        ]
+        if side < 0:
+            p = list(reversed(p))
+        extrude(p, conc_faces, x_steps=2)
+
+    write_obj(os.path.join(OUT_MESH_DIR, "SM_RoadDeckUrban.obj"), verts, uvs, norms, None, groups=[
+        ("Mat_Asphalt", asph_faces),
+        ("Mat_Concrete", conc_faces),
+    ])
 
 
 def generate_grass_clump_mesh(filename, width_cm, height_cm, num_cards=10, bend_cm=22.0, seed=11):

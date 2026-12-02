@@ -328,17 +328,25 @@ void ANZRoadSplineActor::BuildRoadFromPoints(const TArray<FVector>& WorldPointsC
 			SegMat = RoadNoPassMaterial;
 		}
 
+		// Use real NZ raised concrete kerb + footpath deck on urban streets (outside junction throats!)
+		const bool bUseUrbanKerb = (!bIsBridge && !bIsClosedLoop && !bIsOneWay && bIsUrban && UrbanRoadDeckMesh && SegJuncDist >= 1450.0f);
+		UStaticMesh* SegMesh = bUseUrbanKerb ? UrbanRoadDeckMesh.Get() : ActiveDeckMesh;
+
 		USplineMeshComponent* Seg = NewObject<USplineMeshComponent>(this);
 		Seg->CreationMethod = EComponentCreationMethod::Instance;
 		Seg->SetMobility(EComponentMobility::Static);
-		Seg->SetStaticMesh(ActiveDeckMesh);
+		Seg->SetStaticMesh(SegMesh);
 		if (SegMat)
 		{
 			Seg->SetMaterial(0, SegMat);
 		}
-		if (bIsBridge && BridgeConcreteMaterial && ActiveDeckMesh->GetStaticMaterials().Num() > 1)
+		if ((bIsBridge || bUseUrbanKerb) && BridgeConcreteMaterial && SegMesh->GetStaticMaterials().Num() > 1)
 		{
 			Seg->SetMaterial(1, BridgeConcreteMaterial);
+		}
+		if (bIsBridge && BridgeSteelMaterial && SegMesh->GetStaticMaterials().Num() > 2)
+		{
+			Seg->SetMaterial(2, BridgeSteelMaterial);
 		}
 		Seg->SetForwardAxis(ESplineMeshAxis::X);
 		Seg->SetStartAndEnd(P0, T0, P1, T1, true);

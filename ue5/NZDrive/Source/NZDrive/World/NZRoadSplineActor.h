@@ -59,6 +59,10 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="NZDrive|Road")
 	TObjectPtr<UStaticMesh> RoadSegmentMesh;
 
+	/** Real NZ urban street deck with raised 15cm concrete kerbs & 1.8m concrete footpaths */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="NZDrive|Road")
+	TObjectPtr<UStaticMesh> UrbanRoadDeckMesh;
+
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="NZDrive|Road")
 	TObjectPtr<UMaterialInterface> RoadMaterial;
 
@@ -90,6 +94,9 @@ public:
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="NZDrive|Road")
 	TObjectPtr<UMaterialInterface> BridgeConcreteMaterial;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="NZDrive|Road")
+	TObjectPtr<UMaterialInterface> BridgeSteelMaterial;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="NZDrive|Road")
 	TObjectPtr<UStaticMesh> GuardrailMesh;

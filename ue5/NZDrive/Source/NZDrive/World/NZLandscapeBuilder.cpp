@@ -470,12 +470,12 @@ int32 UNZLandscapeBuilder::PopulateAlpineBiome(
 				GIdx = Rng.RandRange(0, GrassHISMs.Num() - 1);
 			}
 			auto* HISM = GrassHISMs[GIdx];
-			const float EdgeT = FMath::Clamp((Off - 408.0f) / 340.0f, 0.0f, 1.0f);
-			// Realistic ankle-to-knee scale relative to a 1.2m-tall Ferrari (ZERO oversized giant grass blades!)
-			const float S = Rng.FRandRange(0.62f, 0.94f);
-			const float ZScale = S * FMath::Lerp(0.58f, 0.88f, EdgeT) * Rng.FRandRange(0.84f, 1.14f);
-			PlaceCentered(HISM, Loc, FRotator(Rng.FRandRange(-7.f, 7.f), Rng.FRandRange(0.f, 360.f), Rng.FRandRange(-7.f, 7.f)),
-				FVector(S, S, ZScale), 7.0f);
+			const float EdgeT = FMath::Clamp((Off - 405.0f) / 300.0f, 0.0f, 1.0f);
+			// Natural upright roadside grass & golden tussock right up to seal edge (NEVER flat squashed star decals!)
+			const float S = Rng.FRandRange(0.76f, 1.08f);
+			const float ZScale = S * FMath::Lerp(0.82f, 1.15f, EdgeT) * Rng.FRandRange(0.90f, 1.18f);
+			PlaceCentered(HISM, Loc, FRotator(Rng.FRandRange(-5.f, 5.f), Rng.FRandRange(0.f, 360.f), Rng.FRandRange(-5.f, 5.f)),
+				FVector(S, S, ZScale), 5.0f);
 			++TotalPlaced;
 		}
 

@@ -617,39 +617,60 @@ def generate_nz_bridge_deck_mesh():
                 face_list.append((i00, i10, i11))
                 face_list.append((i00, i11, i01))
 
-    # 1. Asphalt carriageway surface (-41..+41)
+    # 1. Asphalt carriageway surface (-41..+41) with uniform upward normals
     asph_prof = [
-        (-41.5, 2.0, 0.08, -0.05, 0.999),
-        (-28.0, 3.8, 0.22, -0.03, 0.999),
-        (  0.0, 5.2, 0.50,  0.00, 1.000),
-        ( 28.0, 3.8, 0.78,  0.03, 0.999),
-        ( 41.5, 2.0, 0.92,  0.05, 0.999),
+        (-41.5, 1.5, 0.08, 0.0, 1.0),
+        (-28.0, 2.2, 0.22, 0.0, 1.0),
+        (  0.0, 2.8, 0.50, 0.0, 1.0),
+        ( 28.0, 2.2, 0.78, 0.0, 1.0),
+        ( 41.5, 1.5, 0.92, 0.0, 1.0),
     ]
     extrude_profile(asph_prof, asph_faces, x_steps=4)
 
-    # 2. Left & Right raised concrete kerbs + solid Waka Kotahi Jersey-profile concrete bridge parapets!
+    # 2. Authentic Waka Kotahi NZ highway bridge concrete kerb + low barrier wall (Z=0..56cm) + deep box-girder beam!
+    steel_faces = []
     for side in (-1.0, 1.0):
         p = [
-            (41.5 * side,   2.0, 0.00, -side, 0.0),
-            (41.5 * side,  22.0, 0.12, -side, 0.0),
-            (48.0 * side,  24.0, 0.22,  0.0,  1.0),
-            (48.0 * side,  94.0, 0.52, -side, 0.0),
-            (53.5 * side,  94.0, 0.65,  0.0,  1.0),
-            (54.5 * side, -32.0, 0.92,  side, 0.0),
-            (46.0 * side, -110.0, 1.00, side * 0.5, -0.86),
+            (41.5 * side,   1.5, 0.00, -side, 0.0),
+            (41.5 * side,  22.0, 0.14, -side, 0.0),
+            (48.0 * side,  24.0, 0.26,  0.0,  1.0),
+            (48.0 * side,  58.0, 0.48, -side, 0.0),
+            (53.5 * side,  58.0, 0.60,  0.0,  1.0),
+            (54.5 * side, -36.0, 0.88,  side, 0.0),
+            (46.0 * side, -115.0, 1.00, side * 0.5, -0.86),
         ]
         if side < 0:
             p = list(reversed(p))
         extrude_profile(p, conc_faces, x_steps=2)
 
-    # 3. Structural concrete box-girder underside soffit (-46..+46 at Z=-110cm)
+        # Twin galvanized steel bridge barrier rails (Z=84cm & Z=114cm) mounted atop the concrete bridge kerb!
+        for rz in (84.0, 114.0):
+            rp = [
+                (49.5 * side, rz - 4.0, 0.00, -side,  0.0),
+                (49.5 * side, rz + 4.0, 0.25, -side,  0.0),
+                (52.2 * side, rz + 4.0, 0.50,  0.0,   1.0),
+                (52.2 * side, rz - 4.0, 0.75,  side,  0.0),
+                (49.5 * side, rz - 4.0, 1.00,  0.0,  -1.0),
+            ]
+            if side < 0:
+                rp = list(reversed(rp))
+            extrude_profile(rp, steel_faces, x_steps=2)
+        # Galvanized steel vertical stanchion posts every 50cm in normalized spline segment
+        for px in (-25.0, 25.0):
+            add_box(verts, uvs, norms, steel_faces, px, 51.0 * side, 88.0, 4.5, 3.8, 64.0)
+
+    # 3. Structural concrete box-girder underside soffit (-46..+46 at Z=-115cm)
     soffit = [
-        ( 46.0, -110.0, 0.0, 0.0, -1.0),
-        (-46.0, -110.0, 1.0, 0.0, -1.0),
+        ( 46.0, -115.0, 0.0, 0.0, -1.0),
+        (-46.0, -115.0, 1.0, 0.0, -1.0),
     ]
     extrude_profile(soffit, conc_faces, x_steps=1)
 
-    write_obj(os.path.join(OUT_MESH, "SM_NZBridgeDeck.obj"), verts, uvs, norms, [("Mat_Asphalt", asph_faces), ("Mat_Concrete", conc_faces)])
+    write_obj(os.path.join(OUT_MESH, "SM_NZBridgeDeck.obj"), verts, uvs, norms, [
+        ("Mat_Asphalt", asph_faces),
+        ("Mat_Concrete", conc_faces),
+        ("Mat_Steel", steel_faces),
+    ])
 
 
 def generate_nz_bridge_pier_mesh():

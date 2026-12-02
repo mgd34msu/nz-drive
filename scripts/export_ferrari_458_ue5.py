@@ -290,6 +290,38 @@ def main():
     body_parts.append(make_angled_plate("NZ_LicensePlate", -208.8, -206.4, 53.5, 65.5, 36.0))
     body_parts.append(make_angled_plate("plastic_gray",    -208.2, -205.8, 52.5, 66.5, 38.4))
 
+    # Add matte-black inner wheel-arch liners & underbody chassis core so ZERO grey road peeks through wheel wells!
+    def make_dark_box(mat_name, x0, x1, y0, y1, z0, z1):
+        V = np.array([
+            [x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0],
+            [x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1],
+        ], dtype=np.float64)
+        # Outward faces on all 6 sides
+        faces = [
+            (0, 1, 5), (0, 5, 4),  # -Y side
+            (2, 3, 7), (2, 7, 6),  # +Y side
+            (3, 0, 4), (3, 4, 7),  # -X rear
+            (1, 2, 6), (1, 6, 5),  # +X front
+            (4, 5, 6), (4, 6, 7),  # +Z top
+            (3, 2, 1), (3, 1, 0),  # -Z bottom
+        ]
+        verts, norms, uvs, tris = [], [], [], []
+        for a, b, c in faces:
+            va, vb, vc = V[a], V[b], V[c]
+            n = np.cross(vb - va, vc - va)
+            nl = np.linalg.norm(n)
+            n = n / nl if nl > 1e-8 else np.array([0.0, 0.0, 1.0])
+            i0 = len(verts)
+            verts.extend([va, vb, vc])
+            norms.extend([n, n, n])
+            uvs.extend([[0.0, 0.0], [1.0, 0.0], [1.0, 1.0]])
+            tris.append([i0, i0 + 1, i0 + 2])
+        return (mat_name, np.array(verts), np.array(norms), np.array(uvs), np.array(tris, dtype=np.int64))
+
+    # Inner dark wheel-well backing core inside rear & front arches (completely concealed inside bodywork!)
+    body_parts.append(make_dark_box("Interior_dark", -170.0, -95.0, -82.0, 82.0, 18.0, 68.0))
+    body_parts.append(make_dark_box("Interior_dark",  95.0,  165.0, -78.0, 78.0, 18.0, 62.0))
+
     # Add a soft feathered Underbody Grounding Contact-AO Shadow Quad right above the tarmac (Z=2.8cm)!
     # Matches Forza Horizon / Gran Turismo chassis ambient occlusion so the car NEVER looks like it hovers!
     sx_s, sy_s = 248.0, 118.0

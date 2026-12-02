@@ -42,7 +42,7 @@ done
 
 ls -lh /home/buzzkill/Projects/nz-drive/ue5/NZDrive/Content/Maps/Queenstown_CrownRange.umap
 
-echo "=== [3] Capturing 4 $VER Scenic Screenshots (1600x900 Offscreen Vulkan) ==="
+echo "=== [3] Capturing 4 $VER Scenic Screenshots (1920x1080 Offscreen Vulkan) ==="
 for spec in \
   "0:0:ue5_${VER}_frankton_lake.png" \
   "1:0:ue5_${VER}_crown_range.png" \
@@ -51,12 +51,12 @@ for spec in \
   IFS=':' read -r sp cam fname <<< "$spec"
   SLOG="/tmp/nz_${VER}_shot_${sp}_${cam}.log"
   "$UE/Engine/Binaries/Linux/UnrealEditor" "$PROJ" /Game/Maps/Queenstown_CrownRange \
-    -game -RenderOffscreen -ResX=1600 -ResY=900 -vulkan -NoSound \
+    -game -RenderOffscreen -ResX=1920 -ResY=1080 -vulkan -NoSound \
     -NZScreenshot="$SHOTS/$fname" -NZSpawn="$sp" -NZCam="$cam" -stdout >"$SLOG" 2>&1 || true
-  grep -iE "PERF|FPS|Tracing Screenshot|Error:|vkQueueSubmit" "$SLOG" | tail -n 8 || true
+  grep -iE "PERF BENCHMARK|Tracing Screenshot|Error:|vkQueueSubmit" "$SLOG" | tail -n 8 || true
 done
 
-echo "=== [3b] Capturing 5 $VER Civil-Engineering & Real-City Verification Shots ==="
+echo "=== [3b] Capturing 5 $VER Civil-Engineering & Real-City Verification Shots (1920x1080) ==="
 for tspec in \
   "-327500/253300/35520/-6.0:ue5_${VER}_frankton_ysplit.png" \
   "-322400/252500/35540/-12.0:ue5_${VER}_frankton_roundabout.png" \
@@ -66,18 +66,18 @@ for tspec in \
   IFS=':' read -r tp fname <<< "$tspec"
   SLOG="/tmp/nz_${VER}_${fname%.png}.log"
   "$UE/Engine/Binaries/Linux/UnrealEditor" "$PROJ" /Game/Maps/Queenstown_CrownRange \
-    -game -RenderOffscreen -ResX=1600 -ResY=900 -vulkan -NoSound \
+    -game -RenderOffscreen -ResX=1920 -ResY=1080 -vulkan -NoSound \
     -NZScreenshot="$SHOTS/$fname" -NZTeleport="$tp" -NZCam=0 -stdout >"$SLOG" 2>&1 || true
-  grep -iE "Tracing Screenshot|Error:|vkQueueSubmit" "$SLOG" | tail -n 6 || true
+  grep -iE "PERF BENCHMARK|Tracing Screenshot|Error:|vkQueueSubmit" "$SLOG" | tail -n 6 || true
 done
 
 if [[ "$RUN_PHYSICS" == "1" ]]; then
-  echo "=== [4] Running Live -NZPhysicsTest + Lake Wakatipu Submersion Shot ($VER) ==="
+  echo "=== [4] Running Live -NZPhysicsTest + Lake Wakatipu Submersion Shot ($VER, 1920x1080) ==="
   PLOG="/tmp/nz_${VER}_physics.log"
   "$UE/Engine/Binaries/Linux/UnrealEditor" "$PROJ" /Game/Maps/Queenstown_CrownRange \
-    -game -RenderOffscreen -ResX=1600 -ResY=900 -vulkan -NoSound \
+    -game -RenderOffscreen -ResX=1920 -ResY=1080 -vulkan -NoSound \
     -NZPhysicsTest -NZWaterShot="$SHOTS/ue5_${VER}_lake_water_physics.png" -stdout >"$PLOG" 2>&1 || true
-  grep -iE "NZPhysics|PHYSICS|WATER|PeakSpeed|Tracing Screenshot|Error:|vkQueueSubmit" "$PLOG" | tail -n 20 || true
+  grep -iE "NZPhysics|PHYSICS|WATER|PeakSpeed|PERF BENCHMARK|Tracing Screenshot|Error:|vkQueueSubmit" "$PLOG" | tail -n 20 || true
 fi
 
 echo "=== $VER BUILD & VERIFICATION COMPLETE ==="

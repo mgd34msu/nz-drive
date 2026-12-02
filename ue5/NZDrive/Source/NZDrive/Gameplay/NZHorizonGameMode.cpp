@@ -62,9 +62,9 @@ void ANZHorizonGameMode::BeginPlay()
 			{
 				const FVector BaseLoc(FCString::Atof(*Parts[0]), FCString::Atof(*Parts[1]), FCString::Atof(*Parts[2]));
 				const float TargetYaw = FCString::Atof(*Parts[3]);
-				// Authentic New Zealand left-hand traffic lane placement (-155cm left of centerline!)
+				// Authentic New Zealand left-hand traffic lane placement (-110cm left of centerline -> fits narrow slip roads & bridges cleanly!)
 				const float YawRad = FMath::DegreesToRadians(TargetYaw);
-				const FVector LeftOffset(FMath::Sin(YawRad) * 155.0f, -FMath::Cos(YawRad) * 155.0f, 0.0f);
+				const FVector LeftOffset(FMath::Sin(YawRad) * 110.0f, -FMath::Cos(YawRad) * 110.0f, 0.0f);
 				const FVector TargetLoc = BaseLoc + LeftOffset;
 				UE_LOG(LogTemp, Display, TEXT("[NZDrive] NZTeleport applied (NZ Left Lane): (%.1f, %.1f, %.1f) Yaw=%.1f"), TargetLoc.X, TargetLoc.Y, TargetLoc.Z, TargetYaw);
 				Car->TeleportToLocation(TargetLoc, TargetYaw);
@@ -184,10 +184,9 @@ void ANZHorizonGameMode::Tick(float DeltaSeconds)
 		{
 			bCaptureRequested = true;
 			const double AvgFps = (SampleTimeSec > 0.01) ? (SampleFrames / SampleTimeSec) : 0.0;
-			UE_LOG(LogTemp, Log, TEXT("[NZDrive] PERF BENCHMARK: %.1f FPS avg (%.2f ms/frame over %d frames)"),
-				AvgFps, (AvgFps > 0.0) ? (1000.0 / AvgFps) : 0.0, SampleFrames);
+			UE_LOG(LogTemp, Display, TEXT("[NZDrive] PERF BENCHMARK: %.1f FPS avg (%.2f ms/frame over %d frames) -> %s"),
+				AvgFps, (AvgFps > 0.0) ? (1000.0 / AvgFps) : 0.0, SampleFrames, *AutoCapturePath);
 			FScreenshotRequest::RequestScreenshot(AutoCapturePath, true, false);
-			UE_LOG(LogTemp, Log, TEXT("[NZDrive] Requested converged screenshot (frame %d) -> %s"), TotalFrames, *AutoCapturePath);
 		}
 		else if (bCaptureRequested && AutoCaptureTimer >= 3.4f)
 		{

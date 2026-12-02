@@ -11,13 +11,13 @@ An open-world driving game built in **Unreal Engine 5.9 (C++ / Vulkan)** recreat
   - Fragmented OpenStreetMap ways stitched into **119 continuous highways**, **5 closed circular roundabouts** (Frankton, Five Mile, Airport, Hawthorne, Stalker Rd) with raised concrete kerbs & planted central islands, and **101 coplanar junction aprons**.
   - **7 real NZ concrete highway bridges** (Kawarau Falls Bridge, Shotover River Bridge, Arthurs Point Bridge, Gibbston Highway, etc.) with raised kerbs, precast parapets, and riverbed piers.
   - Exact arc-length Hermite spline curves, adaptive subdivision, progressive **±5.5° highway curve banking (superelevation)**, drop-off-only W-beam guardrails, and global multi-road spatial clearance.
-- **Real-World 1:1 OSM Road Signage**: **259 authentic Waka Kotahi NZ road signs** (`GIVE WAY`, `STOP`, `50/60/80/100 km/h` speed-zone transitions, `ROUNDABOUT AHEAD`, `PEDESTRIAN CROSSING`, and 3-aspect `TRAFFIC SIGNALS`) extracted from live OpenStreetMap data and placed strictly at their real-world kerbside locations facing left-hand-drive NZ traffic.
-- **Real-World 1:1 OSM 3D Cities & Architecture**: **12,228 real Queenstown, Frankton, Five Mile, Remarkables Park, Lake Hayes Estate & Arrowtown buildings** extruded from exact OSM polygon footprints with pitched Colorsteel roofs, alpine cedar/schist & commercial glass facades, and deep hillside foundations batched into 62 district tiles.
-- **Southern Alps Biome & Mirror Lakes**: 231 km² GPU `LandscapeGrassType` alpine meadows, sweeping golden Otago snow-tussock waves, wildflowers, lakeside Queenstown Russell lupins, mixed pyramidal Douglas Firs & broad-crowned Alpine Pines, and translucent mirror-reflective alpine water.
-- **Chaos Supercar Physics, Hydrodynamics & Procedural Audio**:
-  - Tuned Chaos Wheeled Vehicle suspension, 60 ms dual-clutch shifts, speed-squared downforce, yaw stability assist, and real-time procedural `USynthComponent` Ferrari 120° V6 exhaust, alpine wind, tire screech, and lake wading splash audio.
-  - Zero solid water collision wall — driving into Lake Wakatipu or Lake Hayes simulates real hydrodynamic drag, heave-damped Archimedes buoyancy, hydrostatic righting torque, engine hydrolock, and automatic road recovery.
-- **Forza-Style Minimalist HUD**: Live heading-up rotating 1:1 circular GPS road minimap, circular tachometer/speedometer, `ELEV ___M ASL` altimeter, interactive **Garage (`G`)** & **Fast Travel (`M`)** menus, and **Photo Mode (`P`)**.
+- **Real-World 1:1 OSM Road Signage & QLDC Streetlights**: **259 Waka Kotahi NZ road signs** (`GIVE WAY`, `STOP`, `50/60/80/100 km/h`, `ROUNDABOUT AHEAD`, `PEDESTRIAN CROSSING`, `TRAFFIC SIGNALS`) from OpenStreetMap, plus **577 official Queenstown Lakes District Council (QLDC) GIS RAMM streetlight poles** placed strictly at their real-world GPS coordinates.
+- **Real-World OSM Town Building Footprints**: **2,391 building placements** strictly at real OpenStreetMap building footprints on flat graded pads across Queenstown, Frankton, Five Mile, Remarkables Park, Kelvin Heights, Lake Hayes Estate & Arrowtown, using Fab architectural models and raised urban concrete kerbs & footpaths.
+- **Southern Alps Biome & Lakes**: 231 km² `LandscapeGrassType` alpine meadows, Otago snow-tussock, lakeside lupins, Quixel Megaplants Nanite Foliage species (Norway Spruce, Himalayan Cedar, Black Poplar, Silver Birch, Rowan, Bracken Fern, Heather), conifers, and alpine lake water.
+- **Chaos Vehicle Physics, Hydrodynamics & Recorded Multi-RPM Audio**:
+  - Chaos Wheeled Vehicle suspension, dual-clutch shifts, downforce, yaw stability assist, and stereo 48 kHz lock-free playback of recorded multi-RPM engine loops & studio tire skid audio.
+  - Lake Wakatipu and Lake Hayes water interaction with hydrodynamic drag, Archimedes buoyancy, hydrostatic righting torque, engine hydrolock, and automatic road recovery.
+- **Minimalist Driving HUD**: Heading-up rotating 1:1 circular GPS road minimap, circular tachometer/speedometer, `ELEV ___M ASL` altimeter, interactive **Garage (`G`)** & **Fast Travel (`M`)** menus, and **Photo Mode (`P`)**.
 
 ---
 
@@ -27,7 +27,7 @@ An open-world driving game built in **Unreal Engine 5.9 (C++ / Vulkan)** recreat
 /home/buzzkill/UnrealEngine-5.9/Engine/Binaries/Linux/UnrealEditor \
   /home/buzzkill/Projects/nz-drive/ue5/NZDrive/NZDrive.uproject \
   /Game/Maps/Queenstown_CrownRange \
-  -game -windowed -ResX=1600 -ResY=900 -vulkan
+  -game -windowed -ResX=1920 -ResY=1080 -vulkan
 ```
 
 *(Replace `-windowed` with `-fullscreen`, or press `F11` / `Alt+Enter` in-game.)*
@@ -38,16 +38,14 @@ An open-world driving game built in **Unreal Engine 5.9 (C++ / Vulkan)** recreat
 # 1. Engineer continuous NZ roads, bridges, roundabouts & carve 16-bit DEM
 .venv/bin/python3 scripts/engineer_nz_roads.py
 
-# 2. Extract real-world 1:1 OSM signage & generate 12,228 real OSM 3D buildings
+# 2. Extract real-world OSM signage, QLDC GIS streetlights & place urban buildings
 .venv/bin/python3 scripts/extract_nz_signage.py
-.venv/bin/python3 scripts/generate_nz_buildings.py
+.venv/bin/python3 scripts/fetch_qldc_streetlights.py
+.venv/bin/python3 scripts/place_nz_urban_buildings.py
+.venv/bin/python3 scripts/grade_urban_building_pads.py
 
-# 3. Generate procedural botanical & Waka Kotahi civil-engineering assets
-.venv/bin/python3 scripts/generate_aaa_assets.py
-.venv/bin/python3 scripts/generate_nz_civil_assets.py
-
-# 4. Compile C++, assemble Queenstown_CrownRange.umap, capture screenshots & run live -NZPhysicsTest
-./scripts/build_and_verify.sh v21 "props asphalt buildings landscape level" 0 1
+# 3. Compile C++, assemble Queenstown_CrownRange.umap & capture 1920x1080 verification shots
+./scripts/build_and_verify.sh v40 "props asphalt landscape level" 0 1
 ```
 
 ---
@@ -69,6 +67,6 @@ An open-world driving game built in **Unreal Engine 5.9 (C++ / Vulkan)** recreat
 
 ## Project Structure
 
-- `ue5/NZDrive/Source/NZDrive/` — C++ game module (Chaos supercar & water physics, procedural synth audio, Waka Kotahi road/bridge spline builder, alpine biome scatterer, Forza HUD & game mode).
-- `ue5/NZDrive/Content/Python/setup_nz_world.py` — Automated UE5.9 world assembly, PBR material graphs, lighting, roads, signage & 3D city district spawning.
-- `scripts/` — Geospatial road engineering, DEM carving, real-world OSM signage extraction, 1:1 OSM 3D building generation, procedural asset generation & automated verification pipeline.
+- `ue5/NZDrive/Source/NZDrive/` — C++ game module (Chaos vehicle & water physics, recorded multi-RPM engine audio, road/bridge spline builder, biome scatterer, HUD & game mode).
+- `ue5/NZDrive/Content/Python/setup_nz_world.py` — Automated UE5.9 world assembly, PBR material graphs, lighting, roads, signage, QLDC streetlights & town building spawning.
+- `scripts/` — Geospatial road engineering, DEM carving, real-world OSM signage & QLDC streetlight extraction, Fab building preparation & automated verification pipeline.

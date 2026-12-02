@@ -47,7 +47,7 @@ const TArray<FNZCarSpec>& FNZCarCatalog::GetAllCars()
 
 	// 20 Real-World Cars across 1969-2024 and 14 Brands!
 	Add(TEXT("ferrari_458_spider"), 2011, TEXT("Ferrari"), TEXT("458 Spider"), TEXT("MODERN SUPERCAR"), 912, 562, 540, 1535, 9000, 320, ENZDrivetrain::RWD, 0.0f, 10.f, 3.2f, FerrariMesh,
-		{ MakePaint(TEXT("Rosso Corsa"), 0.88f, 0.020f, 0.018f), MakePaint(TEXT("Giallo Modena"), 0.92f, 0.62f, 0.02f), MakePaint(TEXT("Blu Tour de France"), 0.025f, 0.095f, 0.48f) });
+		{ MakePaint(TEXT("Rosso Corsa"), 0.76f, 0.008f, 0.006f), MakePaint(TEXT("Giallo Modena"), 0.92f, 0.62f, 0.02f), MakePaint(TEXT("Blu Tour de France"), 0.025f, 0.095f, 0.48f) });
 	Add(TEXT("huracan_sterrato"), 2023, TEXT("Lamborghini"), TEXT("Huracan Sterrato"), TEXT("ALPINE RALLY SUPERCAR"), 904, 610, 560, 1470, 8500, 305, ENZDrivetrain::AWD, 0.35f, 18.f, 3.1f, AventadorMesh,
 		{ MakePaint(TEXT("Verde Gea"), 0.14f, 0.20f, 0.10f), MakePaint(TEXT("Arancio Xanto"), 0.88f, 0.15f, 0.015f), MakePaint(TEXT("Bianco Phanes"), 0.82f, 0.82f, 0.80f) });
 	Add(TEXT("r34_gtr"), 1999, TEXT("Nissan"), TEXT("Skyline GT-R V-Spec (R34)"), TEXT("JDM ICON"), 768, 345, 410, 1560, 8000, 278, ENZDrivetrain::AWD, 0.32f, 13.f, 2.9f, FerrariMesh,
