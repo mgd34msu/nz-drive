@@ -58,4 +58,14 @@ public:
 		const TArray<UStaticMesh*>& TreeMeshes,
 		const TArray<UStaticMesh*>& BoulderMeshes
 	);
+
+	/** Spawn a GPU-instanced HISM actor for true 3D Southern NZ architectural prefabs in populated urban zones! */
+	UFUNCTION(BlueprintCallable, Category="NZDrive|WorldBuilder")
+	static int32 SpawnUrbanBuildingsHISM(
+		UObject* WorldContextObject,
+		UStaticMesh* PrefabMesh,
+		const FString& GroupLabel,
+		const TArray<FTransform>& Transforms,
+		float MaxDrawDistanceCm = 220000.0f
+	);
 };

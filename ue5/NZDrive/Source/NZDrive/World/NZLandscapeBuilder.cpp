@@ -595,3 +595,48 @@ int32 UNZLandscapeBuilder::PopulateAlpineBiome(
 	return 0;
 #endif
 }
+
+int32 UNZLandscapeBuilder::SpawnUrbanBuildingsHISM(
+	UObject* WorldContextObject,
+	UStaticMesh* PrefabMesh,
+	const FString& GroupLabel,
+	const TArray<FTransform>& Transforms,
+	float MaxDrawDistanceCm)
+{
+#if WITH_EDITOR
+	if (!WorldContextObject || !PrefabMesh || Transforms.Num() == 0) return 0;
+	UWorld* World = WorldContextObject->GetWorld();
+	if (!World) return 0;
+
+	FActorSpawnParameters SP;
+	SP.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	AActor* Host = World->SpawnActor<AActor>(AActor::StaticClass(), FVector::ZeroVector, FRotator::ZeroRotator, SP);
+	if (!Host) return 0;
+	Host->SetActorLabel(GroupLabel);
+
+	USceneComponent* Root = NewObject<USceneComponent>(Host, TEXT("UrbanRoot"));
+	Root->SetMobility(EComponentMobility::Static);
+	Host->SetRootComponent(Root);
+	Host->AddInstanceComponent(Root);
+	Root->RegisterComponent();
+
+	UHierarchicalInstancedStaticMeshComponent* HISM = NewObject<UHierarchicalInstancedStaticMeshComponent>(Host, *GroupLabel);
+	HISM->SetMobility(EComponentMobility::Static);
+	HISM->SetStaticMesh(PrefabMesh);
+	HISM->SetCastShadow(true);
+	HISM->bCastContactShadow = false;
+	HISM->bAffectDistanceFieldLighting = false;
+	HISM->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
+	HISM->SetCollisionProfileName(TEXT("BlockAll"));
+	HISM->SetCullDistances(0, FMath::RoundToInt(MaxDrawDistanceCm));
+	HISM->AttachToComponent(Root, FAttachmentTransformRules::KeepRelativeTransform);
+	Host->AddInstanceComponent(HISM);
+	HISM->RegisterComponent();
+
+	HISM->AddInstances(Transforms, false, true);
+	UE_LOG(LogTemp, Log, TEXT("[NZLandscapeBuilder] Spawned HISM '%s' with %d true 3D NZ building instances!"), *GroupLabel, Transforms.Num());
+	return Transforms.Num();
+#else
+	return 0;
+#endif
+}

@@ -2024,45 +2024,113 @@ def main():
         if phase == "asphalt":
             return
 
-    # === ATOMIC PHASE 2b: buildings (import ALL real 1:1 OSM Southern NZ building district tiles!) ===
+    # === ATOMIC PHASE 2b: buildings (import REAL Poly Haven 1K Photogrammetry PBR materials + 8 TRUE 3D Southern NZ Architectural Prefabs!) ===
     if phase in ("all", "buildings"):
-        b_manifest = os.path.join(NZDATA_DIR, "buildings_tiles.json")
-        if os.path.exists(b_manifest):
-            if unreal.EditorAssetLibrary.does_directory_exist("/Game/Buildings"):
-                for old_asset in unreal.EditorAssetLibrary.list_assets("/Game/Buildings", recursive=True):
-                    unreal.EditorAssetLibrary.delete_asset(old_asset)
-            with open(b_manifest, "r") as f:
-                btiles = json.load(f)
-            mat_map = {
-                "mat_alpinewall": unreal.EditorAssetLibrary.load_asset("/Game/Materials/M_NZ_AlpineWall"),
-                "mat_otagoplaster": unreal.EditorAssetLibrary.load_asset("/Game/Materials/M_NZ_OtagoPlaster"),
-                "mat_charredlarch": unreal.EditorAssetLibrary.load_asset("/Game/Materials/M_NZ_CharredLarch"),
-                "mat_commercialfacade": unreal.EditorAssetLibrary.load_asset("/Game/Materials/M_NZ_CommercialFacade"),
-                "mat_colorsteelroof": unreal.EditorAssetLibrary.load_asset("/Game/Materials/M_NZ_ColorsteelRoof"),
-                "mat_roofzinc": unreal.EditorAssetLibrary.load_asset("/Game/Materials/M_NZ_RoofZinc"),
-                "mat_stonefoundation": unreal.EditorAssetLibrary.load_asset("/Game/Materials/M_NZ_StoneFoundation"),
-            }
-            imported_b = 0
-            for t in btiles:
-                sm = import_obj_mesh(
-                    t["obj_path"],
-                    "/Game/Buildings",
-                    t["mesh_name"],
-                    disable_nanite=True,
-                    gen_collision=False,
-                    complex_as_simple=True,
-                )
-                if not sm:
-                    continue
-                for idx, smat in enumerate(sm.get_editor_property("static_materials")):
-                    sname = str(smat.material_slot_name).lower()
-                    for key, mobj in mat_map.items():
-                        if mobj and key in sname:
-                            sm.set_material(idx, mobj)
-                            break
-                unreal.EditorAssetLibrary.save_loaded_asset(sm)
-                imported_b += 1
-            unreal.log(f"[NZDrive] PHASE BUILDINGS SAVED {imported_b} REAL 1:1 OSM DISTRICT TILES CLEANLY!")
+        arch_tex_dir = os.path.join(REPO_ROOT, "data", "assets", "textures_arch_1k")
+        arch_mesh_dir = os.path.join(ASSETS_AAA_DIR, "arch_prefabs")
+
+        def build_polyhaven_arch_mat(mat_name, stem, metallic=0.02, rough_scale=1.0, tint_rgb=(1.0, 1.0, 1.0)):
+            td = import_texture(os.path.join(arch_tex_dir, f"{stem}_1k_diff.jpg"), "/Game/Textures/PolyHavenArch")
+            tn = import_texture(os.path.join(arch_tex_dir, f"{stem}_1k_nor.jpg"), "/Game/Textures/PolyHavenArch", is_normal=True)
+            tr = import_texture(os.path.join(arch_tex_dir, f"{stem}_1k_rough.jpg"), "/Game/Textures/PolyHavenArch", is_linear=True)
+            mat = create_material("/Game/Materials/Arch", mat_name)
+            mat.set_editor_property("used_with_instanced_static_meshes", True)
+            mel = unreal.MaterialEditingLibrary
+            mel.delete_all_material_expressions(mat)
+            if td:
+                s_d = mel.create_material_expression(mat, unreal.MaterialExpressionTextureSample, -460, -180)
+                s_d.texture = td
+                tint = mel.create_material_expression(mat, unreal.MaterialExpressionConstant3Vector, -460, 0)
+                tint.set_editor_property("constant", unreal.LinearColor(tint_rgb[0], tint_rgb[1], tint_rgb[2], 1.0))
+                mul = mel.create_material_expression(mat, unreal.MaterialExpressionMultiply, -200, -120)
+                mel.connect_material_expressions(s_d, "", mul, "A")
+                mel.connect_material_expressions(tint, "", mul, "B")
+                mel.connect_material_property(mul, "", unreal.MaterialProperty.MP_BASE_COLOR)
+            if tn:
+                s_n = mel.create_material_expression(mat, unreal.MaterialExpressionTextureSample, -460, 180)
+                s_n.texture = tn
+                s_n.set_editor_property("sampler_type", unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL)
+                mel.connect_material_property(s_n, "", unreal.MaterialProperty.MP_NORMAL)
+            if tr:
+                s_r = mel.create_material_expression(mat, unreal.MaterialExpressionTextureSample, -460, 400)
+                s_r.texture = tr
+                s_r.set_editor_property("sampler_type", unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR)
+                rmul = mel.create_material_expression(mat, unreal.MaterialExpressionMultiply, -200, 400)
+                rmul.set_editor_property("const_b", float(rough_scale))
+                mel.connect_material_expressions(s_r, "R", rmul, "A")
+                rcl = mel.create_material_expression(mat, unreal.MaterialExpressionClamp, -40, 400)
+                mel.connect_material_expressions(rmul, "", rcl, "")
+                mel.connect_material_property(rcl, "", unreal.MaterialProperty.MP_ROUGHNESS)
+            m_c = mel.create_material_expression(mat, unreal.MaterialExpressionConstant, -200, 560)
+            m_c.set_editor_property("r", float(metallic))
+            mel.connect_material_property(m_c, "", unreal.MaterialProperty.MP_METALLIC)
+            save_material_safe(mat)
+            return mat
+
+        def build_solid_arch_mat(mat_name, rgb, roughness=0.4, metallic=0.0, specular=0.5):
+            mat = create_material("/Game/Materials/Arch", mat_name)
+            mat.set_editor_property("used_with_instanced_static_meshes", True)
+            mel = unreal.MaterialEditingLibrary
+            mel.delete_all_material_expressions(mat)
+            c3 = mel.create_material_expression(mat, unreal.MaterialExpressionConstant3Vector, -280, -100)
+            c3.set_editor_property("constant", unreal.LinearColor(rgb[0], rgb[1], rgb[2], 1.0))
+            mel.connect_material_property(c3, "", unreal.MaterialProperty.MP_BASE_COLOR)
+            rc = mel.create_material_expression(mat, unreal.MaterialExpressionConstant, -280, 80)
+            rc.set_editor_property("r", float(roughness))
+            mel.connect_material_property(rc, "", unreal.MaterialProperty.MP_ROUGHNESS)
+            mc = mel.create_material_expression(mat, unreal.MaterialExpressionConstant, -280, 160)
+            mc.set_editor_property("r", float(metallic))
+            mel.connect_material_property(mc, "", unreal.MaterialProperty.MP_METALLIC)
+            sc = mel.create_material_expression(mat, unreal.MaterialExpressionConstant, -280, 240)
+            sc.set_editor_property("r", float(specular))
+            mel.connect_material_property(sc, "", unreal.MaterialProperty.MP_SPECULAR)
+            save_material_safe(mat)
+            return mat
+
+        arch_mat_map = {
+            "mat_cedar":     build_polyhaven_arch_mat("M_NZArch_Cedar",    "weathered_plank_siding", metallic=0.02, rough_scale=1.05, tint_rgb=(0.92, 0.72, 0.54)),
+            "mat_stone":     build_polyhaven_arch_mat("M_NZArch_Stone",    "stacked_stone_wall",     metallic=0.02, rough_scale=1.05, tint_rgb=(0.82, 0.80, 0.76)),
+            "mat_plaster":   build_polyhaven_arch_mat("M_NZArch_Plaster",  "painted_plaster_wall",   metallic=0.00, rough_scale=1.05, tint_rgb=(0.88, 0.86, 0.80)),
+            "mat_charred":   build_polyhaven_arch_mat("M_NZArch_Charred",  "black_painted_planks",   metallic=0.05, rough_scale=0.92, tint_rgb=(0.74, 0.76, 0.80)),
+            "mat_concrete":  build_polyhaven_arch_mat("M_NZArch_Concrete", "precast_concrete_wall",  metallic=0.02, rough_scale=1.05, tint_rgb=(0.82, 0.82, 0.80)),
+            "mat_roof":      build_polyhaven_arch_mat("M_NZArch_Roof",     "grey_roof_01",           metallic=0.38, rough_scale=0.65, tint_rgb=(0.56, 0.60, 0.66)),
+            "mat_timber":    build_polyhaven_arch_mat("M_NZArch_Timber",   "oak_wood_planks",        metallic=0.02, rough_scale=0.95, tint_rgb=(0.76, 0.56, 0.36)),
+            "mat_darkmetal": build_solid_arch_mat("M_NZArch_DarkMetal", (0.048, 0.052, 0.060), roughness=0.34, metallic=0.78, specular=0.60),
+            "mat_archglass": build_solid_arch_mat("M_NZArch_Glass",     (0.018, 0.032, 0.048), roughness=0.03, metallic=0.12, specular=1.00),
+            "mat_interior":  build_solid_arch_mat("M_NZArch_Interior",  (0.080, 0.072, 0.060), roughness=0.92, metallic=0.00, specular=0.15),
+        }
+
+        if unreal.EditorAssetLibrary.does_directory_exist("/Game/ArchPrefabs"):
+            for old_a in unreal.EditorAssetLibrary.list_assets("/Game/ArchPrefabs", recursive=True):
+                unreal.EditorAssetLibrary.delete_asset(old_a)
+
+        prefab_names = (
+            "SM_NZArch_AlpineChalet_A",
+            "SM_NZArch_AlpineVilla_B",
+            "SM_NZArch_CharredModern_C",
+            "SM_NZArch_OtagoCottage_D",
+            "SM_NZArch_Townhouse_E",
+            "SM_NZArch_CommercialPlaza_A",
+            "SM_NZArch_RetailPavilion_B",
+            "SM_NZArch_AlpineHotel_C",
+        )
+        imported_p = 0
+        for pname in prefab_names:
+            obj_f = os.path.join(arch_mesh_dir, f"{pname}.obj")
+            if not os.path.exists(obj_f):
+                continue
+            sm = import_obj_mesh(obj_f, "/Game/ArchPrefabs", pname, disable_nanite=True, gen_collision=False, complex_as_simple=True)
+            if not sm:
+                continue
+            for idx, smat in enumerate(sm.get_editor_property("static_materials")):
+                sname = str(smat.material_slot_name).lower()
+                for key, mobj in arch_mat_map.items():
+                    if mobj and key in sname:
+                        sm.set_material(idx, mobj)
+                        break
+            unreal.EditorAssetLibrary.save_loaded_asset(sm)
+            imported_p += 1
+        unreal.log(f"[NZDrive] PHASE BUILDINGS SAVED {imported_p} TRUE 3D POLY HAVEN PBR SOUTHERN NZ ARCHITECTURAL PREFABS!")
         if phase == "buildings":
             return
 
@@ -2480,43 +2548,35 @@ def main():
             spawned_signs += 1
         unreal.log(f"[NZDrive] Spawned {spawned_signs} REAL-WORLD 1:1 OpenStreetMap Waka Kotahi NZ road signs!")
 
-    # 7c. Spawn ALL 62 Real-World 1:1 OpenStreetMap Southern NZ 3D Building District Tiles (12,228 real Queenstown/Frankton/Arrowtown buildings!)
-    b_manifest = os.path.join(NZDATA_DIR, "buildings_tiles.json")
-    if os.path.exists(b_manifest):
-        with open(b_manifest, "r") as f:
-            btiles = json.load(f)
-        spawned_btiles = 0
-        total_blds = 0
-        for t in btiles:
-            bm = unreal.EditorAssetLibrary.load_asset(f"/Game/Buildings/{t['mesh_name']}")
-            if not bm:
+    # 7c. Spawn GPU-Instanced TRUE 3D Poly Haven PBR Southern NZ Architecture STRICTLY in the 7 populated urban towns!
+    if unreal.EditorAssetLibrary.does_directory_exist("/Game/Buildings"):
+        for old_b in unreal.EditorAssetLibrary.list_assets("/Game/Buildings", recursive=True):
+            unreal.EditorAssetLibrary.delete_asset(old_b)
+    hism_manifest = os.path.join(NZDATA_DIR, "urban_buildings_hism.json")
+    if os.path.exists(hism_manifest):
+        with open(hism_manifest, "r") as f:
+            hdata = json.load(f)
+        total_arch = 0
+        for pname, insts in hdata.get("prefabs", {}).items():
+            if not insts:
                 continue
-            ox, oy, oz = t["origin_cm"]
-            ba = actor_sys.spawn_actor_from_class(
-                unreal.StaticMeshActor,
-                unreal.Vector(ox, oy, oz),
+            pmesh = unreal.EditorAssetLibrary.load_asset(f"/Game/ArchPrefabs/{pname}")
+            if not pmesh:
+                unreal.log_warning(f"[NZDrive] Missing 3D prefab mesh /Game/ArchPrefabs/{pname}")
+                continue
+            xforms = []
+            for it in insts:
+                xforms.append(unreal.Transform(
+                    location=unreal.Vector(it["x"], it["y"], it["z"]),
+                    rotation=unreal.Rotator(roll=0.0, pitch=0.0, yaw=it["yaw"]),
+                    scale=unreal.Vector(it["sx"], it["sy"], it["sz"]),
+                ))
+            total_arch += unreal.NZLandscapeBuilder.spawn_urban_buildings_hism(
+                world_ctx, pmesh, f"NZ_Urban_{pname}", xforms, 220000.0
             )
-            ba.set_actor_label(f"NZ_District_{t['mesh_name']}")
-            smc = ba.static_mesh_component
-            smc.set_static_mesh(bm)
-            smc.set_cast_shadow(True)
-            smc.set_collision_profile_name("BlockAll")
-            smc.set_editor_property("ld_max_draw_distance", 175000.0)
-            try:
-                smc.set_editor_property("affect_distance_field_lighting", False)
-                smc.set_editor_property("cast_contact_shadow", False)
-            except Exception:
-                pass
-            spawned_btiles += 1
-            total_blds += t["building_count"]
-        unreal.log(f"[NZDrive] Spawned {spawned_btiles} district tiles containing {total_blds:,} REAL 1:1 OSM Southern NZ 3D buildings!")
-
-    # Exclude all real 1:1 building footprints from tree placement so NO Douglas Fir spawns inside a house or shopping center!
-    b_excl_path = os.path.join(NZDATA_DIR, "buildings_excl.json")
-    if os.path.exists(b_excl_path):
-        with open(b_excl_path, "r") as f:
-            for bx, by, bz in json.load(f):
-                road_excl_pts.append(unreal.Vector(bx, by, bz))
+        for bx, by, bz in hdata.get("excl_pts", []):
+            road_excl_pts.append(unreal.Vector(bx, by, bz))
+        unreal.log(f"[NZDrive] Spawned {total_arch:,} GPU-instanced TRUE 3D Poly Haven PBR Southern NZ buildings strictly in 7 populated towns!")
 
     # 8. Populate Map-Wide Douglas Fir Forests, Razor-Close Roadside Meadow Verges, Silver Ferns & Otago Schist Boulders!
     spawns = manifest["spawn_points"]
