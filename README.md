@@ -1,71 +1,74 @@
-# NZ-DRIVE — Southern New Zealand Real-World Driving Game
+# NZ-DRIVE — 1:1 Southern New Zealand Open-World Driving Game (Unreal Engine 5.9)
 
-A native **Rust + OpenGL 4.6 Core** high-fidelity open-world driving game set on the real-world geography of **Southern New Zealand** (Queenstown, Lake Wakatipu, Lake Hayes, Arrowtown, Arthurs Point & Crown Range Zigzag), inspired by *Forza Horizon*.
+An open-world driving game built in **Unreal Engine 5.9 (C++ / Vulkan)** recreating **231 km² (`18.89 km × 12.25 km`)** of **Southern New Zealand** at exact **1:1 real-world metric scale** — from **Queenstown**, **Lake Wakatipu** (`310.5 m ASL`), and **Frankton** across **Lake Hayes**, **Arrowtown**, **Arthurs Point**, and up to the **2,039.6 m** peaks of **The Remarkables** and **Crown Range**.
 
-## Real-World Geospatial Data Pipeline (`nz-map-baker`)
-Every mountain peak, lake shoreline, road curve, town building, and forest stand is baked directly from open public New Zealand geospatial data:
-- **Elevation**: AWS Open Data / LINZ Terrarium DEM tiles + optional raw **LINZ `NZ21_Otago` LiDAR `.laz` point-cloud fusion** (`--lidar-laz`) via OpenTopography S3 (exact NZTM2000 EPSG:2193 -> WGS84 inverse projection, ASPRS Ground + Vegetation Canopy separation).
-- **Aerial Imagery**: High-resolution stitched 4096×4096 aerial orthophotography aligned to the terrain metric grid.
-- **OpenStreetMap (Overpass API)**: 1,464+ real NZ roads (SH6, Frankton Rd, Crown Range Rd, Malaghans Rd, Arrowtown-Lake Hayes Rd, gravel backcountry tracks), Lake Wakatipu & Lake Hayes water polygons, 9,900+ real Queenstown/Arrowtown building footprints, and forest polygons.
+---
 
-### Baking Additional Southern NZ Regions
+## Highlights
+
+- **Exact 1:1 Real-World Terrain & Elevation**: `2017×2017` 16-bit DEM (`307.8 m – 2,039.6 m ASL`) with carved roadbeds, submerged Lake Wakatipu & Lake Hayes lakebeds, cool fractured alpine granite, and vertical snow couloirs.
+- **Waka Kotahi (NZTA) Civil-Engineered Road Network**:
+  - Fragmented OpenStreetMap ways stitched into **119 continuous highways**, **5 closed circular roundabouts** (Frankton, Five Mile, Airport, Hawthorne, Stalker Rd) with raised concrete kerbs & planted central islands, and **101 coplanar junction aprons**.
+  - **7 real NZ concrete highway bridges** (Kawarau Falls Bridge, Shotover River Bridge, Arthurs Point Bridge, Gibbston Highway, etc.) with raised kerbs, precast parapets, and riverbed piers.
+  - Exact arc-length Hermite spline curves, adaptive subdivision, progressive **±5.5° highway curve banking (superelevation)**, drop-off-only W-beam guardrails, and global multi-road spatial clearance.
+- **Real-World 1:1 OSM Road Signage**: **259 authentic Waka Kotahi NZ road signs** (`GIVE WAY`, `STOP`, `50/60/80/100 km/h` speed-zone transitions, `ROUNDABOUT AHEAD`, `PEDESTRIAN CROSSING`, and 3-aspect `TRAFFIC SIGNALS`) extracted from live OpenStreetMap data and placed strictly at their real-world kerbside locations facing left-hand-drive NZ traffic.
+- **Real-World 1:1 OSM 3D Cities & Architecture**: **12,228 real Queenstown, Frankton, Five Mile, Remarkables Park, Lake Hayes Estate & Arrowtown buildings** extruded from exact OSM polygon footprints with pitched Colorsteel roofs, alpine cedar/schist & commercial glass facades, and deep hillside foundations batched into 62 district tiles.
+- **Southern Alps Biome & Mirror Lakes**: 231 km² GPU `LandscapeGrassType` alpine meadows, sweeping golden Otago snow-tussock waves, wildflowers, lakeside Queenstown Russell lupins, mixed pyramidal Douglas Firs & broad-crowned Alpine Pines, and translucent mirror-reflective alpine water.
+- **Chaos Supercar Physics, Hydrodynamics & Procedural Audio**:
+  - Tuned Chaos Wheeled Vehicle suspension, 60 ms dual-clutch shifts, speed-squared downforce, yaw stability assist, and real-time procedural `USynthComponent` Ferrari 120° V6 exhaust, alpine wind, tire screech, and lake wading splash audio.
+  - Zero solid water collision wall — driving into Lake Wakatipu or Lake Hayes simulates real hydrodynamic drag, heave-damped Archimedes buoyancy, hydrostatic righting torque, engine hydrolock, and automatic road recovery.
+- **Forza-Style Minimalist HUD**: Live heading-up rotating 1:1 circular GPS road minimap, circular tachometer/speedometer, `ELEV ___M ASL` altimeter, interactive **Garage (`G`)** & **Fast Travel (`M`)** menus, and **Photo Mode (`P`)**.
+
+---
+
+## Quick Launch (Linux / Vulkan)
+
 ```bash
-# Default Queenstown, Arrowtown & Crown Range (18.9 km x 12.2 km)
-cargo run --release -p nz-map-baker -- --region queenstown
-
-# With raw LINZ OpenTopography LiDAR .laz point-cloud refinement:
-cargo run --release -p nz-map-baker -- --region queenstown --lidar-laz --lidar-tiles 6
-
-# Other built-in Southern NZ presets:
-cargo run --release -p nz-map-baker -- --region devils-staircase
-cargo run --release -p nz-map-baker -- --region wanaka
-cargo run --release -p nz-map-baker -- --region dunedin
-
-# Any custom bounding box in New Zealand:
-cargo run --release -p nz-map-baker -- --region custom --bbox -45.05,168.65,-44.94,168.89
+/home/buzzkill/UnrealEngine-5.9/Engine/Binaries/Linux/UnrealEditor \
+  /home/buzzkill/Projects/nz-drive/ue5/NZDrive/NZDrive.uproject \
+  /Game/Maps/Queenstown_CrownRange \
+  -game -windowed -ResX=1600 -ResY=900 -vulkan
 ```
 
-## Hybrid Ray-Traced OpenGL 4.6 Renderer (`nz-drive`)
-- **OpenGL 4.6 Compute Shader Min-Max Heightfield BVH Pyramid** (`minmax_pyramid.comp`) enabling real-time **kilometer-scale ray-traced Southern Alps mountain shadows** with soft penumbra.
-- **True Off-Screen Ray-Traced Reflections** against the real Southern Alps heightfield & aerial texture on **Lake Wakatipu** (with Beer-Lambert glacial turquoise depth absorption, Gerstner/FBM capillary waves, and Fresnel) and on **dual-layer metallic clearcoat car paint & tinted glass**.
-- **Ray-Marched Rayleigh + Mie Atmospheric Scattering**, Southern Hemisphere solar arc, volumetric sun shafts (god rays), HDR bloom, speed radial motion blur, and ACES filmic tone mapping.
-- **Dynamic Time-of-Day** from Alpine Dawn -> Day -> Golden Hour -> Starlit Night with working car headlight cones and lit town windows.
+*(Replace `-windowed` with `-fullscreen`, or press `F11` / `Alt+Enter` in-game.)*
 
-## 20 Real-World Cars (1969–2024, 14 Brands)
-Switch cars anytime in the **Garage (`G`)** or quick-cycle with **`[` / `]`**, and cycle factory paints with **`C`**:
-- 1969 Ford Mustang Boss 429 • 1971 Nissan Skyline 2000GT-R (Hakosuka) • 1973 Porsche 911 Carrera RS 2.7
-- 1984 Ferrari 288 GTO • 1987 Toyota Sprinter Trueno GT-Apex (AE86) • 1989 Mazda MX-5 Miata (NA)
-- 1994 Toyota Supra RZ (A80) • 1995 Subaru Impreza WRX STI (GC8) • 1997 Land Rover Defender 110
-- 1998 Mitsubishi Lancer Evolution V GSR • 1999 Nissan Skyline GT-R V-Spec (R34) • 2002 Mazda RX-7 Spirit R (FD3S)
-- 2005 Honda NSX-R (NA2) • 2008 BMW M3 (E92) • 2015 Holden HSV GTS Maloo LSA
-- 2019 Ford Ranger Raptor • 2022 Porsche 911 GT3 (992) • 2023 Lamborghini Huracán Sterrato
-- 2024 Ferrari 296 GTB • 2024 Koenigsegg Jesko Attack
+## Rebuilding the World & Running Automated Verification
 
-## Running the Game
 ```bash
-cargo run --release -p nz-drive
+# 1. Engineer continuous NZ roads, bridges, roundabouts & carve 16-bit DEM
+.venv/bin/python3 scripts/engineer_nz_roads.py
+
+# 2. Extract real-world 1:1 OSM signage & generate 12,228 real OSM 3D buildings
+.venv/bin/python3 scripts/extract_nz_signage.py
+.venv/bin/python3 scripts/generate_nz_buildings.py
+
+# 3. Generate procedural botanical & Waka Kotahi civil-engineering assets
+.venv/bin/python3 scripts/generate_aaa_assets.py
+.venv/bin/python3 scripts/generate_nz_civil_assets.py
+
+# 4. Compile C++, assemble Queenstown_CrownRange.umap, capture screenshots & run live -NZPhysicsTest
+./scripts/build_and_verify.sh v21 "props asphalt buildings landscape level" 0 1
 ```
-Optional CLI flags:
-```bash
-cargo run --release -p nz-drive -- --car porsche_992_gt3 --spawn 1 --time 17.5
-```
+
+---
 
 ## Controls
-| Key | Action |
+
+| Action | Keyboard / Gamepad |
 |---|---|
-| `W / A / S / D` or Arrow Keys | Drive / Steer / Brake / Reverse |
-| `Space` | Handbrake (initiate drifts!) |
-| `G` | Open / Close 20-Car Multi-Era Garage |
-| `[` / `]` | Quick-swap Previous / Next Car |
-| `C` | Cycle Factory Paint Color |
-| `M` | Fast Travel Menu (Queenstown, Crown Range, SH6, Arrowtown, Arthurs Point, Lake Hayes) |
-| `V` | Cycle Camera (Chase Far, Chase Close, Hood, 3/4 Showcase) |
-| `P` | Photo Mode (orbit with `WASD`/`Q`/`E`, save PNG with `F12`) |
-| `T` / `-` / `=` | Cycle / Scrub Time of Day |
-| `L` | Toggle Headlights (Auto / On / Off) |
-| `F3` | Toggle Hybrid Ray Tracing ON / OFF |
-| `1` / `2` | Toggle ABS / Traction Control (TCS) |
-| `R` | Reset Car onto Road |
-| `U` | Mute / Unmute Procedural Engine Audio |
-| `F11` / `F12` | Toggle Fullscreen / Save PNG Screenshot |
-| `Esc` | Close Menu / Quit |
+| **Drive / Brake / Steer** | `W A S D` or Arrow Keys (`RT` / `LT` + Left Stick) |
+| **Handbrake** | `Space` (`B` / Circle) |
+| **Cycle Camera** | `V` |
+| **Garage / Swap Car / Paint** | `G` (menu), `[` / `]` (cycle car), `C` (factory paint) |
+| **Fast Travel Map** | `M` (`1`–`6` to jump to Queenstown, Frankton, Crown Range, Arrowtown, etc.) |
+| **Photo Mode / Time of Day** | `P` / `T` |
+| **Headlights / Reset to Road** | `L` / `R` |
+| **Fullscreen** | `F11` or `Alt+Enter` |
+
+---
+
+## Project Structure
+
+- `ue5/NZDrive/Source/NZDrive/` — C++ game module (Chaos supercar & water physics, procedural synth audio, Waka Kotahi road/bridge spline builder, alpine biome scatterer, Forza HUD & game mode).
+- `ue5/NZDrive/Content/Python/setup_nz_world.py` — Automated UE5.9 world assembly, PBR material graphs, lighting, roads, signage & 3D city district spawning.
+- `scripts/` — Geospatial road engineering, DEM carving, real-world OSM signage extraction, 1:1 OSM 3D building generation, procedural asset generation & automated verification pipeline.
