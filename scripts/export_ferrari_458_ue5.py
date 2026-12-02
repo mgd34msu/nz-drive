@@ -107,11 +107,18 @@ def strip_coincident_backfaces(V, N, UV, tris, center_ref=np.array([0.0, 0.0, 52
     g_unit = g_raw / np.maximum(g_len, 1e-8)
 
     # Score by OUTWARD GEOMETRIC WINDING (so Vulkan NEVER backface-culls outer bodywork!)
+    # On thin outer wheel-arch fender lips (|Y| > 82), prioritize lateral outwardness sign(Y)*gy so ZERO fender edges clip!
     out_dir = cent - center_ref
-    out_dir[:, 0] *= 0.45
+    out_dir[:, 0] *= 0.40
     out_len = np.linalg.norm(out_dir, axis=1, keepdims=True)
     out_dir = out_dir / np.maximum(out_len, 1e-6)
-    score = np.sum(g_unit * out_dir, axis=1) + np.where(cent[:, 2] > 72.0, 0.35 * g_unit[:, 2], 0.0)
+    lat_sign = np.sign(cent[:, 1])
+    fender_lip = (np.abs(cent[:, 1]) > 82.0) & (cent[:, 2] < 86.0)
+    score = np.where(
+        fender_lip,
+        lat_sign * g_unit[:, 1] + 0.35 * g_unit[:, 2] + 0.25 * np.sign(cent[:, 0]) * g_unit[:, 0],
+        np.sum(g_unit * out_dir, axis=1) + np.where(cent[:, 2] > 72.0, 0.35 * g_unit[:, 2], 0.0),
+    )
 
     q = np.round(V * 20.0).astype(np.int64)
     best_for_key = {}
@@ -360,49 +367,45 @@ def build_seated_driver_mesh():
                 T.append([a, d, c])
         return np.array(V), np.array(N), np.array(UV), np.array(T, dtype=np.int64)
 
-    # Seat centerline Y = -44.5cm (exact LHD Ferrari 458 driver's seat!)
+    # Seat centerline Y = -44.5cm (exact LHD Ferrari 458 driver's seat — raised +11cm so head, collar & shoulders sit naturally ABOVE headrest!)
     sy = -44.5
+    dz = 10.5
 
-    # 1. Pelvis, thighs & tailored touring jacket torso (reclined ~16 deg naturally in bucket seat)
-    add_mesh("Driver_Jacket", *make_ellipsoid((5.0, sy, 48.0), (14.5, 17.5, 13.0), (0, -14, 0), 18, 12))      # lower torso / waist
-    add_mesh("Driver_Jacket", *make_ellipsoid((2.0, sy, 66.0), (13.8, 20.0, 17.5), (0, -18, 0), 20, 14))      # ribcage / chest
-    add_mesh("Driver_Jacket", *make_ellipsoid((-0.5, sy, 81.5), (12.0, 23.0, 10.5), (0, -14, 0), 20, 12))     # broad shoulders
+    # 1. Pelvis, thighs & tailored touring jacket torso (reclined ~14 deg naturally in bucket seat)
+    add_mesh("Driver_Jacket", *make_ellipsoid((5.0, sy, 48.0 + dz*0.4), (14.5, 17.5, 13.0), (0, -14, 0), 18, 12))
+    add_mesh("Driver_Jacket", *make_ellipsoid((2.5, sy, 66.0 + dz*0.8), (14.0, 21.0, 18.0), (0, -16, 0), 20, 14))
+    add_mesh("Driver_Jacket", *make_ellipsoid((0.5, sy, 83.0 + dz), (12.5, 24.0, 11.2), (0, -12, 0), 20, 12))     # broad visible shoulders
     # Raised touring leather jacket collar around lower neck
-    add_mesh("Driver_Jacket", *make_capsule_limb((-2.0, sy, 87.5), (0.0, sy, 93.8), 7.8, 7.2, 16, 6))
-    add_mesh("Driver_Shirt",  *make_ellipsoid((4.0, sy, 88.5), (6.5, 8.2, 5.5), (0, -10, 0), 14, 10))
+    add_mesh("Driver_Jacket", *make_capsule_limb((-1.0, sy, 89.0 + dz), (1.0, sy, 95.5 + dz), 8.2, 7.6, 16, 6))
+    add_mesh("Driver_Shirt",  *make_ellipsoid((4.5, sy, 90.0 + dz), (6.8, 8.6, 5.8), (0, -10, 0), 14, 10))
     # Thighs seated on cushion reaching toward pedals
-    add_mesh("Driver_Jacket", *make_capsule_limb((6.0, sy - 9.5, 42.0), (42.0, sy - 10.0, 44.0), 8.2, 6.8))
-    add_mesh("Driver_Jacket", *make_capsule_limb((6.0, sy + 9.5, 42.0), (42.0, sy + 10.0, 44.0), 8.2, 6.8))
+    add_mesh("Driver_Jacket", *make_capsule_limb((6.0, sy - 9.5, 44.0), (42.0, sy - 10.0, 45.0), 8.2, 6.8))
+    add_mesh("Driver_Jacket", *make_capsule_limb((6.0, sy + 9.5, 44.0), (42.0, sy + 10.0, 45.0), 8.2, 6.8))
 
     # 2. Articulated arms & gloved hands gripping steering wheel rim at 9-and-3!
-    # Steering wheel rim sits at X ~ 43cm, Y = sy +/- 15cm, Z ~ 82cm
     for side in (-1.0, 1.0):
-        sh = (0.0,  sy + side * 20.5, 82.0)
-        el = (19.5, sy + side * 22.0, 68.5)
-        wr = (40.5, sy + side * 15.2, 81.0)
-        hd = (44.0, sy + side * 14.5, 82.5)
-        add_mesh("Driver_Jacket", *make_ellipsoid(sh, (7.0, 6.8, 7.2)))
-        add_mesh("Driver_Jacket", *make_capsule_limb(sh, el, 6.2, 5.2))
-        add_mesh("Driver_Jacket", *make_capsule_limb(el, wr, 5.0, 3.8))
+        sh = (1.0,  sy + side * 21.5, 83.5 + dz)
+        el = (20.5, sy + side * 22.5, 73.5 + dz*0.6)
+        wr = (41.0, sy + side * 15.2, 82.0)
+        hd = (44.5, sy + side * 14.5, 83.5)
+        add_mesh("Driver_Jacket", *make_ellipsoid(sh, (7.4, 7.2, 7.6)))
+        add_mesh("Driver_Jacket", *make_capsule_limb(sh, el, 6.4, 5.4))
+        add_mesh("Driver_Jacket", *make_capsule_limb(el, wr, 5.2, 4.0))
         add_mesh("Driver_Gloves", *make_ellipsoid(hd, (4.8, 3.6, 4.2), (0, 12, side * -18), 14, 10))
 
-    # 3. Neck, natural head, sculpted dark hair & touring sunglasses (visible cleanly above headrest in chase & 3/4 views!)
-    add_mesh("Driver_Skin",   *make_capsule_limb((-0.8, sy, 91.0), (1.8, sy, 99.5), 5.6, 5.3, 16, 6))
-    # Main cranium & jaw
-    add_mesh("Driver_Skin",   *make_ellipsoid((2.8, sy, 105.5), (9.6, 7.6, 10.6), (0, 6, 0), 22, 16))
-    add_mesh("Driver_Skin",   *make_ellipsoid((5.4, sy, 101.2), (6.5, 5.4, 5.6), (0, 14, 0), 16, 12))          # chin/jaw
-    # Ears
-    add_mesh("Driver_Skin",   *make_ellipsoid((1.2, sy - 7.5, 105.2), (2.2, 1.4, 3.0), (0, 0, -10), 10, 8))
-    add_mesh("Driver_Skin",   *make_ellipsoid((1.2, sy + 7.5, 105.2), (2.2, 1.4, 3.0), (0, 0,  10), 10, 8))
-    # Layered sculpted dark-brown hair (covers back & crown cleanly from chase camera!)
-    add_mesh("Driver_Hair",   *make_ellipsoid((1.4, sy, 107.6), (10.2, 8.2, 9.6), (0, -8, 0), 22, 16))
-    add_mesh("Driver_Hair",   *make_ellipsoid((-0.8, sy, 104.2), (8.4, 7.8, 7.2), (0, -14, 0), 18, 12))        # nape/back hair
-    add_mesh("Driver_Hair",   *make_ellipsoid((4.8, sy + 1.2, 113.2), (7.6, 6.8, 4.2), (0, 12, 8), 16, 10))    # swept crown volume
-    # Wraparound dark touring sunglasses (visible from front 3/4 & side profile!)
-    add_mesh("Driver_Shades", *make_ellipsoid((11.4, sy - 3.3, 106.5), (1.8, 3.2, 2.3), (0, 0, -12), 12, 8))
-    add_mesh("Driver_Shades", *make_ellipsoid((11.4, sy + 3.3, 106.5), (1.8, 3.2, 2.3), (0, 0,  12), 12, 8))
-    add_mesh("Driver_Shades", *make_capsule_limb((11.8, sy - 6.4, 107.2), (2.0, sy - 7.6, 107.0), 0.55, 0.55, 8, 4))
-    add_mesh("Driver_Shades", *make_capsule_limb((11.8, sy + 6.4, 107.2), (2.0, sy + 7.6, 107.0), 0.55, 0.55, 8, 4))
+    # 3. Neck, natural head, sculpted sunlit chestnut hair & touring sunglasses (crown Z ~ 125cm — unmistakably visible from chase & 3/4!)
+    add_mesh("Driver_Skin",   *make_capsule_limb((0.2, sy, 92.5 + dz), (2.6, sy, 101.0 + dz), 5.8, 5.5, 16, 6))
+    add_mesh("Driver_Skin",   *make_ellipsoid((3.5, sy, 107.2 + dz), (10.0, 8.0, 11.0), (0, 5, 0), 22, 16))
+    add_mesh("Driver_Skin",   *make_ellipsoid((6.2, sy, 102.8 + dz), (6.8, 5.6, 5.8), (0, 14, 0), 16, 12))
+    add_mesh("Driver_Skin",   *make_ellipsoid((1.8, sy - 7.9, 106.8 + dz), (2.3, 1.5, 3.2), (0, 0, -10), 10, 8))
+    add_mesh("Driver_Skin",   *make_ellipsoid((1.8, sy + 7.9, 106.8 + dz), (2.3, 1.5, 3.2), (0, 0,  10), 10, 8))
+    add_mesh("Driver_Hair",   *make_ellipsoid((2.0, sy, 109.4 + dz), (10.6, 8.6, 10.0), (0, -8, 0), 22, 16))
+    add_mesh("Driver_Hair",   *make_ellipsoid((-0.3, sy, 105.8 + dz), (8.8, 8.2, 7.6), (0, -14, 0), 18, 12))
+    add_mesh("Driver_Hair",   *make_ellipsoid((5.4, sy + 1.2, 115.0 + dz), (7.8, 7.0, 4.4), (0, 12, 8), 16, 10))
+    add_mesh("Driver_Shades", *make_ellipsoid((12.4, sy - 3.4, 108.2 + dz), (1.9, 3.3, 2.4), (0, 0, -12), 12, 8))
+    add_mesh("Driver_Shades", *make_ellipsoid((12.4, sy + 3.4, 108.2 + dz), (1.9, 3.3, 2.4), (0, 0,  12), 12, 8))
+    add_mesh("Driver_Shades", *make_capsule_limb((12.8, sy - 6.6, 109.0 + dz), (2.6, sy - 8.0, 108.8 + dz), 0.55, 0.55, 8, 4))
+    add_mesh("Driver_Shades", *make_capsule_limb((12.8, sy + 6.6, 109.0 + dz), (2.6, sy + 8.0, 108.8 + dz), 0.55, 0.55, 8, 4))
 
     parts = []
     for mat, (Vs, Ns, UVs, Ts) in parts_by_mat.items():

@@ -70,6 +70,20 @@ public:
 		float MaxDrawDistanceCm = 220000.0f
 	);
 
+	/** Spawn a lightweight GPU-instanced HISM actor for road signs, pavement markings, aprons, driveways & parked vehicles! */
+	UFUNCTION(BlueprintCallable, Category="NZDrive|WorldBuilder")
+	static int32 SpawnPropsHISM(
+		UObject* WorldContextObject,
+		UStaticMesh* Mesh,
+		int32 OverrideMatSlot,
+		UMaterialInterface* OverrideMat,
+		const FString& GroupLabel,
+		const TArray<FTransform>& Transforms,
+		float MaxDrawDistanceCm = 65000.0f,
+		bool bCastShadow = false,
+		bool bEnableCollision = false
+	);
+
 	/** Scatter GPU-instanced UE5.9 Quixel Megaplants (Nanite Skinned Foliage) across Southern New Zealand! */
 	UFUNCTION(BlueprintCallable, Category="NZDrive|WorldBuilder")
 	static int32 PopulateMegaplantsBiome(

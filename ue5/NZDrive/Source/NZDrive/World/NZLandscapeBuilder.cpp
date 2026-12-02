@@ -142,18 +142,18 @@ void UNZLandscapeBuilder::ConfigureAlpineGrassType(
 		GrassType->GrassVarieties.Add(V);
 	};
 
-	// Balanced GPU LandscapeGrass coverage out to 175m (smoothly blended into terrain albedo — ZERO abrupt bald-hill cutoff & 35+ FPS!)
+	// Balanced GPU LandscapeGrass coverage out to 190m (dense natural meadow carpet, ZERO abrupt bald-hill cutoff!)
 	if (GrassMeshes.Num() >= 1)
 	{
-		AddVariety(GrassMeshes[0], 34.0f, 11000, 17500, 1.15f, 1.85f, 0.72f, 1.15f); // Lush Continuous Emerald Meadow Carpet
+		AddVariety(GrassMeshes[0], 46.0f, 12000, 19000, 1.15f, 1.85f, 0.72f, 1.15f); // Lush Continuous Emerald Meadow Carpet
 	}
 	if (GrassMeshes.Num() >= 2)
 	{
-		AddVariety(GrassMeshes[1], 18.0f, 11000, 17500, 1.05f, 1.65f, 0.78f, 1.24f); // Golden Otago Snow-Tussock Plumes
+		AddVariety(GrassMeshes[1], 24.0f, 12000, 19000, 1.05f, 1.65f, 0.78f, 1.24f); // Golden Otago Snow-Tussock Plumes
 	}
 	for (int32 i = 2; i < GrassMeshes.Num(); ++i)
 	{
-		AddVariety(GrassMeshes[i], 10.0f, 8500, 14000, 0.95f, 1.45f, 0.75f, 1.15f);
+		AddVariety(GrassMeshes[i], 14.0f, 9500, 15000, 0.95f, 1.45f, 0.75f, 1.15f);
 	}
 
 	// Crisp white & gold alpine meadow wildflowers dotting the lush roadside verge
@@ -335,8 +335,8 @@ int32 UNZLandscapeBuilder::PopulateAlpineBiome(
 			++TotalPlaced;
 		}
 
-		// Lightweight distant filler conifer groves (hero & midground trees are real Quixel Megaplants!)
-		const int32 NumGroves = bHero ? 32 : 16;
+		// Legacy horizontal alpha-card conifers RETIRED in favor of 100% 3D Nanite Voxel Quixel Megaplants!
+		const int32 NumGroves = 0;
 		for (int32 g = 0; g < NumGroves && TreeHISMs.Num() > 0; ++g)
 		{
 			const float GAng = Rng.FRandRange(0.0f, TWO_PI);
@@ -403,14 +403,14 @@ int32 UNZLandscapeBuilder::PopulateAlpineBiome(
 		}
 	}
 
-	// 2. Lean Roadside Verge Meadow Ribbon (4.5m..14m — hugs gravel shoulder cleanly without clipping asphalt or killing FPS!)
-	for (int32 rIdx = 0; rIdx < RoadExclusionPointsCm.Num(); rIdx += 3)
+	// 2. Dense Roadside Verge Meadow Ribbon (4.45m..13.8m — eliminates bare mud strip beside roads while keeping tarmac 100% clear!)
+	for (int32 rIdx = 0; rIdx < RoadExclusionPointsCm.Num(); rIdx += 2)
 	{
 		const FVector& RP = RoadExclusionPointsCm[rIdx];
 		bool bNearScenic = false;
 		for (int32 cIdx = 0; cIdx < FocusCentersCm.Num(); ++cIdx)
 		{
-			const float MaxR = (cIdx <= 6) ? 165000.0f : 80000.0f;
+			const float MaxR = (cIdx <= 6) ? 175000.0f : 85000.0f;
 			if (FVector::DistSquared2D(RP, FocusCentersCm[cIdx]) < MaxR * MaxR)
 			{
 				bNearScenic = true;
@@ -419,14 +419,14 @@ int32 UNZLandscapeBuilder::PopulateAlpineBiome(
 		}
 		if (!bNearScenic) continue;
 
-		// Focused roadside verge carpet just outside the gravel shoulder (4.55m..13.5m -> ZERO tarmac clipping, 35+ FPS!)
-		for (int32 g = 0; g < 12 && GrassHISMs.Num() > 0; ++g)
+		// Dense emerald turf & wildflower ribbon right up to the gravel shoulder edge (4.45m..13.8m -> ZERO bare brown mud strips!)
+		for (int32 g = 0; g < 26 && GrassHISMs.Num() > 0; ++g)
 		{
 			const float Ang = Rng.FRandRange(0.0f, TWO_PI);
-			const float Off = (g < 6) ? Rng.FRandRange(455.0f, 720.0f) : Rng.FRandRange(700.0f, 1380.0f);
+			const float Off = (g < 14) ? Rng.FRandRange(445.0f, 760.0f) : Rng.FRandRange(740.0f, 1380.0f);
 			const float X = RP.X + FMath::Cos(Ang) * Off;
 			const float Y = RP.Y + FMath::Sin(Ang) * Off;
-			if (IsNearRoad(X, Y, 445.0f)) continue;
+			if (IsNearRoad(X, Y, 442.0f)) continue;
 
 			FVector Loc, Norm;
 			if (!TraceGround(X, Y, Loc, Norm)) continue;
@@ -496,8 +496,8 @@ int32 UNZLandscapeBuilder::PopulateAlpineBiome(
 		}
 	}
 
-	// 3. Map-Wide Distant Southern Alps Conifer Groves (Nanite-enabled, strictly clear of all roads & urban footprints!)
-	for (int32 g = 0; g < 420 && TreeHISMs.Num() > 0; ++g)
+	// 3. Legacy horizontal-card conifers RETIRED -> 100% 3D Nanite Voxel Quixel Megaplants handle all forests!
+	for (int32 g = 0; g < 0 && TreeHISMs.Num() > 0; ++g)
 	{
 		const float GX = Rng.FRandRange(-940000.0f, 820000.0f);
 		const float GY = Rng.FRandRange(-580000.0f, 580000.0f);
@@ -667,6 +667,65 @@ int32 UNZLandscapeBuilder::SpawnUrbanBuildingsHISM(
 #endif
 }
 
+int32 UNZLandscapeBuilder::SpawnPropsHISM(
+	UObject* WorldContextObject,
+	UStaticMesh* Mesh,
+	int32 OverrideMatSlot,
+	UMaterialInterface* OverrideMat,
+	const FString& GroupLabel,
+	const TArray<FTransform>& Transforms,
+	float MaxDrawDistanceCm,
+	bool bCastShadow,
+	bool bEnableCollision)
+{
+#if WITH_EDITOR
+	if (!WorldContextObject || !Mesh || Transforms.Num() == 0) return 0;
+	UWorld* World = WorldContextObject->GetWorld();
+	if (!World) return 0;
+
+	FActorSpawnParameters SP;
+	SP.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	AActor* Host = World->SpawnActor<AActor>(AActor::StaticClass(), FVector::ZeroVector, FRotator::ZeroRotator, SP);
+	if (!Host) return 0;
+	Host->SetActorLabel(GroupLabel);
+
+	USceneComponent* Root = NewObject<USceneComponent>(Host, TEXT("PropRoot"));
+	Root->SetMobility(EComponentMobility::Static);
+	Host->SetRootComponent(Root);
+	Host->AddInstanceComponent(Root);
+	Root->RegisterComponent();
+
+	UHierarchicalInstancedStaticMeshComponent* HISM = NewObject<UHierarchicalInstancedStaticMeshComponent>(Host, *GroupLabel);
+	HISM->SetMobility(EComponentMobility::Static);
+	HISM->SetStaticMesh(Mesh);
+	if (OverrideMat && OverrideMatSlot >= 0)
+	{
+		HISM->SetMaterial(OverrideMatSlot, OverrideMat);
+	}
+	HISM->SetCastShadow(bCastShadow);
+	HISM->bCastContactShadow = false;
+	HISM->bAffectDistanceFieldLighting = false;
+	if (bEnableCollision)
+	{
+		HISM->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
+		HISM->SetCollisionProfileName(TEXT("BlockAll"));
+	}
+	else
+	{
+		HISM->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	}
+	HISM->SetCullDistances(static_cast<int32>(MaxDrawDistanceCm * 0.8f), FMath::RoundToInt(MaxDrawDistanceCm));
+	HISM->AttachToComponent(Root, FAttachmentTransformRules::KeepRelativeTransform);
+	Host->AddInstanceComponent(HISM);
+	HISM->RegisterComponent();
+
+	HISM->AddInstances(Transforms, false, true);
+	return Transforms.Num();
+#else
+	return 0;
+#endif
+}
+
 int32 UNZLandscapeBuilder::PopulateMegaplantsBiome(
 	UObject* WorldContextObject,
 	const TArray<FVector>& FocusCentersCm,
@@ -769,21 +828,21 @@ int32 UNZLandscapeBuilder::PopulateMegaplantsBiome(
 		return Out;
 	};
 
-	TArray<UInstancedSkinnedMeshComponent*> Conifers   = MakeISMC(ConiferMeshes,   TEXT("MP_Conifer"),   260000, true);
-	TArray<UInstancedSkinnedMeshComponent*> Poplars    = MakeISMC(PoplarMeshes,    TEXT("MP_Poplar"),    240000, true);
-	TArray<UInstancedSkinnedMeshComponent*> Deciduous  = MakeISMC(DeciduousMeshes, TEXT("MP_Deciduous"), 180000, true);
-	TArray<UInstancedSkinnedMeshComponent*> Understory = MakeISMC(UnderstoryMeshes, TEXT("MP_Understory"), 36000, false);
+	TArray<UInstancedSkinnedMeshComponent*> Conifers   = MakeISMC(ConiferMeshes,   TEXT("MP_Conifer"),   520000, true);
+	TArray<UInstancedSkinnedMeshComponent*> Poplars    = MakeISMC(PoplarMeshes,    TEXT("MP_Poplar"),    380000, true);
+	TArray<UInstancedSkinnedMeshComponent*> Deciduous  = MakeISMC(DeciduousMeshes, TEXT("MP_Deciduous"), 260000, true);
+	TArray<UInstancedSkinnedMeshComponent*> Understory = MakeISMC(UnderstoryMeshes, TEXT("MP_Understory"), 42000, false);
 
 	FRandomStream Rng(458009);
 	int32 TotalPlaced = 0;
 
-	// 1. Hero Scenic & Urban Focus Centers: lush Quixel Megaplants Norway Spruce, Himalayan Cedar, Silver Birch & Rowan groves!
+	// 1. Hero Scenic & Urban Focus Centers: 100% 3D Nanite Voxel Quixel Megaplants (replaces ALL coarse alpha-card trees!)
 	for (int32 cIdx = 0; cIdx < FocusCentersCm.Num(); ++cIdx)
 	{
 		const FVector& Center = FocusCentersCm[cIdx];
 		const bool bHero = (cIdx <= 3);
 		const bool bUrban = (cIdx >= FocusCentersCm.Num() - 4);
-		const int32 NumGroves = bHero ? 95 : (bUrban ? 65 : 42);
+		const int32 NumGroves = bHero ? 135 : (bUrban ? 85 : 65);
 
 		for (int32 g = 0; g < NumGroves; ++g)
 		{

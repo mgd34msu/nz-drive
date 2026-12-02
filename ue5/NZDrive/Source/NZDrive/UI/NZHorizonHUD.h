@@ -4,6 +4,8 @@
 #include "GameFramework/HUD.h"
 #include "NZHorizonHUD.generated.h"
 
+class UTexture2D;
+
 struct FNZMiniRoad
 {
 	TArray<FVector2D> PointsCm;
@@ -23,4 +25,10 @@ public:
 private:
 	void LoadMiniMapRoads();
 	TArray<FNZMiniRoad> MiniRoads;
+
+	UPROPERTY()
+	TObjectPtr<UTexture2D> TachDialTex;
+
+	UPROPERTY()
+	TObjectPtr<UTexture2D> RadarDiscTex;
 };

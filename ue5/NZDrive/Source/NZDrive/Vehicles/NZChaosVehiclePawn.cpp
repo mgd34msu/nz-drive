@@ -125,13 +125,13 @@ ANZChaosVehiclePawn::ANZChaosVehiclePawn()
 	LeftHeadlight = SetupHeadlight(TEXT("LeftHeadlight"), -72.0f);
 	RightHeadlight = SetupHeadlight(TEXT("RightHeadlight"), 72.0f);
 
-	// Dynamic Ferrari Crimson LED Taillights / Brake Lights (cast glowing red reflection onto wet-gloss asphalt when braking!)
+	// Dynamic Ferrari Brake Lights (OFF when parked/cruising so ZERO orange spots bleed onto painted bumper; glow ONLY when braking!)
 	auto SetupBrakeLight = [this](const TCHAR* Name, float SideY)
 	{
 		UPointLightComponent* BL = CreateDefaultSubobject<UPointLightComponent>(Name);
 		BL->SetupAttachment(BodyVisualMesh);
 		BL->SetRelativeLocation(FVector(-232.0f, SideY, 74.0f));
-		BL->SetIntensity(350.0f);
+		BL->SetIntensity(0.0f);
 		BL->SetAttenuationRadius(135.0f);
 		BL->SetSourceRadius(6.0f);
 		BL->SetLightColor(FLinearColor(1.0f, 0.04f, 0.02f));
@@ -432,8 +432,8 @@ void ANZChaosVehiclePawn::Tick(float DeltaSeconds)
 		EngineAudio->UpdateTelemetry(GetEngineRPM(), RawThrottleInput, SpeedKph, SlipAngleDeg, WaterDepthCm, bHydro);
 	}
 
-	// Dynamic LED brake light intensity: crisp taillight lens glow -> blazing scarlet under braking (zero decklid wash!)
-	const float BrakeGlow = (RawBrakeInput > 0.05f || bHandbrakeHeld) ? 5800.0f : 350.0f;
+	// Dynamic LED brake light intensity: OFF when cruising/parked (ZERO orange bumper reflections!), blazing scarlet ONLY when braking!
+	const float BrakeGlow = (RawBrakeInput > 0.05f || bHandbrakeHeld) ? 4200.0f : 0.0f;
 	if (LeftBrakeLight) LeftBrakeLight->SetIntensity(BrakeGlow);
 	if (RightBrakeLight) RightBrakeLight->SetIntensity(BrakeGlow);
 

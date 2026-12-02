@@ -513,9 +513,8 @@ void ANZRoadSplineActor::BuildRoadFromPoints(const TArray<FVector>& WorldPointsC
 						}
 					}
 
-					// Authentic NZ weathered timber rural paddock fence strictly on open flat rural valleys,
-					// >= 30m from every junction & >= 3.6m clear of every road in the map!
-					if (FenceHISM && JuncDist > 3000.0f && CurveDot > 0.994f && LocW.Z > 33500.0f && LocW.Z < 48000.0f)
+					// Authentic NZ weathered timber rural paddock fence strictly on OPEN RURAL valleys (NEVER blocking town front yards!)
+					if (FenceHISM && !bIsUrban && JuncDist > 3000.0f && CurveDot > 0.994f && LocW.Z > 33500.0f && LocW.Z < 48000.0f)
 					{
 						const FVector FenceXY = LocW + RightW * ((HalfEdge + 340.0f) * Side);
 						const FVector NextLocW = RoadSpline->GetLocationAtDistanceAlongSpline(FMath::Min(TotalLen, Dist + PostStep), ESplineCoordinateSpace::World);

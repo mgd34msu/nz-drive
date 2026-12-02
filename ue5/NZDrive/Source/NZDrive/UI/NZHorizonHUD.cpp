@@ -4,64 +4,13 @@
 #include "Gameplay/NZHorizonGameMode.h"
 #include "Engine/Canvas.h"
 #include "Engine/Engine.h"
+#include "Engine/Texture2D.h"
 #include "CanvasItem.h"
 #include "Kismet/GameplayStatics.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
-
-static void DrawFilledDisc(UCanvas* Canvas, float CX, float CY, float Radius, int32 Segs, const FLinearColor& Color)
-{
-	if (!Canvas || !Canvas->Canvas || Radius <= 0.5f) return;
-	TArray<FCanvasUVTri> Tris;
-	Tris.Reserve(Segs);
-	const FVector2D Center(CX, CY);
-	for (int32 i = 0; i < Segs; ++i)
-	{
-		const float A0 = (2.0f * PI * i) / Segs;
-		const float A1 = (2.0f * PI * (i + 1)) / Segs;
-		FCanvasUVTri Tri;
-		Tri.V0_Pos = Center;
-		Tri.V1_Pos = FVector2D(CX + FMath::Cos(A0) * Radius, CY + FMath::Sin(A0) * Radius);
-		Tri.V2_Pos = FVector2D(CX + FMath::Cos(A1) * Radius, CY + FMath::Sin(A1) * Radius);
-		Tri.V0_UV = Tri.V1_UV = Tri.V2_UV = FVector2D(0.5f, 0.5f);
-		Tri.V0_Color = Tri.V1_Color = Tri.V2_Color = Color;
-		Tris.Add(Tri);
-	}
-	FCanvasTriangleItem Item(Tris, GWhiteTexture);
-	Item.BlendMode = SE_BLEND_Translucent;
-	Canvas->DrawItem(Item);
-}
-
-static void DrawFilledRingArc(UCanvas* Canvas, float CX, float CY, float InnerR, float OuterR, float StartDeg, float EndDeg, int32 Segs, const FLinearColor& Color)
-{
-	if (!Canvas || !Canvas->Canvas || Segs < 1 || FMath::Abs(EndDeg - StartDeg) < 0.01f) return;
-	TArray<FCanvasUVTri> Tris;
-	Tris.Reserve(Segs * 2);
-	for (int32 i = 0; i < Segs; ++i)
-	{
-		const float A0 = FMath::DegreesToRadians(FMath::Lerp(StartDeg, EndDeg, static_cast<float>(i) / Segs));
-		const float A1 = FMath::DegreesToRadians(FMath::Lerp(StartDeg, EndDeg, static_cast<float>(i + 1) / Segs));
-		const FVector2D I0(CX + FMath::Cos(A0) * InnerR, CY + FMath::Sin(A0) * InnerR);
-		const FVector2D O0(CX + FMath::Cos(A0) * OuterR, CY + FMath::Sin(A0) * OuterR);
-		const FVector2D I1(CX + FMath::Cos(A1) * InnerR, CY + FMath::Sin(A1) * InnerR);
-		const FVector2D O1(CX + FMath::Cos(A1) * OuterR, CY + FMath::Sin(A1) * OuterR);
-
-		FCanvasUVTri T1, T2;
-		T1.V0_Pos = I0; T1.V1_Pos = O0; T1.V2_Pos = O1;
-		T2.V0_Pos = I0; T2.V1_Pos = O1; T2.V2_Pos = I1;
-		T1.V0_UV = T1.V1_UV = T1.V2_UV = FVector2D(0.5f, 0.5f);
-		T2.V0_UV = T2.V1_UV = T2.V2_UV = FVector2D(0.5f, 0.5f);
-		T1.V0_Color = T1.V1_Color = T1.V2_Color = Color;
-		T2.V0_Color = T2.V1_Color = T2.V2_Color = Color;
-		Tris.Add(T1);
-		Tris.Add(T2);
-	}
-	FCanvasTriangleItem Item(Tris, GWhiteTexture);
-	Item.BlendMode = SE_BLEND_Translucent;
-	Canvas->DrawItem(Item);
-}
 
 static void DrawFilledQuad(UCanvas* Canvas, const FVector2D& P0, const FVector2D& P1, const FVector2D& P2, const FVector2D& P3, const FLinearColor& Color)
 {
@@ -93,6 +42,29 @@ static void DrawFilledTri(UCanvas* Canvas, const FVector2D& P0, const FVector2D&
 	Canvas->DrawItem(Item);
 }
 
+static void DrawFilledDisc(UCanvas* Canvas, float CX, float CY, float Radius, int32 Segs, const FLinearColor& Color)
+{
+	if (!Canvas || !Canvas->Canvas || Radius <= 0.5f) return;
+	TArray<FCanvasUVTri> Tris;
+	Tris.Reserve(Segs);
+	const FVector2D Center(CX, CY);
+	for (int32 i = 0; i < Segs; ++i)
+	{
+		const float A0 = (2.0f * PI * i) / Segs;
+		const float A1 = (2.0f * PI * (i + 1)) / Segs;
+		FCanvasUVTri Tri;
+		Tri.V0_Pos = Center;
+		Tri.V1_Pos = FVector2D(CX + FMath::Cos(A0) * Radius, CY + FMath::Sin(A0) * Radius);
+		Tri.V2_Pos = FVector2D(CX + FMath::Cos(A1) * Radius, CY + FMath::Sin(A1) * Radius);
+		Tri.V0_UV = Tri.V1_UV = Tri.V2_UV = FVector2D(0.5f, 0.5f);
+		Tri.V0_Color = Tri.V1_Color = Tri.V2_Color = Color;
+		Tris.Add(Tri);
+	}
+	FCanvasTriangleItem Item(Tris, GWhiteTexture);
+	Item.BlendMode = SE_BLEND_Translucent;
+	Canvas->DrawItem(Item);
+}
+
 static void DrawThickSegment(UCanvas* Canvas, const FVector2D& A, const FVector2D& B, float Width, const FLinearColor& Color)
 {
 	const FVector2D D = B - A;
@@ -102,10 +74,82 @@ static void DrawThickSegment(UCanvas* Canvas, const FVector2D& A, const FVector2
 	DrawFilledQuad(Canvas, A - N, A + N, B + N, B - N, Color);
 }
 
+// Bespoke italicized chamfered motorsport vector digit (Forza Horizon / GT7 LCD speedometer typography!)
+static void DrawMotorsportChar(UCanvas* Canvas, TCHAR Ch, float X, float Y, float W, float H, float T, float Slant, const FLinearColor& Col)
+{
+	auto SlantPt = [&](float ux, float uy) -> FVector2D
+	{
+		return FVector2D(X + ux * W + (1.0f - uy) * Slant, Y + uy * H);
+	};
+	auto SegH = [&](float uy, float x0, float x1)
+	{
+		const float ht = T * 0.5f / H;
+		DrawFilledQuad(Canvas, SlantPt(x0, uy - ht), SlantPt(x1, uy - ht), SlantPt(x1, uy + ht), SlantPt(x0, uy + ht), Col);
+	};
+	auto SegV = [&](float ux, float y0, float y1)
+	{
+		const float wt = T * 0.5f / W;
+		DrawFilledQuad(Canvas, SlantPt(ux - wt, y0), SlantPt(ux + wt, y0), SlantPt(ux + wt, y1), SlantPt(ux - wt, y1), Col);
+	};
+
+	// Standard 7-segment bitmask: bit0=top, bit1=topR, bit2=botR, bit3=bot, bit4=botL, bit5=topL, bit6=mid
+	uint8 Mask = 0;
+	switch (Ch)
+	{
+	case '0': Mask = 0b0111111; break;
+	case '1': Mask = 0b0000110; break;
+	case '2': Mask = 0b1011011; break;
+	case '3': Mask = 0b1001111; break;
+	case '4': Mask = 0b1100110; break;
+	case '5': Mask = 0b1101101; break;
+	case '6': Mask = 0b1111101; break;
+	case '7': Mask = 0b0000111; break;
+	case '8': Mask = 0b1111111; break;
+	case '9': Mask = 0b1101111; break;
+	case 'N':
+		SegV(0.10f, 0.06f, 0.94f);
+		SegV(0.90f, 0.06f, 0.94f);
+		DrawThickSegment(Canvas, SlantPt(0.12f, 0.10f), SlantPt(0.88f, 0.90f), T * 0.92f, Col);
+		return;
+	case 'R':
+		SegV(0.10f, 0.06f, 0.94f);
+		SegH(0.08f, 0.08f, 0.86f);
+		SegH(0.50f, 0.08f, 0.86f);
+		SegV(0.88f, 0.08f, 0.50f);
+		DrawThickSegment(Canvas, SlantPt(0.45f, 0.50f), SlantPt(0.90f, 0.92f), T * 0.95f, Col);
+		return;
+	default:
+		return;
+	}
+	const float G = 0.06f;
+	if (Mask & (1 << 0)) SegH(0.07f, 0.12f, 0.88f);
+	if (Mask & (1 << 1)) SegV(0.90f, 0.09f + G * 0.3f, 0.48f);
+	if (Mask & (1 << 2)) SegV(0.90f, 0.52f, 0.91f - G * 0.3f);
+	if (Mask & (1 << 3)) SegH(0.93f, 0.12f, 0.88f);
+	if (Mask & (1 << 4)) SegV(0.10f, 0.52f, 0.91f - G * 0.3f);
+	if (Mask & (1 << 5)) SegV(0.10f, 0.09f + G * 0.3f, 0.48f);
+	if (Mask & (1 << 6)) SegH(0.50f, 0.14f, 0.86f);
+}
+
+static void DrawMotorsportString(UCanvas* Canvas, const FString& Str, float CenterX, float TopY, float CharW, float CharH, float Thick, float Slant, const FLinearColor& Col)
+{
+	const float Gap = CharW * 0.28f;
+	const float TotalW = Str.Len() * CharW + FMath::Max(0, Str.Len() - 1) * Gap;
+	float CurX = CenterX - TotalW * 0.5f;
+	for (int32 i = 0; i < Str.Len(); ++i)
+	{
+		DrawMotorsportChar(Canvas, Str[i], CurX + 1.5f, TopY + 1.5f, CharW, CharH, Thick, Slant, FLinearColor(0.f, 0.f, 0.f, 0.55f));
+		DrawMotorsportChar(Canvas, Str[i], CurX, TopY, CharW, CharH, Thick, Slant, Col);
+		CurX += CharW + Gap;
+	}
+}
+
 void ANZHorizonHUD::BeginPlay()
 {
 	Super::BeginPlay();
 	LoadMiniMapRoads();
+	TachDialTex = LoadObject<UTexture2D>(nullptr, TEXT("/Game/Textures/HUD/T_HUD_TachDial.T_HUD_TachDial"));
+	RadarDiscTex = LoadObject<UTexture2D>(nullptr, TEXT("/Game/Textures/HUD/T_HUD_RadarDisc.T_HUD_RadarDisc"));
 }
 
 void ANZHorizonHUD::LoadMiniMapRoads()
@@ -130,7 +174,8 @@ void ANZHorizonHUD::LoadMiniMapRoads()
 		const TSharedPtr<FJsonObject> Obj = Val->AsObject();
 		if (!Obj.IsValid()) continue;
 		const FString Kind = Obj->GetStringField(TEXT("kind"));
-		if (Kind != TEXT("Highway") && Kind != TEXT("Secondary") && Kind != TEXT("Tertiary") && Kind != TEXT("Residential")) continue;
+		// Clean road hierarchy for radar (Highways + Secondary + Tertiary; avoids messy residential driveway clutter!)
+		if (Kind != TEXT("Highway") && Kind != TEXT("Secondary") && Kind != TEXT("Tertiary")) continue;
 
 		const TArray<TSharedPtr<FJsonValue>>* PtsJson = nullptr;
 		if (!Obj->TryGetArrayField(TEXT("points_cm"), PtsJson) || !PtsJson || PtsJson->Num() < 2) continue;
@@ -167,7 +212,6 @@ void ANZHorizonHUD::LoadMiniMapRoads()
 			MiniRoads.Add(MoveTemp(Road));
 		}
 	}
-	UE_LOG(LogTemp, Log, TEXT("[NZHorizonHUD] Loaded %d 1:1 GPS road ribbons for navigation radar!"), MiniRoads.Num());
 }
 
 void ANZHorizonHUD::DrawHUD()
@@ -177,10 +221,7 @@ void ANZHorizonHUD::DrawHUD()
 
 	ANZChaosVehiclePawn* Car = Cast<ANZChaosVehiclePawn>(GetOwningPawn());
 	ANZHorizonGameMode* GM = Cast<ANZHorizonGameMode>(UGameplayStatics::GetGameMode(this));
-	if (!Car || !GM) return;
-
-	// Hide HUD cleanly in pure Photo Mode or Showcase Close-Up cameras (modes 5-7)
-	if (GM->bPhotoModeActive) return;
+	if (!Car || !GM || GM->bPhotoModeActive) return;
 
 	UFont* Font = GEngine->GetLargeFont();
 	UFont* SmallFont = GEngine->GetSmallFont();
@@ -193,161 +234,90 @@ void ANZHorizonHUD::DrawHUD()
 	const float RPM = Car->GetEngineRPM();
 	const int32 Gear = Car->GetCurrentGear();
 
-	// 1. Sleek Top-Center Skill Chain Pill (ONLY while actively driving & chaining skills!)
-	if (GM->ChainPoints > 40.0f && SpeedKph > 20.0f)
+	// 1. Sleek Top-Center Skill Chain Pill (ONLY while actively driving & chaining!)
+	if (GM->ChainPoints > 40.0f && SpeedKph > 25.0f)
 	{
 		const FString ChainTxt = FString::Printf(TEXT("%s   %.0f  x%.1f"), *GM->ChainLabel, GM->ChainPoints, GM->ChainMultiplier);
 		float TW = 0.f, TH = 0.f;
-		GetTextSize(ChainTxt, TW, TH, Font, 1.05f * S);
+		GetTextSize(ChainTxt, TW, TH, Font, 1.0f * S);
 		const float CX = (W - TW) * 0.5f;
-		DrawRect(FLinearColor(0.03f, 0.04f, 0.06f, 0.68f), CX - 20.f * S, 32.f * S, TW + 40.f * S, TH + 14.f * S);
+		DrawRect(FLinearColor(0.03f, 0.04f, 0.06f, 0.66f), CX - 20.f * S, 32.f * S, TW + 40.f * S, TH + 14.f * S);
 		DrawRect(FLinearColor(0.96f, 0.72f, 0.14f, 0.95f), CX - 20.f * S, 32.f * S + TH + 12.f * S, TW + 40.f * S, 2.5f * S);
-		DrawText(ChainTxt, FLinearColor(0.98f, 0.96f, 0.90f, 1.0f), CX, 38.f * S, Font, 1.05f * S);
-	}
-	else if (GM->BannerTimer > 0.0f && GM->BannerTimer < 4.5f)
-	{
-		const float Alpha = FMath::Clamp(GM->BannerTimer, 0.0f, 1.0f);
-		float TW = 0.f, TH = 0.f;
-		GetTextSize(GM->BannerTitle, TW, TH, Font, 1.0f * S);
-		const float CX = (W - TW) * 0.5f;
-		DrawText(GM->BannerTitle, FLinearColor(0.f, 0.f, 0.f, 0.55f * Alpha), CX + 1.5f, 38.f * S + 1.5f, Font, 1.0f * S);
-		DrawText(GM->BannerTitle, FLinearColor(1.f, 1.f, 1.f, 0.95f * Alpha), CX, 38.f * S, Font, 1.0f * S);
+		DrawText(ChainTxt, FLinearColor(0.98f, 0.96f, 0.90f, 1.0f), CX, 38.f * S, Font, 1.0f * S);
 	}
 
 	// =================================================================================================
-	// 2. BOTTOM-RIGHT: MODERN SMOKED-GLASS AUTOMOTIVE TACHOMETER & DIGITAL TELEMETRY CLUSTER (FH5/GT7)
+	// 2. BOTTOM-RIGHT: BESPOKE 2X-SUPERSAMPLED FORZA / GT7 SEGMENTED LED TACHOMETER CLUSTER
 	// =================================================================================================
-	const float TachR = 88.f * S;
+	const float DialSize = 218.f * S;
 	const float TachX = W - 134.f * S;
-	const float TachY = H - 122.f * S;
-	const float StartDeg = 135.f;
-	const float SweepDeg = 250.f;
+	const float TachY = H - 126.f * S;
+	if (TachDialTex)
+	{
+		DrawTexture(TachDialTex, TachX - DialSize * 0.5f, TachY - DialSize * 0.5f, DialSize, DialSize, 0.f, 0.f, 1.f, 1.f, FLinearColor::White, BLEND_Translucent);
+	}
+	else
+	{
+		DrawFilledDisc(Canvas, TachX, TachY, DialSize * 0.45f, 48, FLinearColor(0.02f, 0.025f, 0.035f, 0.74f));
+	}
 
-	// Soft multi-layer dark smoked-glass backing disc + subtle satin bezel
-	DrawFilledDisc(Canvas, TachX, TachY, TachR + 10.f * S, 48, FLinearColor(0.01f, 0.015f, 0.022f, 0.28f));
-	DrawFilledDisc(Canvas, TachX, TachY, TachR + 4.f * S, 48, FLinearColor(0.025f, 0.030f, 0.040f, 0.72f));
-	DrawFilledRingArc(Canvas, TachX, TachY, TachR + 2.5f * S, TachR + 4.2f * S, 0.f, 360.f, 48, FLinearColor(0.85f, 0.88f, 0.92f, 0.26f));
-	// Inner dial recession ring
-	DrawFilledDisc(Canvas, TachX, TachY, TachR - 14.f * S, 44, FLinearColor(0.012f, 0.015f, 0.022f, 0.42f));
-
-	// Segmented track background arc + crimson redline band (82%-100% RPM)
-	const float TrackIn = TachR - 11.f * S;
-	const float TrackOut = TachR - 3.5f * S;
-	DrawFilledRingArc(Canvas, TachX, TachY, TrackIn, TrackOut, StartDeg, StartDeg + SweepDeg * 0.82f, 32, FLinearColor(0.28f, 0.31f, 0.36f, 0.42f));
-	DrawFilledRingArc(Canvas, TachX, TachY, TrackIn, TrackOut, StartDeg + SweepDeg * 0.82f, StartDeg + SweepDeg, 12, FLinearColor(0.88f, 0.12f, 0.14f, 0.78f));
-
-	// Live RPM illuminated sweep + tapered glowing needle
+	// Live illuminated segmented LED RPM bars matching T_HUD_TachDial's exact 36-segment track!
 	const float MaxRpm = FMath::Max(Spec.RedlineRPM, 1000.f);
 	const float RpmFrac = FMath::Clamp(RPM / MaxRpm, 0.0f, 1.0f);
-	const FLinearColor ActiveRpmCol = (RpmFrac > 0.84f)
-		? FLinearColor(1.0f, 0.18f, 0.18f, 0.98f)
-		: ((RpmFrac > 0.68f) ? FLinearColor(1.0f, 0.78f, 0.22f, 0.96f) : FLinearColor(0.96f, 0.98f, 1.0f, 0.94f));
-	if (RpmFrac > 0.01f)
+	const int32 TotalSegs = 36;
+	const int32 LitSegs = FMath::Clamp(FMath::RoundToInt(RpmFrac * TotalSegs), 1, TotalSegs);
+	const float StartDeg = 135.f;
+	const float SweepDeg = 250.f;
+	const float ScalePx = DialSize / 1024.0f;
+	const float SegIn = 368.0f * ScalePx;
+	const float SegOut = 412.0f * ScalePx;
+
+	for (int32 i = 0; i < LitSegs; ++i)
 	{
-		DrawFilledRingArc(Canvas, TachX, TachY, TrackIn, TrackOut, StartDeg, StartDeg + SweepDeg * RpmFrac, 30, ActiveRpmCol);
+		const float A0 = FMath::DegreesToRadians(StartDeg + SweepDeg * (i + 0.14f) / TotalSegs);
+		const float A1 = FMath::DegreesToRadians(StartDeg + SweepDeg * (i + 0.86f) / TotalSegs);
+		const float F = static_cast<float>(i) / TotalSegs;
+		const FLinearColor SegCol = (F >= 0.81f)
+			? FLinearColor(1.0f, 0.16f, 0.18f, 1.0f)
+			: ((F >= 0.68f) ? FLinearColor(1.0f, 0.78f, 0.18f, 0.98f) : FLinearColor(0.96f, 0.98f, 1.0f, 0.96f));
+		DrawFilledQuad(Canvas,
+			FVector2D(TachX + FMath::Cos(A0) * SegIn,  TachY + FMath::Sin(A0) * SegIn),
+			FVector2D(TachX + FMath::Cos(A0) * SegOut, TachY + FMath::Sin(A0) * SegOut),
+			FVector2D(TachX + FMath::Cos(A1) * SegOut, TachY + FMath::Sin(A1) * SegOut),
+			FVector2D(TachX + FMath::Cos(A1) * SegIn,  TachY + FMath::Sin(A1) * SegIn),
+			SegCol);
 	}
 
-	// Crisp radial RPM graduation ticks (major every 1k RPM, minor every 500 RPM)
-	const int32 MaxK = FMath::Clamp(FMath::RoundToInt(MaxRpm / 1000.f), 6, 10);
-	for (int32 t = 0; t <= MaxK * 2; ++t)
-	{
-		const bool bMajor = (t % 2 == 0);
-		const float Frac = static_cast<float>(t) / static_cast<float>(MaxK * 2);
-		const float Ang = FMath::DegreesToRadians(StartDeg + SweepDeg * Frac);
-		const float C = FMath::Cos(Ang), Sn = FMath::Sin(Ang);
-		const float R0 = bMajor ? (TrackIn - 7.f * S) : (TrackIn - 3.5f * S);
-		const float R1 = TrackOut + 0.5f * S;
-		const FLinearColor TickCol = (Frac >= 0.82f)
-			? FLinearColor(0.98f, 0.22f, 0.22f, bMajor ? 0.95f : 0.65f)
-			: FLinearColor(0.92f, 0.95f, 0.98f, bMajor ? 0.85f : 0.42f);
-		DrawThickSegment(Canvas, FVector2D(TachX + C * R0, TachY + Sn * R0), FVector2D(TachX + C * R1, TachY + Sn * R1), bMajor ? (2.2f * S) : (1.2f * S), TickCol);
-
-		// Crisp RPM numerals (0, 2, 4, 6, 8...) tucked neatly inside major even ticks
-		if (bMajor && ((t / 2) % 2 == 0 || (t / 2) == MaxK))
-		{
-			const FString NumStr = FString::FromInt(t / 2);
-			float NW = 0.f, NH = 0.f;
-			GetTextSize(NumStr, NW, NH, SmallFont, 0.82f * S);
-			const float RN = TrackIn - 16.f * S;
-			DrawText(NumStr, (Frac >= 0.82f) ? FLinearColor(1.f, 0.30f, 0.28f, 0.92f) : FLinearColor(0.78f, 0.82f, 0.88f, 0.82f),
-				TachX + C * RN - NW * 0.5f, TachY + Sn * RN - NH * 0.5f, SmallFont, 0.82f * S);
-		}
-	}
-
-	// Sleek tapered RPM pointer needle right on the outer track
-	{
-		const float NAng = FMath::DegreesToRadians(StartDeg + SweepDeg * RpmFrac);
-		const FVector2D NDir(FMath::Cos(NAng), FMath::Sin(NAng));
-		const FVector2D NPerp(-NDir.Y, NDir.X);
-		const FVector2D Tip = FVector2D(TachX, TachY) + NDir * (TrackOut + 2.f * S);
-		const FVector2D BaseL = FVector2D(TachX, TachY) + NDir * (TrackIn - 9.f * S) - NPerp * (2.6f * S);
-		const FVector2D BaseR = FVector2D(TachX, TachY) + NDir * (TrackIn - 9.f * S) + NPerp * (2.6f * S);
-		DrawFilledTri(Canvas, Tip, BaseL, BaseR, FLinearColor(1.0f, 0.22f, 0.20f, 0.98f));
-	}
-
-	// Bold centered digital speedometer readout
+	// Custom italic motorsport digital speed readout (crisp geometric digits — ZERO tiny UE5 default font!)
 	const FString SpdStr = FString::Printf(TEXT("%d"), FMath::RoundToInt(SpeedKph));
-	float SpdW = 0.f, SpdH = 0.f;
-	GetTextSize(SpdStr, SpdW, SpdH, Font, 2.35f * S);
-	DrawText(SpdStr, FLinearColor(0.f, 0.f, 0.f, 0.65f), TachX - SpdW * 0.5f + 2.f, TachY - 28.f * S + 2.f, Font, 2.35f * S);
-	DrawText(SpdStr, FLinearColor(0.98f, 0.99f, 1.0f, 1.0f), TachX - SpdW * 0.5f, TachY - 28.f * S, Font, 2.35f * S);
+	DrawMotorsportString(Canvas, SpdStr, TachX - 2.f * S, TachY - 26.f * S, 22.f * S, 36.f * S, 4.4f * S, 5.2f * S, FLinearColor(0.98f, 0.99f, 1.0f, 1.0f));
 
-	float UnitW = 0.f, UnitH = 0.f;
-	GetTextSize(TEXT("KM/H"), UnitW, UnitH, SmallFont, 0.85f * S);
-	DrawText(TEXT("KM/H"), FLinearColor(0.68f, 0.74f, 0.82f, 0.86f), TachX - UnitW * 0.5f, TachY + 21.f * S, SmallFont, 0.85f * S);
-
-	// Crisp dark-glass Gear Badge nestled cleanly at lower-right of the dial
-	const float GX = TachX + 52.f * S;
-	const float GY = TachY + 48.f * S;
-	const float GR = 20.f * S;
-	DrawFilledDisc(Canvas, GX, GY, GR + 2.f * S, 32, FLinearColor(0.015f, 0.02f, 0.03f, 0.88f));
-	const FLinearColor GearRingCol = (RpmFrac > 0.84f) ? FLinearColor(0.96f, 0.16f, 0.18f, 0.95f) : FLinearColor(0.88f, 0.92f, 0.96f, 0.72f);
-	DrawFilledRingArc(Canvas, GX, GY, GR - 2.2f * S, GR, 0.f, 360.f, 32, GearRingCol);
+	// Sleek glowing Gear Indicator Badge tucked cleanly into lower-right open quadrant of dial!
+	const float GX = TachX + 54.f * S;
+	const float GY = TachY + 52.f * S;
+	const float GR = 21.f * S;
+	DrawFilledDisc(Canvas, GX, GY, GR + 2.f * S, 32, FLinearColor(0.015f, 0.02f, 0.03f, 0.86f));
+	const FLinearColor GearCol = (RpmFrac > 0.84f) ? FLinearColor(1.0f, 0.22f, 0.22f, 1.0f) : FLinearColor(0.96f, 0.98f, 1.0f, 1.0f);
 	const FString GearStr = (Gear < 0) ? TEXT("R") : (Gear == 0 ? TEXT("N") : FString::FromInt(Gear));
-	float GW = 0.f, GH = 0.f;
-	GetTextSize(GearStr, GW, GH, Font, 1.15f * S);
-	DrawText(GearStr, FLinearColor::White, GX - GW * 0.5f, GY - GH * 0.5f, Font, 1.15f * S);
-
-	// Subtle compact assist indicator pills (ABS / TCS) cleanly tucked below dial — ZERO raw debug car-model strings!
-	const float PillY = TachY + 56.f * S;
-	const auto DrawAssistPill = [&](float PX, const TCHAR* Label, bool bActive)
-	{
-		const float PW = 30.f * S, PH = 15.f * S;
-		DrawRect(FLinearColor(0.02f, 0.025f, 0.035f, bActive ? 0.72f : 0.35f), PX, PillY, PW, PH);
-		float LW = 0.f, LH = 0.f;
-		GetTextSize(Label, LW, LH, SmallFont, 0.72f * S);
-		DrawText(Label, bActive ? FLinearColor(0.92f, 0.95f, 1.0f, 0.88f) : FLinearColor(0.45f, 0.48f, 0.52f, 0.45f),
-			PX + (PW - LW) * 0.5f, PillY + (PH - LH) * 0.5f, SmallFont, 0.72f * S);
-	};
-	DrawAssistPill(TachX - 34.f * S, TEXT("ABS"), Car->bABSEnabled);
-	DrawAssistPill(TachX + 0.f * S, TEXT("TCS"), Car->bTCSEnabled);
+	DrawMotorsportString(Canvas, GearStr, GX - 0.5f * S, GY - 10.f * S, 12.f * S, 20.f * S, 2.8f * S, 2.4f * S, GearCol);
 
 	// =================================================================================================
-	// 3. BOTTOM-LEFT: SLEEK AUTOMOTIVE NAVIGATION RADAR (DARK TRANSLUCENT FRAME + CRISP ROAD HIERARCHY)
+	// 3. BOTTOM-LEFT: BESPOKE CIRCULAR FROSTED-GLASS NAVIGATION RADAR (FORZA HORIZON 5 STYLE!)
 	// =================================================================================================
-	const float MapW = 196.f * S;
-	const float MapH = 148.f * S;
-	const float MapL = 36.f * S;
-	const float MapT = H - MapH - 36.f * S;
-	const float MapCX = MapL + MapW * 0.5f;
-	const float MapCY = MapT + MapH * 0.54f;
-	const float ViewRangeCm = 46000.0f;
-	const float CmToPx = (MapH * 0.48f) / ViewRangeCm;
+	const float RadarSize = 188.f * S;
+	const float MapX = 122.f * S;
+	const float MapY = H - 120.f * S;
+	const float MapR = RadarSize * 0.445f;
+	const float ViewRangeCm = 42000.0f;
+	const float CmToPx = (MapR - 6.0f * S) / ViewRangeCm;
 
-	// Outer subtle shadow & smoked slate-charcoal map backdrop
-	DrawRect(FLinearColor(0.01f, 0.014f, 0.020f, 0.34f), MapL - 4.f * S, MapT - 4.f * S, MapW + 8.f * S, MapH + 8.f * S);
-	DrawRect(FLinearColor(0.035f, 0.048f, 0.064f, 0.74f), MapL, MapT, MapW, MapH);
-
-	// Subtle dark topographic grid lines inside map frame
-	for (int32 gx = 1; gx <= 3; ++gx)
+	if (RadarDiscTex)
 	{
-		const float X = MapL + MapW * (gx / 4.0f);
-		DrawThickSegment(Canvas, FVector2D(X, MapT + 2.f), FVector2D(X, MapT + MapH - 2.f), 1.0f, FLinearColor(0.28f, 0.36f, 0.46f, 0.14f));
+		DrawTexture(RadarDiscTex, MapX - RadarSize * 0.5f, MapY - RadarSize * 0.5f, RadarSize, RadarSize, 0.f, 0.f, 1.f, 1.f, FLinearColor::White, BLEND_Translucent);
 	}
-	for (int32 gy = 1; gy <= 2; ++gy)
+	else
 	{
-		const float Y = MapT + MapH * (gy / 3.0f);
-		DrawThickSegment(Canvas, FVector2D(MapL + 2.f, Y), FVector2D(MapL + MapW - 2.f, Y), 1.0f, FLinearColor(0.28f, 0.36f, 0.46f, 0.14f));
+		DrawFilledDisc(Canvas, MapX, MapY, MapR, 48, FLinearColor(0.04f, 0.06f, 0.09f, 0.74f));
 	}
 
 	const FVector CarLoc = Car->GetActorLocation();
@@ -355,92 +325,79 @@ void ANZHorizonHUD::DrawHUD()
 	const FVector Fwd3 = Car->GetActorForwardVector();
 	const FVector2D Fwd2D = FVector2D(Fwd3.X, Fwd3.Y).GetSafeNormal();
 	const FVector2D Right2D(-Fwd2D.Y, Fwd2D.X);
-	const FBox2D ViewBox(CarXY - FVector2D(ViewRangeCm * 1.45f), CarXY + FVector2D(ViewRangeCm * 1.45f));
+	const FBox2D ViewBox(CarXY - FVector2D(ViewRangeCm * 1.25f), CarXY + FVector2D(ViewRangeCm * 1.25f));
+	const float ClipR = MapR - 5.5f * S;
 
 	auto WorldToMap = [&](const FVector2D& Pt) -> FVector2D
 	{
 		const FVector2D Delta = Pt - CarXY;
-		return FVector2D(MapCX + FVector2D::DotProduct(Delta, Right2D) * CmToPx,
-		                 MapCY - FVector2D::DotProduct(Delta, Fwd2D) * CmToPx);
+		return FVector2D(MapX + FVector2D::DotProduct(Delta, Right2D) * CmToPx,
+		                 MapY - FVector2D::DotProduct(Delta, Fwd2D) * CmToPx);
 	};
 
-	const float Pad = 4.f * S;
-	const float MinX = MapL + Pad, MaxX = MapL + MapW - Pad;
-	const float MinY = MapT + Pad, MaxY = MapT + MapH - Pad;
-
-	// Cohen-Sutherland-style segment clip to map rectangle
-	auto ClipSeg = [&](FVector2D& A, FVector2D& B) -> bool
+	// Exact line-circle clipping so roads terminate smoothly inside the circular frosted radar!
+	auto ClipToCircle = [&](FVector2D& A, FVector2D& B) -> bool
 	{
-		float t0 = 0.0f, t1 = 1.0f;
-		const float dx = B.X - A.X, dy = B.Y - A.Y;
-		auto ClipTest = [&](float p, float q) -> bool
-		{
-			if (FMath::Abs(p) < 1e-6f) return q >= 0.0f;
-			const float r = q / p;
-			if (p < 0.0f) { if (r > t1) return false; if (r > t0) t0 = r; }
-			else { if (r < t0) return false; if (r < t1) t1 = r; }
-			return true;
-		};
-		if (!ClipTest(-dx, A.X - MinX)) return false;
-		if (!ClipTest( dx, MaxX - A.X)) return false;
-		if (!ClipTest(-dy, A.Y - MinY)) return false;
-		if (!ClipTest( dy, MaxY - A.Y)) return false;
+		const FVector2D C(MapX, MapY);
+		const FVector2D DA = A - C;
+		const FVector2D D = B - A;
+		const float a = FVector2D::DotProduct(D, D);
+		if (a < 1e-4f) return DA.SizeSquared() <= ClipR * ClipR;
+		const float b = 2.0f * FVector2D::DotProduct(DA, D);
+		const float c = FVector2D::DotProduct(DA, DA) - ClipR * ClipR;
+		const float Disc = b * b - 4.0f * a * c;
+		if (Disc < 0.0f) return false;
+		const float Sq = FMath::Sqrt(Disc);
+		const float t0 = FMath::Clamp((-b - Sq) / (2.0f * a), 0.0f, 1.0f);
+		const float t1 = FMath::Clamp((-b + Sq) / (2.0f * a), 0.0f, 1.0f);
+		if (t1 <= t0 + 0.001f) return false;
 		const FVector2D OrigA = A;
-		A = OrigA + FVector2D(dx * t0, dy * t0);
-		B = OrigA + FVector2D(dx * t1, dy * t1);
+		A = OrigA + D * t0;
+		B = OrigA + D * t1;
 		return true;
 	};
 
-	// Pass 1: Dark road casing for clean cartographic depth
+	// Pass 1: Dark road casing for crisp contrast
 	for (const FNZMiniRoad& Road : MiniRoads)
 	{
 		if (!Road.Bounds.Intersect(ViewBox)) continue;
-		const float WCase = (Road.bIsHighway ? 6.5f : 4.2f) * S;
-		const FLinearColor CCol(0.015f, 0.022f, 0.032f, 0.85f);
+		const float WCase = (Road.bIsHighway ? 7.6f : 4.6f) * S;
+		const FLinearColor CCol(0.015f, 0.022f, 0.032f, 0.84f);
 		for (int32 i = 0; i + 1 < Road.PointsCm.Num(); ++i)
 		{
 			FVector2D A = WorldToMap(Road.PointsCm[i]);
 			FVector2D B = WorldToMap(Road.PointsCm[i + 1]);
-			if (ClipSeg(A, B)) DrawThickSegment(Canvas, A, B, WCase, CCol);
+			if (ClipToCircle(A, B)) DrawThickSegment(Canvas, A, B, WCase, CCol);
 		}
 	}
-	// Pass 2: Clean light-grey highway & muted side-street strokes
+	// Pass 2: Clean luminous highway & muted secondary ribbons
 	for (const FNZMiniRoad& Road : MiniRoads)
 	{
 		if (!Road.Bounds.Intersect(ViewBox)) continue;
-		const float WFill = (Road.bIsHighway ? 3.8f : 2.1f) * S;
+		const float WFill = (Road.bIsHighway ? 4.6f : 2.5f) * S;
 		const FLinearColor FCol = Road.bIsHighway
-			? FLinearColor(0.86f, 0.90f, 0.95f, 0.94f)
-			: FLinearColor(0.50f, 0.56f, 0.64f, 0.72f);
+			? FLinearColor(0.90f, 0.93f, 0.97f, 0.95f)
+			: FLinearColor(0.56f, 0.64f, 0.72f, 0.74f);
 		for (int32 i = 0; i + 1 < Road.PointsCm.Num(); ++i)
 		{
 			FVector2D A = WorldToMap(Road.PointsCm[i]);
 			FVector2D B = WorldToMap(Road.PointsCm[i + 1]);
-			if (ClipSeg(A, B)) DrawThickSegment(Canvas, A, B, WFill, FCol);
+			if (ClipToCircle(A, B)) DrawThickSegment(Canvas, A, B, WFill, FCol);
 		}
 	}
 
-	// Subtle forward view-cone wedge ahead of player cursor
-	DrawFilledTri(Canvas,
-		FVector2D(MapCX, MapCY),
-		FVector2D(MapCX - 22.f * S, MapCY - 38.f * S),
-		FVector2D(MapCX + 22.f * S, MapCY - 38.f * S),
-		FLinearColor(0.85f, 0.92f, 1.0f, 0.12f));
+	// Crisp shadowed directional player arrow at radar center
+	DrawFilledTri(Canvas, FVector2D(MapX, MapY - 12.f * S), FVector2D(MapX - 8.5f * S, MapY + 9.5f * S), FVector2D(MapX, MapY + 4.5f * S), FLinearColor(0.01f, 0.015f, 0.025f, 0.90f));
+	DrawFilledTri(Canvas, FVector2D(MapX, MapY - 12.f * S), FVector2D(MapX, MapY + 4.5f * S), FVector2D(MapX + 8.5f * S, MapY + 9.5f * S), FLinearColor(0.01f, 0.015f, 0.025f, 0.90f));
+	DrawFilledTri(Canvas, FVector2D(MapX, MapY - 9.5f * S), FVector2D(MapX - 6.2f * S, MapY + 7.2f * S), FVector2D(MapX, MapY + 3.2f * S), FLinearColor(0.98f, 0.99f, 1.0f, 1.0f));
+	DrawFilledTri(Canvas, FVector2D(MapX, MapY - 9.5f * S), FVector2D(MapX, MapY + 3.2f * S), FVector2D(MapX + 6.2f * S, MapY + 7.2f * S), FLinearColor(0.84f, 0.88f, 0.94f, 1.0f));
 
-	// Crisp filled automotive player arrow (dark outline + luminous white chevron — ZERO neon pink!)
-	DrawFilledTri(Canvas, FVector2D(MapCX, MapCY - 11.5f * S), FVector2D(MapCX - 8.5f * S, MapCY + 9.0f * S), FVector2D(MapCX, MapCY + 4.5f * S), FLinearColor(0.02f, 0.025f, 0.035f, 0.92f));
-	DrawFilledTri(Canvas, FVector2D(MapCX, MapCY - 11.5f * S), FVector2D(MapCX, MapCY + 4.5f * S), FVector2D(MapCX + 8.5f * S, MapCY + 9.0f * S), FLinearColor(0.02f, 0.025f, 0.035f, 0.92f));
-	DrawFilledTri(Canvas, FVector2D(MapCX, MapCY - 9.0f * S), FVector2D(MapCX - 6.5f * S, MapCY + 7.0f * S), FVector2D(MapCX, MapCY + 3.2f * S), FLinearColor(0.98f, 0.99f, 1.0f, 1.0f));
-	DrawFilledTri(Canvas, FVector2D(MapCX, MapCY - 9.0f * S), FVector2D(MapCX, MapCY + 3.2f * S), FVector2D(MapCX + 6.5f * S, MapCY + 7.0f * S), FLinearColor(0.84f, 0.88f, 0.94f, 1.0f));
-
-	// Thin crisp satin frame border around navigation radar
-	const FLinearColor FrameCol(0.88f, 0.92f, 0.96f, 0.42f);
-	DrawRect(FrameCol, MapL, MapT, MapW, 1.5f * S);
-	DrawRect(FrameCol, MapL, MapT + MapH - 1.5f * S, MapW, 1.5f * S);
-	DrawRect(FrameCol, MapL, MapT, 1.5f * S, MapH);
-	DrawRect(FrameCol, MapL + MapW - 1.5f * S, MapT, 1.5f * S, MapH);
-	// Subtle bright accent bar along bottom-left corner
-	DrawRect(FLinearColor(0.95f, 0.97f, 1.0f, 0.85f), MapL, MapT + MapH - 2.5f * S, 42.f * S, 2.5f * S);
+	// Sleek North compass pip rotating smoothly around radar perimeter
+	const float YawRad = FMath::DegreesToRadians(-Car->GetActorRotation().Yaw - 90.0f);
+	const float NX = MapX + FMath::Cos(YawRad) * (MapR - 2.0f * S);
+	const float NY = MapY + FMath::Sin(YawRad) * (MapR - 2.0f * S);
+	DrawFilledDisc(Canvas, NX, NY, 8.5f * S, 18, FLinearColor(0.06f, 0.08f, 0.12f, 0.92f));
+	DrawMotorsportChar(Canvas, 'N', NX - 3.6f * S, NY - 4.6f * S, 7.2f * S, 9.2f * S, 1.6f * S, 0.f, FLinearColor(0.96f, 0.28f, 0.26f, 1.0f));
 
 	// 4. Optional Interactive Garage (G) & Fast Travel (M) Overlays
 	if (GM->bGarageOpen)
