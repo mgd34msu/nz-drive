@@ -46,7 +46,7 @@ ANZChaosVehiclePawn::ANZChaosVehiclePawn()
 
 	BodyVisualMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("BodyVisualMesh"));
 	BodyVisualMesh->SetupAttachment(GetMesh(), FName("Root"));
-	BodyVisualMesh->SetRelativeLocation(FVector(0.0f, 0.0f, -10.0f)); // Planted low Ferrari stance — zero hovering over asphalt!
+	BodyVisualMesh->SetRelativeLocation(FVector(0.0f, 0.0f, -13.5f)); // Planted low-slung Ferrari 458 factory stance — tight wheel-arch fitment!
 	BodyVisualMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	BodyVisualMesh->SetCastShadow(true);
 	if (FallbackBodyMesh.Succeeded())
@@ -66,10 +66,11 @@ ANZChaosVehiclePawn::ANZChaosVehiclePawn()
 	GlassVisualMesh->SetVisibility(false);
 
 	// Exact 2011 Ferrari 458 Spider wheel hub positions in clean upright car-space (outer rim face = +Y)
-	WheelBaseLocations[0] = FVector( 132.5f, -83.5f, 35.6f); // FL
-	WheelBaseLocations[1] = FVector( 132.5f,  83.0f, 35.6f); // FR
-	WheelBaseLocations[2] = FVector(-132.5f, -82.2f, 35.5f); // BL
-	WheelBaseLocations[3] = FVector(-132.5f,  82.4f, 35.5f); // BR
+	// Exact CAD hub coordinates from 2011 Ferrari 458 Spider GLB (+10cm Z pre-compensation for resting Chaos suspension sag -> tight supercar arch fitment!)
+	WheelBaseLocations[0] = FVector( 115.5f, -84.2f, 45.8f); // FL
+	WheelBaseLocations[1] = FVector( 115.5f,  82.9f, 46.0f); // FR
+	WheelBaseLocations[2] = FVector(-149.5f, -82.1f, 45.8f); // BL
+	WheelBaseLocations[3] = FVector(-149.6f,  82.4f, 45.8f); // BR
 
 	auto MakeWheelVis = [&](const TCHAR* CompName, int32 Idx, bool bLeftSide) -> UStaticMeshComponent*
 	{
@@ -420,7 +421,7 @@ void ANZChaosVehiclePawn::Tick(float DeltaSeconds)
 			const bool bLeft = (i == 0 || i == 2);
 			WheelSpinDeg[i] = FMath::Fmod(WheelSpinDeg[i] + (bLeft ? RollDeltaDeg : -RollDeltaDeg), 360.0f);
 			const float SteerDeg = (i < 2) ? Move->Wheels[i]->GetSteerAngle() : 0.0f;
-			const float SuspZ = FMath::Clamp(Move->Wheels[i]->GetSuspensionOffset(), -12.0f, 12.0f);
+			const float SuspZ = FMath::Clamp(Move->Wheels[i]->GetSuspensionOffset(), -6.0f, 6.0f);
 			WheelComps[i]->SetRelativeLocation(WheelBaseLocations[i] + FVector(0.0f, 0.0f, SuspZ));
 			WheelComps[i]->SetRelativeRotation(FRotator(WheelSpinDeg[i], (bLeft ? 180.0f : 0.0f) + SteerDeg, 0.0f));
 		}

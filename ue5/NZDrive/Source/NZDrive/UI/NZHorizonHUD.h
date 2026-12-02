@@ -31,4 +31,7 @@ private:
 
 	UPROPERTY()
 	TObjectPtr<UTexture2D> RadarDiscTex;
+
+	UPROPERTY()
+	TObjectPtr<UTexture2D> WorldMapTex;
 };

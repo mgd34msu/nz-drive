@@ -296,7 +296,7 @@ void ANZRoadSplineActor::BuildRoadFromPoints(const TArray<FVector>& WorldPointsC
 	const float ExtraShoulder = (bIsClosedLoop || bIsOneWay || bIsUrban) ? 45.0f : 180.0f;
 	const float WidthScale = (RoadWidthCm + ExtraShoulder) / 100.0f;
 	const float CullDist = (RoadKind == TEXT("Highway")) ? 380000.0f : (RoadKind == TEXT("Secondary") ? 260000.0f : 150000.0f);
-	const bool bDoRails = bGenerateGuardrailsOnCurves && !bIsBridge && !bIsClosedLoop && GuardrailMesh && (RoadKind == TEXT("Highway") || RoadKind == TEXT("Secondary"));
+	const bool bDoRails = bGenerateGuardrailsOnCurves && !bIsBridge && !bIsClosedLoop && GuardrailMesh && (TotalLen > 6500.0f) && (RoadKind == TEXT("Highway") || RoadKind == TEXT("Secondary"));
 	const float HalfEdge = RoadWidthCm * 0.5f + 78.0f;
 
 	TArray<uint8> SideRailMask;
@@ -347,10 +347,10 @@ void ANZRoadSplineActor::BuildRoadFromPoints(const TArray<FVector>& WorldPointsC
 			SegMat = RoadNoPassMaterial;
 		}
 
-		// Authentic 15cm NZ concrete kerbs, dish gutters & 1.7m concrete footpaths on continuous urban streets inside towns!
+		// Authentic 15cm NZ concrete kerbs, dish gutters & 1.7m concrete footpaths continuously along urban streets inside towns!
 		const bool bSegInTown = IsInsideNZTown(SegMidW.X, SegMidW.Y);
 		const bool bUseUrbanKerb = !bIsBridge && !bIsClosedLoop && !bIsOneWay && UrbanRoadDeckMesh
-			&& (RoadKind != TEXT("Highway")) && (bIsUrban || bSegInTown) && (SegJuncDist > 1250.0f);
+			&& (RoadKind != TEXT("Highway")) && (bIsUrban || bSegInTown) && (SegJuncDist > 420.0f);
 		UStaticMesh* SegMesh = bUseUrbanKerb ? UrbanRoadDeckMesh.Get() : ActiveDeckMesh;
 
 		USplineMeshComponent* Seg = NewObject<USplineMeshComponent>(this);
@@ -383,8 +383,8 @@ void ANZRoadSplineActor::BuildRoadFromPoints(const TArray<FVector>& WorldPointsC
 		AddInstanceComponent(Seg);
 		Seg->RegisterComponent();
 
-		// Drop-off-only W-beam steel guardrails (NEVER in intersections, NEVER overlapping adjacent roads, NEVER on bridges!)
-		if (bDoRails && (NumSegs >= 4) && (i > 0 && i < NumSegs - 1))
+		// Drop-off-only W-beam steel guardrails (NEVER in intersections, NEVER stubby 1-segment bars, NEVER overlapping adjacent roads!)
+		if (bDoRails && (NumSegs >= 6) && (i > 0 && i < NumSegs - 1))
 		{
 			const float DMid = 0.5f * (D0 + D1);
 			const FVector MidW = RoadSpline->GetLocationAtDistanceAlongSpline(DMid, ESplineCoordinateSpace::World);

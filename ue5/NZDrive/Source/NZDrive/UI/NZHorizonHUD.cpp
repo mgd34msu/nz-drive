@@ -150,6 +150,7 @@ void ANZHorizonHUD::BeginPlay()
 	LoadMiniMapRoads();
 	TachDialTex = LoadObject<UTexture2D>(nullptr, TEXT("/Game/Textures/HUD/T_HUD_TachDial.T_HUD_TachDial"));
 	RadarDiscTex = LoadObject<UTexture2D>(nullptr, TEXT("/Game/Textures/HUD/T_HUD_RadarDisc.T_HUD_RadarDisc"));
+	WorldMapTex = LoadObject<UTexture2D>(nullptr, TEXT("/Game/Textures/HUD/T_HUD_WorldMap.T_HUD_WorldMap"));
 }
 
 void ANZHorizonHUD::LoadMiniMapRoads()
@@ -249,9 +250,9 @@ void ANZHorizonHUD::DrawHUD()
 	// =================================================================================================
 	// 2. BOTTOM-RIGHT: BESPOKE 2X-SUPERSAMPLED FORZA / GT7 SEGMENTED LED TACHOMETER CLUSTER
 	// =================================================================================================
-	const float DialSize = 218.f * S;
-	const float TachX = W - 134.f * S;
-	const float TachY = H - 126.f * S;
+	const float DialSize = 216.f * S;
+	const float TachX = W - 138.f * S;
+	const float TachY = H - 156.f * S;
 	if (TachDialTex)
 	{
 		DrawTexture(TachDialTex, TachX - DialSize * 0.5f, TachY - DialSize * 0.5f, DialSize, DialSize, 0.f, 0.f, 1.f, 1.f, FLinearColor::White, BLEND_Translucent);
@@ -301,103 +302,134 @@ void ANZHorizonHUD::DrawHUD()
 	const FString GearStr = (Gear < 0) ? TEXT("R") : (Gear == 0 ? TEXT("N") : FString::FromInt(Gear));
 	DrawMotorsportString(Canvas, GearStr, GX - 0.5f * S, GY - 10.f * S, 12.f * S, 20.f * S, 2.8f * S, 2.4f * S, GearCol);
 
-	// =================================================================================================
-	// 3. BOTTOM-LEFT: BESPOKE CIRCULAR FROSTED-GLASS NAVIGATION RADAR (FORZA HORIZON 5 STYLE!)
-	// =================================================================================================
-	const float RadarSize = 188.f * S;
-	const float MapX = 122.f * S;
-	const float MapY = H - 120.f * S;
-	const float MapR = RadarSize * 0.445f;
-	const float ViewRangeCm = 42000.0f;
-	const float CmToPx = (MapR - 6.0f * S) / ViewRangeCm;
+	// Forza Horizon 5 Car Class & Assist Telemetry Strip right beneath the Tachometer!
+	{
+		const float BarW = 214.f * S;
+		const float BarH = 26.f * S;
+		const float BarX = TachX - BarW * 0.5f;
+		const float BarY = TachY + DialSize * 0.485f + 4.f * S;
+		DrawRect(FLinearColor(0.03f, 0.038f, 0.052f, 0.86f), BarX, BarY, BarW, BarH);
+		// Crimson S1 Class Pill + White PI Box
+		DrawRect(FLinearColor(0.84f, 0.11f, 0.14f, 0.96f), BarX, BarY, 32.f * S, BarH);
+		DrawRect(FLinearColor(0.94f, 0.95f, 0.97f, 0.96f), BarX + 32.f * S, BarY, 38.f * S, BarH);
+		DrawText(TEXT("S1"), FLinearColor(1.f, 1.f, 1.f, 1.f), BarX + 7.f * S, BarY + 6.f * S, SmallFont, 0.95f * S);
+		DrawText(FString::Printf(TEXT("%d"), Spec.PIRating), FLinearColor(0.05f, 0.06f, 0.08f, 1.f), BarX + 37.f * S, BarY + 6.f * S, SmallFont, 0.95f * S);
+		DrawText(TEXT("ABS  TCS"), FLinearColor(0.76f, 0.84f, 0.92f, 0.92f), BarX + 144.f * S, BarY + 7.f * S, SmallFont, 0.82f * S);
+		DrawRect(FLinearColor(0.95f, 0.96f, 0.98f, 0.18f), BarX, BarY, BarW, 1.f * S);
+	}
 
-	if (RadarDiscTex)
-	{
-		DrawTexture(RadarDiscTex, MapX - RadarSize * 0.5f, MapY - RadarSize * 0.5f, RadarSize, RadarSize, 0.f, 0.f, 1.f, 1.f, FLinearColor::White, BLEND_Translucent);
-	}
-	else
-	{
-		DrawFilledDisc(Canvas, MapX, MapY, MapR, 48, FLinearColor(0.04f, 0.06f, 0.09f, 0.74f));
-	}
+	// =================================================================================================
+	// 3. BOTTOM-LEFT: FORZA HORIZON 5 CARTOGRAPHIC TOPOGRAPHIC GPS MINIMAP (LIVE HEADING-UP!)
+	// =================================================================================================
+	const float MapW = 276.f * S;
+	const float MapH = 166.f * S;
+	const float FootH = 28.f * S;
+	const float MapLeft = 34.f * S;
+	const float MapTop = H - 32.f * S - FootH - MapH;
+	const float MapCX = MapLeft + MapW * 0.5f;
+	const float MapCY = MapTop + MapH * 0.5f;
+
+	// Outer drop shadow & sleek 2px dark anodized bezel
+	DrawRect(FLinearColor(0.01f, 0.015f, 0.022f, 0.65f), MapLeft - 4.f * S, MapTop - 4.f * S, MapW + 8.f * S, MapH + FootH + 8.f * S);
+	DrawRect(FLinearColor(0.06f, 0.08f, 0.11f, 0.94f), MapLeft - 2.f * S, MapTop - 2.f * S, MapW + 4.f * S, MapH + FootH + 4.f * S);
 
 	const FVector CarLoc = Car->GetActorLocation();
 	const FVector2D CarXY(CarLoc.X, CarLoc.Y);
 	const FVector Fwd3 = Car->GetActorForwardVector();
 	const FVector2D Fwd2D = FVector2D(Fwd3.X, Fwd3.Y).GetSafeNormal();
 	const FVector2D Right2D(-Fwd2D.Y, Fwd2D.X);
-	const FBox2D ViewBox(CarXY - FVector2D(ViewRangeCm * 1.25f), CarXY + FVector2D(ViewRangeCm * 1.25f));
-	const float ClipR = MapR - 5.5f * S;
 
-	auto WorldToMap = [&](const FVector2D& Pt) -> FVector2D
+	// Map exact 1:1 world coordinates (18,893.85m x 12,245.14m centered at 0,0) into T_HUD_WorldMap UV [0..1]
+	if (WorldMapTex && WorldMapTex->GetResource())
 	{
-		const FVector2D Delta = Pt - CarXY;
-		return FVector2D(MapX + FVector2D::DotProduct(Delta, Right2D) * CmToPx,
-		                 MapY - FVector2D::DotProduct(Delta, Fwd2D) * CmToPx);
-	};
+		constexpr float WorldSpanX = 1889385.12f;
+		constexpr float WorldSpanY = 1224514.37f;
+		constexpr float HalfSpanX = WorldSpanX * 0.5f;
+		constexpr float HalfSpanY = WorldSpanY * 0.5f;
+		// Zoom radius: 920m horizontal span x 553m vertical span (crisp road/lake/building detail!)
+		const float HalfViewXCm = 52000.0f;
+		const float HalfViewYCm = HalfViewXCm * (MapH / MapW);
+		// Shift look-ahead slightly forward so player sees more road ahead (classic Forza Horizon GPS framing!)
+		const FVector2D ViewCenter = CarXY + Fwd2D * (HalfViewYCm * 0.16f);
 
-	// Exact line-circle clipping so roads terminate smoothly inside the circular frosted radar!
-	auto ClipToCircle = [&](FVector2D& A, FVector2D& B) -> bool
-	{
-		const FVector2D C(MapX, MapY);
-		const FVector2D DA = A - C;
-		const FVector2D D = B - A;
-		const float a = FVector2D::DotProduct(D, D);
-		if (a < 1e-4f) return DA.SizeSquared() <= ClipR * ClipR;
-		const float b = 2.0f * FVector2D::DotProduct(DA, D);
-		const float c = FVector2D::DotProduct(DA, DA) - ClipR * ClipR;
-		const float Disc = b * b - 4.0f * a * c;
-		if (Disc < 0.0f) return false;
-		const float Sq = FMath::Sqrt(Disc);
-		const float t0 = FMath::Clamp((-b - Sq) / (2.0f * a), 0.0f, 1.0f);
-		const float t1 = FMath::Clamp((-b + Sq) / (2.0f * a), 0.0f, 1.0f);
-		if (t1 <= t0 + 0.001f) return false;
-		const FVector2D OrigA = A;
-		A = OrigA + D * t0;
-		B = OrigA + D * t1;
-		return true;
-	};
-
-	// Pass 1: Dark road casing for crisp contrast
-	for (const FNZMiniRoad& Road : MiniRoads)
-	{
-		if (!Road.Bounds.Intersect(ViewBox)) continue;
-		const float WCase = (Road.bIsHighway ? 7.6f : 4.6f) * S;
-		const FLinearColor CCol(0.015f, 0.022f, 0.032f, 0.84f);
-		for (int32 i = 0; i + 1 < Road.PointsCm.Num(); ++i)
+		auto WorldToUV = [&](const FVector2D& WPt) -> FVector2D
 		{
-			FVector2D A = WorldToMap(Road.PointsCm[i]);
-			FVector2D B = WorldToMap(Road.PointsCm[i + 1]);
-			if (ClipToCircle(A, B)) DrawThickSegment(Canvas, A, B, WCase, CCol);
-		}
+			return FVector2D(
+				FMath::Clamp((WPt.X + HalfSpanX) / WorldSpanX, 0.0f, 1.0f),
+				FMath::Clamp((WPt.Y + HalfSpanY) / WorldSpanY, 0.0f, 1.0f));
+		};
+		const FVector2D WTL = ViewCenter - Right2D * HalfViewXCm + Fwd2D * HalfViewYCm;
+		const FVector2D WTR = ViewCenter + Right2D * HalfViewXCm + Fwd2D * HalfViewYCm;
+		const FVector2D WBR = ViewCenter + Right2D * HalfViewXCm - Fwd2D * HalfViewYCm;
+		const FVector2D WBL = ViewCenter - Right2D * HalfViewXCm - Fwd2D * HalfViewYCm;
+
+		TArray<FCanvasUVTri> MapTris;
+		MapTris.SetNum(2);
+		const FLinearColor MapTint(0.95f, 0.97f, 1.0f, 0.94f);
+		MapTris[0].V0_Pos = FVector2D(MapLeft, MapTop);
+		MapTris[0].V1_Pos = FVector2D(MapLeft + MapW, MapTop);
+		MapTris[0].V2_Pos = FVector2D(MapLeft + MapW, MapTop + MapH);
+		MapTris[0].V0_UV = WorldToUV(WTL); MapTris[0].V1_UV = WorldToUV(WTR); MapTris[0].V2_UV = WorldToUV(WBR);
+		MapTris[1].V0_Pos = FVector2D(MapLeft, MapTop);
+		MapTris[1].V1_Pos = FVector2D(MapLeft + MapW, MapTop + MapH);
+		MapTris[1].V2_Pos = FVector2D(MapLeft, MapTop + MapH);
+		MapTris[1].V0_UV = WorldToUV(WTL); MapTris[1].V1_UV = WorldToUV(WBR); MapTris[1].V2_UV = WorldToUV(WBL);
+		for (FCanvasUVTri& T : MapTris) { T.V0_Color = T.V1_Color = T.V2_Color = MapTint; }
+		FCanvasTriangleItem MapItem(MapTris, WorldMapTex->GetResource());
+		MapItem.BlendMode = SE_BLEND_Translucent;
+		Canvas->DrawItem(MapItem);
 	}
-	// Pass 2: Clean luminous highway & muted secondary ribbons
-	for (const FNZMiniRoad& Road : MiniRoads)
+	else
 	{
-		if (!Road.Bounds.Intersect(ViewBox)) continue;
-		const float WFill = (Road.bIsHighway ? 4.6f : 2.5f) * S;
-		const FLinearColor FCol = Road.bIsHighway
-			? FLinearColor(0.90f, 0.93f, 0.97f, 0.95f)
-			: FLinearColor(0.56f, 0.64f, 0.72f, 0.74f);
-		for (int32 i = 0; i + 1 < Road.PointsCm.Num(); ++i)
-		{
-			FVector2D A = WorldToMap(Road.PointsCm[i]);
-			FVector2D B = WorldToMap(Road.PointsCm[i + 1]);
-			if (ClipToCircle(A, B)) DrawThickSegment(Canvas, A, B, WFill, FCol);
-		}
+		DrawRect(FLinearColor(0.05f, 0.07f, 0.10f, 0.86f), MapLeft, MapTop, MapW, MapH);
 	}
 
-	// Crisp shadowed directional player arrow at radar center
-	DrawFilledTri(Canvas, FVector2D(MapX, MapY - 12.f * S), FVector2D(MapX - 8.5f * S, MapY + 9.5f * S), FVector2D(MapX, MapY + 4.5f * S), FLinearColor(0.01f, 0.015f, 0.025f, 0.90f));
-	DrawFilledTri(Canvas, FVector2D(MapX, MapY - 12.f * S), FVector2D(MapX, MapY + 4.5f * S), FVector2D(MapX + 8.5f * S, MapY + 9.5f * S), FLinearColor(0.01f, 0.015f, 0.025f, 0.90f));
-	DrawFilledTri(Canvas, FVector2D(MapX, MapY - 9.5f * S), FVector2D(MapX - 6.2f * S, MapY + 7.2f * S), FVector2D(MapX, MapY + 3.2f * S), FLinearColor(0.98f, 0.99f, 1.0f, 1.0f));
-	DrawFilledTri(Canvas, FVector2D(MapX, MapY - 9.5f * S), FVector2D(MapX, MapY + 3.2f * S), FVector2D(MapX + 6.2f * S, MapY + 7.2f * S), FLinearColor(0.84f, 0.88f, 0.94f, 1.0f));
+	// Crisp inner subtle top highlight & vignette bar
+	DrawRect(FLinearColor(0.92f, 0.96f, 1.0f, 0.22f), MapLeft, MapTop, MapW, 1.f * S);
 
-	// Sleek North compass pip rotating smoothly around radar perimeter
-	const float YawRad = FMath::DegreesToRadians(-Car->GetActorRotation().Yaw - 90.0f);
-	const float NX = MapX + FMath::Cos(YawRad) * (MapR - 2.0f * S);
-	const float NY = MapY + FMath::Sin(YawRad) * (MapR - 2.0f * S);
-	DrawFilledDisc(Canvas, NX, NY, 8.5f * S, 18, FLinearColor(0.06f, 0.08f, 0.12f, 0.92f));
-	DrawMotorsportChar(Canvas, 'N', NX - 3.6f * S, NY - 4.6f * S, 7.2f * S, 9.2f * S, 1.6f * S, 0.f, FLinearColor(0.96f, 0.28f, 0.26f, 1.0f));
+	// Player GPS chevron positioned cleanly slightly below center (look-ahead offset) with subtle glow
+	const float PlyX = MapCX;
+	const float PlyY = MapCY + MapH * 0.08f;
+	DrawFilledDisc(Canvas, PlyX, PlyY, 13.f * S, 24, FLinearColor(0.05f, 0.62f, 0.95f, 0.24f));
+	DrawFilledTri(Canvas, FVector2D(PlyX, PlyY - 11.5f * S), FVector2D(PlyX - 8.5f * S, PlyY + 8.5f * S), FVector2D(PlyX, PlyY + 4.0f * S), FLinearColor(0.01f, 0.015f, 0.025f, 0.92f));
+	DrawFilledTri(Canvas, FVector2D(PlyX, PlyY - 11.5f * S), FVector2D(PlyX, PlyY + 4.0f * S), FVector2D(PlyX + 8.5f * S, PlyY + 8.5f * S), FLinearColor(0.01f, 0.015f, 0.025f, 0.92f));
+	DrawFilledTri(Canvas, FVector2D(PlyX, PlyY - 9.0f * S), FVector2D(PlyX - 6.2f * S, PlyY + 6.4f * S), FVector2D(PlyX, PlyY + 2.8f * S), FLinearColor(1.0f, 0.98f, 0.96f, 1.0f));
+	DrawFilledTri(Canvas, FVector2D(PlyX, PlyY - 9.0f * S), FVector2D(PlyX, PlyY + 2.8f * S), FVector2D(PlyX + 6.2f * S, PlyY + 6.4f * S), FLinearColor(0.84f, 0.90f, 0.98f, 1.0f));
+
+	// Sleek North Compass Pill in top-right corner of GPS frame
+	{
+		const float CXN = MapLeft + MapW - 18.f * S;
+		const float CYN = MapTop + 18.f * S;
+		DrawFilledDisc(Canvas, CXN, CYN, 11.f * S, 20, FLinearColor(0.04f, 0.05f, 0.08f, 0.86f));
+		const float NorthRad = FMath::DegreesToRadians(-Car->GetActorRotation().Yaw - 90.0f);
+		DrawThickSegment(Canvas, FVector2D(CXN, CYN), FVector2D(CXN + FMath::Cos(NorthRad) * 8.f * S, CYN + FMath::Sin(NorthRad) * 8.f * S), 2.4f * S, FLinearColor(0.95f, 0.24f, 0.22f, 1.0f));
+		DrawText(TEXT("N"), FLinearColor(0.96f, 0.97f, 1.0f, 0.95f), CXN - 4.f * S, CYN - 6.f * S, SmallFont, 0.72f * S);
+	}
+
+	// Bottom GPS Region / Highway Footer Strip + Real NZ Speed Limit Badge
+	{
+		const float FootY = MapTop + MapH;
+		DrawRect(FLinearColor(0.03f, 0.04f, 0.06f, 0.92f), MapLeft, FootY, MapW, FootH);
+		DrawRect(FLinearColor(0.95f, 0.74f, 0.20f, 0.90f), MapLeft, FootY, 3.5f * S, FootH);
+		FString RegionName = TEXT("WAKATIPU BASIN  ·  SH6");
+		int32 LimitKph = 100;
+		if (FVector2D::Distance(CarXY, FVector2D(-845000.f, 425000.f)) < 115000.f) { RegionName = TEXT("QUEENSTOWN CBD"); LimitKph = 50; }
+		else if (FVector2D::Distance(CarXY, FVector2D(522000.f, -552000.f)) < 95000.f) { RegionName = TEXT("ARROWTOWN VILLAGE"); LimitKph = 50; }
+		else if (FVector2D::Distance(CarXY, FVector2D(-304000.f, 400000.f)) < 38000.f) { RegionName = TEXT("KAWARAU FALLS BRIDGE"); LimitKph = 70; }
+		else if (FVector2D::Distance(CarXY, FVector2D(-295000.f, 255000.f)) < 85000.f) { RegionName = TEXT("FRANKTON  ·  SH6A"); LimitKph = 60; }
+		else if (FVector2D::Distance(CarXY, FVector2D(656000.f, -127000.f)) < 120000.f) { RegionName = TEXT("CROWN RANGE RD"); LimitKph = 100; }
+		else if (CarXY.X < -420000.f && CarXY.Y > 250000.f) { RegionName = TEXT("FRANKTON RD  ·  LAKE WAKATIPU"); LimitKph = 80; }
+		DrawText(RegionName, FLinearColor(0.92f, 0.95f, 0.98f, 0.96f), MapLeft + 11.f * S, FootY + 7.f * S, SmallFont, 0.84f * S);
+
+		// Authentic Red-Ring NZ Speed Limit Sign on right end of footer
+		const float SLX = MapLeft + MapW - 15.f * S;
+		const float SLY = FootY + FootH * 0.5f;
+		DrawFilledDisc(Canvas, SLX, SLY, 11.2f * S, 24, FLinearColor(0.86f, 0.10f, 0.12f, 1.0f));
+		DrawFilledDisc(Canvas, SLX, SLY, 8.6f * S, 24, FLinearColor(0.96f, 0.97f, 0.98f, 1.0f));
+		const FString LimStr = FString::FromInt(LimitKph);
+		const float OffX = (LimitKph >= 100) ? 7.8f : 5.4f;
+		DrawText(LimStr, FLinearColor(0.05f, 0.06f, 0.08f, 1.0f), SLX - OffX * S, SLY - 5.8f * S, SmallFont, 0.72f * S);
+	}
 
 	// 4. Optional Interactive Garage (G) & Fast Travel (M) Overlays
 	if (GM->bGarageOpen)

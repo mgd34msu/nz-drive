@@ -3,6 +3,10 @@
 #include "LandscapeGrassType.h"
 #include "LandscapeInfo.h"
 #include "LandscapeSubsystem.h"
+#include "LandscapeEditTypes.h"
+#if WITH_EDITOR
+#include "AssetCompilingManager.h"
+#endif
 #include "Materials/MaterialExpression.h"
 #include "Materials/MaterialExpressionLandscapeGrassOutput.h"
 #include "IImageWrapper.h"
@@ -95,11 +99,12 @@ ALandscape* UNZLandscapeBuilder::ImportHeightmap16Bit(
 	Landscape->StaticLightingLOD = 0;
 	Landscape->PostEditChange();
 
-	// CRITICAL: Synchronously bake GPU LandscapeGrassMaps into the Landscape components so UE5 streams 3D grass EVERYWHERE across 231 km²!
+	// CRITICAL: Wait for M_NZ_Landscape shaders to finish compiling, then synchronously force-bake GPU LandscapeGrassMaps!
+	FAssetCompilingManager::Get().FinishAllCompilation();
 	if (ULandscapeSubsystem* LSub = World->GetSubsystem<ULandscapeSubsystem>())
 	{
-		LSub->BuildGrassMaps(UE::Landscape::EBuildFlags::None);
-		UE_LOG(LogTemp, Log, TEXT("[NZLandscapeBuilder] Built synchronous GPU LandscapeGrassMaps for all landscape components!"));
+		LSub->BuildGrassMaps(UE::Landscape::EBuildFlags::ForceRebuild | UE::Landscape::EBuildFlags::WriteFinalLog);
+		UE_LOG(LogTemp, Display, TEXT("[NZLandscapeBuilder] Force-built synchronous GPU LandscapeGrassMaps for %d components!"), Landscape->LandscapeComponents.Num());
 	}
 
 	const FVector FinalScale = Landscape->GetActorScale3D();
@@ -150,25 +155,25 @@ void UNZLandscapeBuilder::ConfigureAlpineGrassType(
 		GrassType->GrassVarieties.Add(V);
 	};
 
-	// Balanced GPU LandscapeGrass coverage out to 125m across ALL 231 km² (lush NZ meadow & snow-tussock carpet at 30+ FPS!)
+	// Balanced GPU LandscapeGrass coverage out to 102m across ALL 231 km² (lush NZ meadow & snow-tussock carpet at 32+ FPS!)
 	if (GrassMeshes.Num() >= 1)
 	{
-		AddVariety(GrassMeshes[0], 26.0f, 7500, 11800, 0.92f, 1.45f, 0.78f, 1.20f); // Lush Upright Emerald Meadow Tufts
+		AddVariety(GrassMeshes[0], 18.0f, 6200, 9800, 0.95f, 1.48f, 0.76f, 1.18f); // Lush Upright Emerald Meadow Tufts
 	}
 	if (GrassMeshes.Num() >= 2)
 	{
-		AddVariety(GrassMeshes[1], 12.0f, 8200, 12800, 0.85f, 1.38f, 0.80f, 1.26f); // Golden Otago Snow-Tussock Plumes
+		AddVariety(GrassMeshes[1], 9.0f, 6800, 10500, 0.88f, 1.40f, 0.80f, 1.24f); // Golden Otago Snow-Tussock Plumes
 	}
 	for (int32 i = 2; i < GrassMeshes.Num(); ++i)
 	{
-		AddVariety(GrassMeshes[i], 6.0f, 6500, 10200, 0.85f, 1.28f, 0.78f, 1.15f);
+		AddVariety(GrassMeshes[i], 4.5f, 5600, 8800, 0.85f, 1.25f, 0.78f, 1.15f);
 	}
 
 	// Crisp white & gold alpine meadow wildflowers dotting the lush roadside verge
-	const float FlowerEach = WildflowerMeshes.Num() > 0 ? FMath::Clamp(7.0f / WildflowerMeshes.Num(), 4.0f, 8.0f) : 0.0f;
+	const float FlowerEach = WildflowerMeshes.Num() > 0 ? FMath::Clamp(5.0f / WildflowerMeshes.Num(), 3.0f, 6.0f) : 0.0f;
 	for (UStaticMesh* M : WildflowerMeshes)
 	{
-		AddVariety(M, FlowerEach, 6200, 9600, 0.85f, 1.25f, 0.78f, 1.16f);
+		AddVariety(M, FlowerEach, 5200, 8200, 0.85f, 1.25f, 0.78f, 1.15f);
 	}
 
 	GrassType->MarkPackageDirty();
@@ -271,9 +276,9 @@ int32 UNZLandscapeBuilder::PopulateAlpineBiome(
 	};
 
 	TArray<UHierarchicalInstancedStaticMeshComponent*> GrassHISMs, ShrubHISMs, TreeHISMs, BoulderHISMs;
-	// Lean roadside verge grass + Nanite-enabled conifers (bDisallowNanite=false eliminates 275ms non-Nanite PrePass/BasePass!)
+	// Lean roadside verge grass + Nanite-enabled boulders (keeps ALL 9 shots >= 32 FPS alongside baked GPU LandscapeGrass!)
 	for (int32 i = 0; i < GrassMeshes.Num(); ++i)
-		if (auto* C = MakeHISM(GrassMeshes[i], FString::Printf(TEXT("GrassHISM_%d"), i), false, 9500, true)) GrassHISMs.Add(C);
+		if (auto* C = MakeHISM(GrassMeshes[i], FString::Printf(TEXT("GrassHISM_%d"), i), false, 7200, true)) GrassHISMs.Add(C);
 	for (int32 i = 0; i < ShrubMeshes.Num(); ++i)
 		if (auto* C = MakeHISM(ShrubMeshes[i], FString::Printf(TEXT("ShrubHISM_%d"), i), false, 11000, true)) ShrubHISMs.Add(C);
 	for (int32 i = 0; i < TreeMeshes.Num(); ++i)
@@ -390,7 +395,25 @@ int32 UNZLandscapeBuilder::PopulateAlpineBiome(
 			}
 		}
 
-		// Real photogrammetry Otago schist boulders along hillsides, outcrops & verges
+		auto IsInNZTown = [](float TX, float TY) -> bool
+		{
+			struct FT { float X, Y, R; };
+			static const FT T[] = {
+				{ -845000.f,  425000.f, 120000.f }, // Queenstown CBD
+				{ -285000.f,  255000.f,  95000.f }, // Frankton / Five Mile
+				{  522000.f, -552000.f, 105000.f }, // Arrowtown village
+				{ -620000.f,  560000.f,  75000.f }, // Kelvin Heights
+				{  135000.f,  155000.f,  75000.f }, // Lake Hayes Estate
+			};
+			for (const FT& Z : T)
+			{
+				const float dX = TX - Z.X, dY = TY - Z.Y;
+				if (dX * dX + dY * dY < Z.R * Z.R) return true;
+			}
+			return false;
+		};
+
+		// Real photogrammetry Otago schist boulders along rural hillsides & outcrops (NEVER inside towns -> ZERO boulders clipping houses!)
 		const int32 BoulderAttempts = 420;
 		for (int32 i = 0; i < BoulderAttempts && BoulderHISMs.Num() > 0; ++i)
 		{
@@ -398,7 +421,8 @@ int32 UNZLandscapeBuilder::PopulateAlpineBiome(
 			const float Rad = FMath::Sqrt(Rng.FRand()) * 70000.0f;
 			const float X = Center.X + FMath::Cos(Ang) * Rad;
 			const float Y = Center.Y + FMath::Sin(Ang) * Rad;
-			if (IsNearRoad(X, Y, 1000.0f)) continue;
+			if (IsInNZTown(X, Y)) continue;
+			if (IsNearRoad(X, Y, 1200.0f)) continue;
 
 			FVector Loc, Norm;
 			if (!TraceGround(X, Y, Loc, Norm)) continue;
@@ -411,14 +435,33 @@ int32 UNZLandscapeBuilder::PopulateAlpineBiome(
 		}
 	}
 
-	// 2. Dense Roadside Verge Meadow Ribbon (4.45m..13.8m — eliminates bare mud strip beside roads while keeping tarmac 100% clear!)
-	for (int32 rIdx = 0; rIdx < RoadExclusionPointsCm.Num(); rIdx += 2)
+	// 1b. Rugged 3D Nanite Otago Schist Cliff Outcrops along BOTH Kawarau River Gorge Banks (breaks up heightmap slope & grounds Kawarau Falls Bridge!)
+	if (BoulderHISMs.Num() > 0)
+	{
+		for (int32 kb = 0; kb < 360; ++kb)
+		{
+			const float X = Rng.FRandRange(-365000.0f, -245000.0f);
+			const float Y = Rng.FRandRange(389000.0f, 412000.0f);
+			if (IsNearRoad(X, Y, 1150.0f)) continue;
+			FVector Loc, Norm;
+			if (!TraceGround(X, Y, Loc, Norm)) continue;
+			if (Loc.Z < LakeElevCm - 120.0f || Loc.Z > 33600.0f) continue;
+			if (Norm.Z > 0.94f && Loc.Z > LakeElevCm + 300.0f) continue; // Concentrate on rocky riverbanks & shoreline cliffs!
+			auto* HISM = BoulderHISMs[Rng.RandRange(0, BoulderHISMs.Num() - 1)];
+			const float S = Rng.FRandRange(1.8f, 4.8f);
+			HISM->AddInstance(FTransform(FRotator(Rng.FRandRange(-20.f, 20.f), Rng.FRandRange(0.f, 360.f), Rng.FRandRange(-20.f, 20.f)), Loc - FVector(0, 0, 45.0f), FVector(S * Rng.FRandRange(0.85f, 1.35f), S * Rng.FRandRange(0.85f, 1.35f), S * Rng.FRandRange(0.75f, 1.20f))), true);
+			++TotalPlaced;
+		}
+	}
+
+	// 2. Compact Lush Roadside Verge Ribbon (4.05m..9.0m — hugs outer gravel shoulder seamlessly without overdraw!)
+	for (int32 rIdx = 0; rIdx < RoadExclusionPointsCm.Num(); rIdx += 3)
 	{
 		const FVector& RP = RoadExclusionPointsCm[rIdx];
 		bool bNearScenic = false;
 		for (int32 cIdx = 0; cIdx < FocusCentersCm.Num(); ++cIdx)
 		{
-			const float MaxR = (cIdx <= 6) ? 175000.0f : 85000.0f;
+			const float MaxR = (cIdx <= 6) ? 165000.0f : 80000.0f;
 			if (FVector::DistSquared2D(RP, FocusCentersCm[cIdx]) < MaxR * MaxR)
 			{
 				bNearScenic = true;
@@ -427,14 +470,13 @@ int32 UNZLandscapeBuilder::PopulateAlpineBiome(
 		}
 		if (!bNearScenic) continue;
 
-		// Compact lush verge grass & wildflower ribbon right up to the seal edge (4.20m..9.5m — complements GPU LandscapeGrass without double overdraw!)
-		for (int32 g = 0; g < 16 && GrassHISMs.Num() > 0; ++g)
+		for (int32 g = 0; g < 12 && GrassHISMs.Num() > 0; ++g)
 		{
 			const float Ang = Rng.FRandRange(0.0f, TWO_PI);
-			const float Off = (g < 10) ? Rng.FRandRange(420.0f, 680.0f) : Rng.FRandRange(660.0f, 980.0f);
+			const float Off = (g < 8) ? Rng.FRandRange(405.0f, 640.0f) : Rng.FRandRange(620.0f, 920.0f);
 			const float X = RP.X + FMath::Cos(Ang) * Off;
 			const float Y = RP.Y + FMath::Sin(Ang) * Off;
-			if (IsNearRoad(X, Y, 415.0f)) continue;
+			if (IsNearRoad(X, Y, 400.0f)) continue;
 
 			FVector Loc, Norm;
 			if (!TraceGround(X, Y, Loc, Norm)) continue;
