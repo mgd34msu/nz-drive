@@ -781,12 +781,12 @@ def main():
             val = int(round(32768.0 + (zf - orig_z) * (128.0 / sz)))
             out_u16[py][px] = max(0, min(65535, val))
 
-            # Grass mask: 255 on open dry meadow, 0 on roads/aprons (< 13.0m -> ZERO grass blades poking over white edge lines!), lakes, or alpine peaks (> 1180m)
+            # Grass mask: 255 on open dry meadow, 0 ONLY tightly on asphalt carriageway (< 6.2m from centerline -> grass & verges kiss road shoulder cleanly!), ramping 6.2m..9.5m!
             d_road = math.sqrt(road_dist_sq[py][px])
-            if d_road < 1300.0 or zf < lake_z + 90.0 or zf > 118000.0:
+            if d_road < 620.0 or zf < lake_z + 90.0 or zf > 118000.0:
                 road_mask[py][px] = 0
-            elif d_road < 1550.0:
-                road_mask[py][px] = int(round(255.0 * (d_road - 1300.0) / 250.0))
+            elif d_road < 950.0:
+                road_mask[py][px] = int(round(255.0 * (d_road - 620.0) / 330.0))
             else:
                 road_mask[py][px] = 255
 
@@ -923,7 +923,7 @@ def main():
                             "kind": "GORE_CHEVRON",
                             "x": round(cx_g, 1), "y": round(cy_g, 1), "z": round(cz_g, 1),
                             "yaw_deg": round(math.degrees(math.atan2(by, bx)), 1),
-                            "scale_x": 0.86, "scale_y": 0.78,
+                            "scale_x": 0.58, "scale_y": 0.52,
                         })
 
     # 6c. Real-World OSM STOP Limit Bars & Pedestrian Zebra Crossings!

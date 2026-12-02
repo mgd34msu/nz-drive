@@ -22,6 +22,7 @@ MANIFEST = os.path.join(NZDATA, "map_manifest.json")
 ROADS_ENG = os.path.join(NZDATA, "roads_engineered.json")
 OSM_ENV = "/home/buzzkill/Projects/nz-drive/data/cache/osm/queenstown_env.json"
 HEIGHT_PNG = os.path.join(NZDATA, "Queenstown_Height_16bit.png")
+CATALOG_JSON = os.path.join(NZDATA, "arch_prefabs_catalog.json")
 OUT_HISM = os.path.join(NZDATA, "urban_buildings_hism.json")
 
 EARTH_R = 6_378_137.0
@@ -37,17 +38,13 @@ URBAN_ZONES = [
     ("Arrowtown",         -44.9415, 168.8355,  950.0, "heritage"),
 ]
 
-# True physical dimensions (length_x_cm, width_y_cm, bounding_radius_cm) of each of our 8 hero 3D prefabs
-PREFABS = {
-    "SM_NZArch_AlpineChalet_A":    (1320.0,  960.0,  860.0),
-    "SM_NZArch_AlpineVilla_B":     (1500.0, 1060.0,  960.0),
-    "SM_NZArch_CharredModern_C":   (1400.0,  900.0,  870.0),
-    "SM_NZArch_OtagoCottage_D":    (1120.0,  840.0,  760.0),
-    "SM_NZArch_Townhouse_E":       ( 940.0,  800.0,  660.0),
-    "SM_NZArch_CommercialPlaza_A": (2200.0, 1300.0, 1340.0),
-    "SM_NZArch_RetailPavilion_B":  (2800.0, 1500.0, 1660.0),
-    "SM_NZArch_AlpineHotel_C":     (2400.0, 1240.0, 1420.0),
-}
+# Load all 50 generated Nanite 3D architectural prefabs dynamically from arch_prefabs_catalog.json!
+with open(CATALOG_JSON) as _cf:
+    _CATALOG = json.load(_cf)
+PREFABS = {c["name"]: (c["length_cm"], c["width_cm"], c["radius_cm"]) for c in _CATALOG}
+BY_CAT = {}
+for _c in _CATALOG:
+    BY_CAT.setdefault(_c["category"], []).append(_c["name"])
 
 
 def read_png_16(path):
@@ -289,36 +286,40 @@ def main():
         area_m2 = c["area_m2"]
         bhash = (c["id"] * 2654435761) & 0xFFFFFFFF
 
+        is_ind = btype in ("industrial", "warehouse", "hangar")
         is_comm = (
-            btype in ("retail", "commercial", "supermarket", "office", "public", "civic", "school", "warehouse", "industrial")
+            btype in ("retail", "commercial", "supermarket", "office", "public", "civic", "school")
             or "shop" in tags or "amenity" in tags
-            or (ztype == "commercial" and area_m2 > 260.0)
-            or (ztype == "cbd" and area_m2 > 220.0)
+            or (ztype == "commercial" and area_m2 > 240.0)
+            or (ztype == "cbd" and area_m2 > 210.0)
         )
-        is_hotel = (btype in ("hotel", "apartments") or "tourism" in tags or (ztype == "cbd" and area_m2 > 450.0))
+        is_hotel = (btype in ("hotel", "apartments") or "tourism" in tags or (ztype == "cbd" and area_m2 > 440.0))
 
-        # Select the best-matching TRUE 3D Southern NZ architectural prefab!
-        if is_hotel:
-            prefab = "SM_NZArch_AlpineHotel_C"
+        # Pick from our 50-prefab Southern NZ architectural catalog based on real town district & footprint size!
+        if is_ind:
+            pool = BY_CAT["industrial"]
+        elif is_hotel:
+            pool = BY_CAT["hotel"]
         elif is_comm:
-            prefab = "SM_NZArch_RetailPavilion_B" if (area_m2 > 480.0 or ztype == "commercial") else "SM_NZArch_CommercialPlaza_A"
+            if ztype == "heritage":
+                pool = BY_CAT["arrowtown_shop"] * 2 + BY_CAT["cbd"][:1]
+            elif ztype == "commercial" or area_m2 > 460.0:
+                pool = BY_CAT["retail"] + BY_CAT["cbd"]
+            else:
+                pool = BY_CAT["cbd"] + BY_CAT["retail"] + BY_CAT["arrowtown_shop"]
         elif ztype == "heritage":
-            pick = bhash % 10
-            if pick < 5:
-                prefab = "SM_NZArch_OtagoCottage_D"
-            elif pick < 8:
-                prefab = "SM_NZArch_AlpineChalet_A"
+            if area_m2 > 180.0 and ("shop" in tags or btype in ("yes", "commercial", "retail")):
+                pool = BY_CAT["arrowtown_shop"] + BY_CAT["heritage"]
             else:
-                prefab = "SM_NZArch_AlpineVilla_B"
+                pool = BY_CAT["heritage"] + BY_CAT["chalet"][:4]
         else:
-            if area_m2 < 125.0:
-                prefab = "SM_NZArch_Townhouse_E" if (bhash % 2 == 0) else "SM_NZArch_OtagoCottage_D"
-            elif area_m2 < 210.0:
-                pick = bhash % 3
-                prefab = ("SM_NZArch_AlpineChalet_A", "SM_NZArch_CharredModern_C", "SM_NZArch_OtagoCottage_D")[pick]
+            if area_m2 < 120.0:
+                pool = BY_CAT["townhouse"] + BY_CAT["heritage"][:4]
+            elif area_m2 < 215.0:
+                pool = BY_CAT["chalet"] + BY_CAT["modern"][:6] + BY_CAT["townhouse"][:2]
             else:
-                pick = bhash % 3
-                prefab = ("SM_NZArch_AlpineVilla_B", "SM_NZArch_AlpineChalet_A", "SM_NZArch_CharredModern_C")[pick]
+                pool = BY_CAT["modern"] + BY_CAT["chalet"]
+        prefab = pool[bhash % len(pool)]
 
         pl_x, pl_y, base_r = PREFABS[prefab]
         # Uniform gentle scale (0.82..1.16) matching footprint without stretching window proportions!
@@ -339,12 +340,22 @@ def main():
         if any(math.hypot(cx - isl["x"], cy - isl["y"]) < (isl["radius_cm"] + eff_r + 1200.0) for isl in islands):
             continue
 
-        # Check ground elevation & slope (never place in Lake Wakatipu or on sheer vertical cliffs!)
-        corner_zs = [sample_z(p[0], p[1]) for p in c["poly"]]
-        z_min, z_max = min(corner_zs), max(corner_zs)
-        if z_min < lake_z + 160.0 or (z_max - z_min) > 480.0:
+        # Check ground elevation & slope across the ACTUAL rotated/scaled prefab footprint!
+        # Guarantees EVERY corner sits solidly on its -2.4m stone/concrete foundation plinth (ZERO floating hillside edges!).
+        hx, hy = 0.5 * pl_x * sc_x, 0.5 * pl_y * sc_y
+        ca_b, sa_b = math.cos(c["ang"]), math.sin(c["ang"])
+        box_zs = [sample_z(cx, cy)]
+        for sx_c in (-hx, 0.0, hx):
+            for sy_c in (-hy, 0.0, hy):
+                if sx_c == 0.0 and sy_c == 0.0:
+                    continue
+                px_c = cx + sx_c * ca_b - sy_c * sa_b
+                py_c = cy + sx_c * sa_b + sy_c * ca_b
+                box_zs.append(sample_z(px_c, py_c))
+        z_min, z_max = min(box_zs), max(box_zs)
+        if z_min < lake_z + 160.0 or (z_max - z_min) > 420.0:
             continue
-        z_place = z_min + 0.38 * (z_max - z_min)
+        z_place = min(z_min + 205.0, z_min + 0.35 * (z_max - z_min))
 
         # Zero overlap with any previously placed 3D prefab (+2.6m minimum garden/driveway gap!)
         gx, gy = int(math.floor(cx / OCELL)), int(math.floor(cy / OCELL))

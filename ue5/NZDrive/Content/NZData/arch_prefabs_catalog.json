@@ -1,0 +1,402 @@
+[
+  {
+    "name": "SM_NZArch_Chalet_01",
+    "category": "chalet",
+    "length_cm": 1320,
+    "width_cm": 1160,
+    "radius_cm": 878.6,
+    "tris": 3766
+  },
+  {
+    "name": "SM_NZArch_Chalet_02",
+    "category": "chalet",
+    "length_cm": 1480,
+    "width_cm": 1180,
+    "radius_cm": 946.4,
+    "tris": 4544
+  },
+  {
+    "name": "SM_NZArch_Chalet_03",
+    "category": "chalet",
+    "length_cm": 1220,
+    "width_cm": 1120,
+    "radius_cm": 828.1,
+    "tris": 3434
+  },
+  {
+    "name": "SM_NZArch_Chalet_04",
+    "category": "chalet",
+    "length_cm": 1900,
+    "width_cm": 1220,
+    "radius_cm": 1129.0,
+    "tris": 5386
+  },
+  {
+    "name": "SM_NZArch_Chalet_05",
+    "category": "chalet",
+    "length_cm": 1380,
+    "width_cm": 1100,
+    "radius_cm": 882.4,
+    "tris": 3554
+  },
+  {
+    "name": "SM_NZArch_Chalet_06",
+    "category": "chalet",
+    "length_cm": 1780,
+    "width_cm": 1240,
+    "radius_cm": 1084.7,
+    "tris": 4734
+  },
+  {
+    "name": "SM_NZArch_Chalet_07",
+    "category": "chalet",
+    "length_cm": 1260,
+    "width_cm": 1080,
+    "radius_cm": 829.8,
+    "tris": 3650
+  },
+  {
+    "name": "SM_NZArch_Chalet_08",
+    "category": "chalet",
+    "length_cm": 1620,
+    "width_cm": 1260,
+    "radius_cm": 1026.2,
+    "tris": 4596
+  },
+  {
+    "name": "SM_NZArch_Chalet_09",
+    "category": "chalet",
+    "length_cm": 1180,
+    "width_cm": 1140,
+    "radius_cm": 820.4,
+    "tris": 3422
+  },
+  {
+    "name": "SM_NZArch_Chalet_10",
+    "category": "chalet",
+    "length_cm": 1520,
+    "width_cm": 1160,
+    "radius_cm": 956.0,
+    "tris": 4304
+  },
+  {
+    "name": "SM_NZArch_Modern_01",
+    "category": "modern",
+    "length_cm": 1500,
+    "width_cm": 1190,
+    "radius_cm": 957.4,
+    "tris": 4180
+  },
+  {
+    "name": "SM_NZArch_Modern_02",
+    "category": "modern",
+    "length_cm": 1420,
+    "width_cm": 1070,
+    "radius_cm": 889.0,
+    "tris": 1246
+  },
+  {
+    "name": "SM_NZArch_Modern_03",
+    "category": "modern",
+    "length_cm": 1560,
+    "width_cm": 1150,
+    "radius_cm": 969.0,
+    "tris": 4104
+  },
+  {
+    "name": "SM_NZArch_Modern_04",
+    "category": "modern",
+    "length_cm": 1480,
+    "width_cm": 1110,
+    "radius_cm": 925.0,
+    "tris": 3650
+  },
+  {
+    "name": "SM_NZArch_Modern_05",
+    "category": "modern",
+    "length_cm": 1620,
+    "width_cm": 1230,
+    "radius_cm": 1017.0,
+    "tris": 3384
+  },
+  {
+    "name": "SM_NZArch_Modern_06",
+    "category": "modern",
+    "length_cm": 1360,
+    "width_cm": 1090,
+    "radius_cm": 871.4,
+    "tris": 4016
+  },
+  {
+    "name": "SM_NZArch_Modern_07",
+    "category": "modern",
+    "length_cm": 1440,
+    "width_cm": 1050,
+    "radius_cm": 891.1,
+    "tris": 1246
+  },
+  {
+    "name": "SM_NZArch_Modern_08",
+    "category": "modern",
+    "length_cm": 1520,
+    "width_cm": 1130,
+    "radius_cm": 947.0,
+    "tris": 3650
+  },
+  {
+    "name": "SM_NZArch_Modern_09",
+    "category": "modern",
+    "length_cm": 1380,
+    "width_cm": 1070,
+    "radius_cm": 873.1,
+    "tris": 2608
+  },
+  {
+    "name": "SM_NZArch_Modern_10",
+    "category": "modern",
+    "length_cm": 1580,
+    "width_cm": 1170,
+    "radius_cm": 983.0,
+    "tris": 4044
+  },
+  {
+    "name": "SM_NZArch_Modern_11",
+    "category": "modern",
+    "length_cm": 1400,
+    "width_cm": 1110,
+    "radius_cm": 893.3,
+    "tris": 3730
+  },
+  {
+    "name": "SM_NZArch_Modern_12",
+    "category": "modern",
+    "length_cm": 1660,
+    "width_cm": 1210,
+    "radius_cm": 1027.1,
+    "tris": 3248
+  },
+  {
+    "name": "SM_NZArch_Heritage_01",
+    "category": "heritage",
+    "length_cm": 1120,
+    "width_cm": 1030.0,
+    "radius_cm": 760.8,
+    "tris": 1892
+  },
+  {
+    "name": "SM_NZArch_Heritage_02",
+    "category": "heritage",
+    "length_cm": 1180,
+    "width_cm": 1070.0,
+    "radius_cm": 796.4,
+    "tris": 2076
+  },
+  {
+    "name": "SM_NZArch_Heritage_03",
+    "category": "heritage",
+    "length_cm": 1040,
+    "width_cm": 1010.0,
+    "radius_cm": 724.9,
+    "tris": 1884
+  },
+  {
+    "name": "SM_NZArch_Heritage_04",
+    "category": "heritage",
+    "length_cm": 1260,
+    "width_cm": 1110.0,
+    "radius_cm": 839.6,
+    "tris": 2008
+  },
+  {
+    "name": "SM_NZArch_Heritage_05",
+    "category": "heritage",
+    "length_cm": 1100,
+    "width_cm": 1050.0,
+    "radius_cm": 760.3,
+    "tris": 1630
+  },
+  {
+    "name": "SM_NZArch_Heritage_06",
+    "category": "heritage",
+    "length_cm": 980,
+    "width_cm": 760.0,
+    "radius_cm": 620.1,
+    "tris": 1468
+  },
+  {
+    "name": "SM_NZArch_Heritage_07",
+    "category": "heritage",
+    "length_cm": 1320,
+    "width_cm": 1130.0,
+    "radius_cm": 868.8,
+    "tris": 2104
+  },
+  {
+    "name": "SM_NZArch_Heritage_08",
+    "category": "heritage",
+    "length_cm": 1160,
+    "width_cm": 1050.0,
+    "radius_cm": 782.3,
+    "tris": 2008
+  },
+  {
+    "name": "SM_NZArch_Townhouse_01",
+    "category": "townhouse",
+    "length_cm": 940,
+    "width_cm": 955,
+    "radius_cm": 670.0,
+    "tris": 2856
+  },
+  {
+    "name": "SM_NZArch_Townhouse_02",
+    "category": "townhouse",
+    "length_cm": 920,
+    "width_cm": 975,
+    "radius_cm": 670.3,
+    "tris": 4176
+  },
+  {
+    "name": "SM_NZArch_Townhouse_03",
+    "category": "townhouse",
+    "length_cm": 1080,
+    "width_cm": 995,
+    "radius_cm": 734.2,
+    "tris": 2866
+  },
+  {
+    "name": "SM_NZArch_Townhouse_04",
+    "category": "townhouse",
+    "length_cm": 960,
+    "width_cm": 935,
+    "radius_cm": 670.0,
+    "tris": 2460
+  },
+  {
+    "name": "SM_NZArch_Townhouse_05",
+    "category": "townhouse",
+    "length_cm": 1140,
+    "width_cm": 1015,
+    "radius_cm": 763.2,
+    "tris": 5010
+  },
+  {
+    "name": "SM_NZArch_Townhouse_06",
+    "category": "townhouse",
+    "length_cm": 900,
+    "width_cm": 955,
+    "radius_cm": 656.1,
+    "tris": 2970
+  },
+  {
+    "name": "SM_NZArch_Comm_01",
+    "category": "cbd",
+    "length_cm": 2200,
+    "width_cm": 1560,
+    "radius_cm": 1348.5,
+    "tris": 5692
+  },
+  {
+    "name": "SM_NZArch_Comm_02",
+    "category": "cbd",
+    "length_cm": 1850,
+    "width_cm": 1460,
+    "radius_cm": 1178.4,
+    "tris": 7670
+  },
+  {
+    "name": "SM_NZArch_Comm_03",
+    "category": "cbd",
+    "length_cm": 2400,
+    "width_cm": 1610,
+    "radius_cm": 1445.0,
+    "tris": 5692
+  },
+  {
+    "name": "SM_NZArch_Comm_04",
+    "category": "arrowtown_shop",
+    "length_cm": 1450,
+    "width_cm": 1280,
+    "radius_cm": 967.1,
+    "tris": 2152
+  },
+  {
+    "name": "SM_NZArch_Comm_05",
+    "category": "arrowtown_shop",
+    "length_cm": 1650,
+    "width_cm": 1330,
+    "radius_cm": 1059.6,
+    "tris": 2318
+  },
+  {
+    "name": "SM_NZArch_Comm_06",
+    "category": "retail",
+    "length_cm": 2800,
+    "width_cm": 1785,
+    "radius_cm": 1660.3,
+    "tris": 3714
+  },
+  {
+    "name": "SM_NZArch_Comm_07",
+    "category": "retail",
+    "length_cm": 2400,
+    "width_cm": 1685,
+    "radius_cm": 1466.2,
+    "tris": 3092
+  },
+  {
+    "name": "SM_NZArch_Comm_08",
+    "category": "retail",
+    "length_cm": 3000,
+    "width_cm": 1835,
+    "radius_cm": 1758.4,
+    "tris": 3496
+  },
+  {
+    "name": "SM_NZArch_Comm_09",
+    "category": "retail",
+    "length_cm": 2100,
+    "width_cm": 1585,
+    "radius_cm": 1315.5,
+    "tris": 2618
+  },
+  {
+    "name": "SM_NZArch_Comm_10",
+    "category": "hotel",
+    "length_cm": 2400,
+    "width_cm": 1460,
+    "radius_cm": 1404.6,
+    "tris": 9588
+  },
+  {
+    "name": "SM_NZArch_Comm_11",
+    "category": "hotel",
+    "length_cm": 2100,
+    "width_cm": 1420,
+    "radius_cm": 1267.5,
+    "tris": 11292
+  },
+  {
+    "name": "SM_NZArch_Comm_12",
+    "category": "hotel",
+    "length_cm": 2600,
+    "width_cm": 1520,
+    "radius_cm": 1505.9,
+    "tris": 9972
+  },
+  {
+    "name": "SM_NZArch_Comm_13",
+    "category": "industrial",
+    "length_cm": 2800,
+    "width_cm": 1800,
+    "radius_cm": 1664.3,
+    "tris": 646
+  },
+  {
+    "name": "SM_NZArch_Comm_14",
+    "category": "industrial",
+    "length_cm": 2400,
+    "width_cm": 1500,
+    "radius_cm": 1415.1,
+    "tris": 646
+  }
+]

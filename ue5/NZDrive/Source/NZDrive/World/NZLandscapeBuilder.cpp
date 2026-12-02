@@ -402,14 +402,14 @@ int32 UNZLandscapeBuilder::PopulateAlpineBiome(
 		}
 	}
 
-	// 2. Dense Forza Horizon 6 Roadside Verge Meadow Ribbon (3.75m..17.5m — continuous velvety carpet with coherent sweeping golden tussock & emerald meadow waves!)
+	// 2. Dense Forza Horizon 6 Roadside Verge Meadow Ribbon (3.7m..17.5m — continuous velvety carpet across BOTH rural highways AND town roads!)
 	for (int32 rIdx = 0; rIdx < RoadExclusionPointsCm.Num(); rIdx += 2)
 	{
 		const FVector& RP = RoadExclusionPointsCm[rIdx];
 		bool bNearScenic = false;
 		for (int32 cIdx = 0; cIdx < FocusCentersCm.Num(); ++cIdx)
 		{
-			const float MaxR = (cIdx <= 2) ? 180000.0f : 80000.0f;
+			const float MaxR = (cIdx <= 6) ? 185000.0f : 90000.0f;
 			if (FVector::DistSquared2D(RP, FocusCentersCm[cIdx]) < MaxR * MaxR)
 			{
 				bNearScenic = true;
@@ -418,15 +418,15 @@ int32 UNZLandscapeBuilder::PopulateAlpineBiome(
 		}
 		if (!bNearScenic) continue;
 
-		// Dense solid overlapping carpet kissing the exact crushed-gravel shoulder edge (4.55m..18.5m, 0.00% clipping white line or tarmac!)
+		// Dense solid overlapping carpet kissing the exact crushed-gravel shoulder edge (4.9m..18.5m, 0.00% clipping white edge line!)
 		for (int32 g = 0; g < 36 && GrassHISMs.Num() > 0; ++g)
 		{
 			const float Ang = Rng.FRandRange(0.0f, TWO_PI);
-			// Inner shoulder ribbon (4.55m..7.2m) + mid verge (6.8m..11.0m) + sweeping outer fields (10.5m..18.5m)
-			const float Off = (g < 14) ? Rng.FRandRange(455.0f, 720.0f) : ((g < 25) ? Rng.FRandRange(680.0f, 1100.0f) : Rng.FRandRange(1050.0f, 1850.0f));
+			// Inner shoulder ribbon (4.9m..7.4m) + mid verge (7.0m..11.5m) + sweeping outer fields (11.0m..18.5m)
+			const float Off = (g < 14) ? Rng.FRandRange(490.0f, 740.0f) : ((g < 25) ? Rng.FRandRange(700.0f, 1150.0f) : Rng.FRandRange(1100.0f, 1850.0f));
 			const float X = RP.X + FMath::Cos(Ang) * Off;
 			const float Y = RP.Y + FMath::Sin(Ang) * Off;
-			if (IsNearRoad(X, Y, 450.0f)) continue;
+			if (IsNearRoad(X, Y, 485.0f)) continue;
 
 			FVector Loc, Norm;
 			if (!TraceGround(X, Y, Loc, Norm)) continue;
@@ -468,9 +468,10 @@ int32 UNZLandscapeBuilder::PopulateAlpineBiome(
 				GIdx = Rng.RandRange(0, GrassHISMs.Num() - 1);
 			}
 			auto* HISM = GrassHISMs[GIdx];
-			const float EdgeT = FMath::Clamp((Off - 375.0f) / 360.0f, 0.0f, 1.0f);
-			const float S = Rng.FRandRange(1.00f, 1.56f);
-			const float ZScale = S * FMath::Lerp(0.68f, 1.15f, EdgeT) * Rng.FRandRange(0.84f, 1.18f);
+			const float EdgeT = FMath::Clamp((Off - 485.0f) / 360.0f, 0.0f, 1.0f);
+			// Realistic ankle-to-knee scale relative to a 1.2m-tall Ferrari (ZERO oversized giant grass blades!)
+			const float S = Rng.FRandRange(0.62f, 0.94f);
+			const float ZScale = S * FMath::Lerp(0.56f, 0.86f, EdgeT) * Rng.FRandRange(0.84f, 1.14f);
 			PlaceCentered(HISM, Loc, FRotator(Rng.FRandRange(-7.f, 7.f), Rng.FRandRange(0.f, 360.f), Rng.FRandRange(-7.f, 7.f)),
 				FVector(S, S, ZScale), 7.0f);
 			++TotalPlaced;
@@ -495,12 +496,11 @@ int32 UNZLandscapeBuilder::PopulateAlpineBiome(
 		}
 	}
 
-	// 3. Map-Wide Dense Southern Alps Pyramidal Conifer Forests (1,150 full-skirted spruce/fir groves across 16km x 11km!)
-	// Only ~1,100 tris/tree -> clothes EVERY hill, Lake Wakatipu bay, Kelvin Peninsula & Remarkables timberline at 35+ FPS!
-	for (int32 g = 0; g < 1150 && TreeHISMs.Num() > 0; ++g)
+	// 3. Map-Wide Dense Southern Alps Pyramidal Conifer Forests (1,350 full-skirted spruce/fir groves across full 18.9km x 12.2km!)
+	for (int32 g = 0; g < 1350 && TreeHISMs.Num() > 0; ++g)
 	{
-		const float GX = Rng.FRandRange(-860000.0f, 800000.0f);
-		const float GY = Rng.FRandRange(-550000.0f, 550000.0f);
+		const float GX = Rng.FRandRange(-940000.0f, 820000.0f);
+		const float GY = Rng.FRandRange(-580000.0f, 580000.0f);
 		const int32 GroveSize = Rng.RandRange(10, 18);
 		for (int32 t = 0; t < GroveSize; ++t)
 		{
@@ -570,6 +570,32 @@ int32 UNZLandscapeBuilder::PopulateAlpineBiome(
 			const float S = Rng.FRandRange(0.95f, 1.85f);
 			const FVector ScaleVec(S * Rng.FRandRange(0.88f, 1.16f), S * Rng.FRandRange(0.88f, 1.16f), S * Rng.FRandRange(0.92f, 1.25f));
 			HISM->AddInstance(FTransform(FRotator(Rng.FRandRange(-2.f, 2.f), Rng.FRandRange(0.f, 360.f), Rng.FRandRange(-2.f, 2.f)), Loc - FVector(0, 0, 26.0f), ScaleVec), true);
+			++TotalPlaced;
+		}
+	}
+
+	// 3d. Dedicated Queenstown Hill, Ben Lomond & Skyline Gondola Conifer Forest Belt (clothes the bare mountain backdrop behind Queenstown CBD!)
+	for (int32 g = 0; g < 620 && TreeHISMs.Num() > 0; ++g)
+	{
+		const float GX = Rng.FRandRange(-945000.0f, -540000.0f);
+		const float GY = Rng.FRandRange(180000.0f, 540000.0f);
+		const int32 GroveSize = Rng.RandRange(14, 24);
+		for (int32 t = 0; t < GroveSize; ++t)
+		{
+			const float TAng = Rng.FRandRange(0.0f, TWO_PI);
+			const float TRad = FMath::Sqrt(Rng.FRand()) * 8500.0f;
+			const float X = GX + FMath::Cos(TAng) * TRad;
+			const float Y = GY + FMath::Sin(TAng) * TRad;
+			if (IsNearRoad(X, Y, 1150.0f)) continue;
+
+			FVector Loc, Norm;
+			if (!TraceGround(X, Y, Loc, Norm)) continue;
+			if (Loc.Z < LakeElevCm + 140.0f || Loc.Z > 94000.0f || Norm.Z < 0.44f) continue;
+
+			auto* HISM = TreeHISMs[Rng.RandRange(0, TreeHISMs.Num() - 1)];
+			const float S = Rng.FRandRange(1.00f, 1.95f);
+			const FVector ScaleVec(S * Rng.FRandRange(0.88f, 1.16f), S * Rng.FRandRange(0.88f, 1.16f), S * Rng.FRandRange(0.94f, 1.28f));
+			HISM->AddInstance(FTransform(FRotator(Rng.FRandRange(-2.f, 2.f), Rng.FRandRange(0.f, 360.f), Rng.FRandRange(-2.f, 2.f)), Loc - FVector(0, 0, 28.0f), ScaleVec), true);
 			++TotalPlaced;
 		}
 	}

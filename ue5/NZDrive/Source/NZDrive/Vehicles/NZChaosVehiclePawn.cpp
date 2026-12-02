@@ -40,35 +40,31 @@ ANZChaosVehiclePawn::ANZChaosVehiclePawn()
 		SkelMesh->SetCastShadow(false);
 	}
 
-	// High-poly AAA SportsCar Body, Reflective Glass, and 4 Bone-Attached Spinning/Steering Wheels!
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> CarBodyMesh(TEXT("/Game/Vehicles/SportsCar/SM_SportsCar.SM_SportsCar"));
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> CarGlassMesh(TEXT("/Game/Vehicles/SportsCar/SM_SportsCar_Glass.SM_SportsCar_Glass"));
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> CarWheelMesh(TEXT("/Game/Vehicles/SportsCar/SM_SportsCar_Wheel.SM_SportsCar_Wheel"));
+	// Load Ferrari 458 Spider meshes dynamically in BeginPlay() so CDO never roots them during Python asset re-imports!
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> FallbackBodyMesh(TEXT("/Game/Vehicles/SportsCar/SM_SportsCar.SM_SportsCar"));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> FallbackWheelMesh(TEXT("/Game/Vehicles/SportsCar/SM_SportsCar_Wheel.SM_SportsCar_Wheel"));
 
 	BodyVisualMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("BodyVisualMesh"));
 	BodyVisualMesh->SetupAttachment(GetMesh(), FName("Root"));
+	BodyVisualMesh->SetRelativeLocation(FVector(0.0f, 0.0f, -10.0f)); // Planted low Ferrari stance — zero hovering over asphalt!
 	BodyVisualMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	BodyVisualMesh->SetCastShadow(true);
-	if (CarBodyMesh.Succeeded())
+	if (FallbackBodyMesh.Succeeded())
 	{
-		BodyVisualMesh->SetStaticMesh(CarBodyMesh.Object);
+		BodyVisualMesh->SetStaticMesh(FallbackBodyMesh.Object);
 	}
 
 	GlassVisualMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("GlassVisualMesh"));
 	GlassVisualMesh->SetupAttachment(BodyVisualMesh);
 	GlassVisualMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	GlassVisualMesh->SetCastShadow(false);
-	if (CarGlassMesh.Succeeded())
-	{
-		GlassVisualMesh->SetStaticMesh(CarGlassMesh.Object);
-	}
+	GlassVisualMesh->SetVisibility(false);
 
-	// Attach 4 upright alloy wheels directly to BodyVisualMesh (in clean upright car-space!)
-	// SM_SportsCar_Wheel's outer rim face is +Y (right side), so left wheels rotate 180 deg around Z.
-	WheelBaseLocations[0] = FVector( 146.0f, -85.0f, 35.0f); // FL
-	WheelBaseLocations[1] = FVector( 146.0f,  85.0f, 35.0f); // FR
-	WheelBaseLocations[2] = FVector(-142.0f, -87.0f, 36.0f); // BL
-	WheelBaseLocations[3] = FVector(-142.0f,  87.0f, 36.0f); // BR
+	// Exact 2011 Ferrari 458 Spider wheel hub positions in clean upright car-space (outer rim face = +Y)
+	WheelBaseLocations[0] = FVector( 132.5f, -83.5f, 35.6f); // FL
+	WheelBaseLocations[1] = FVector( 132.5f,  83.0f, 35.6f); // FR
+	WheelBaseLocations[2] = FVector(-132.5f, -82.2f, 35.5f); // BL
+	WheelBaseLocations[3] = FVector(-132.5f,  82.4f, 35.5f); // BR
 
 	auto MakeWheelVis = [&](const TCHAR* CompName, int32 Idx, bool bLeftSide) -> UStaticMeshComponent*
 	{
@@ -78,9 +74,9 @@ ANZChaosVehiclePawn::ANZChaosVehiclePawn()
 		W->SetRelativeRotation(bLeftSide ? FRotator(0.0f, 180.0f, 0.0f) : FRotator::ZeroRotator);
 		W->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		W->SetCastShadow(true);
-		if (CarWheelMesh.Succeeded())
+		if (FallbackWheelMesh.Succeeded())
 		{
-			W->SetStaticMesh(CarWheelMesh.Object);
+			W->SetStaticMesh(FallbackWheelMesh.Object);
 		}
 		return W;
 	};
@@ -89,12 +85,12 @@ ANZChaosVehiclePawn::ANZChaosVehiclePawn()
 	WheelMeshBL = MakeWheelVis(TEXT("WheelMeshBL"), 2, true);
 	WheelMeshBR = MakeWheelVis(TEXT("WheelMeshBR"), 3, false);
 
-	// Forza Horizon chase spring arm (authentic wide automotive framing!)
+	// Forza Horizon low & wide automotive chase framing (full car + tires + diffuser + towering mountains!)
 	SpringArm = CreateDefaultSubobject<USpringArmComponent>(TEXT("SpringArm"));
 	SpringArm->SetupAttachment(GetRootComponent());
-	SpringArm->TargetArmLength = 650.0f; // 6.5m behind car (1:1 real scale, full bumper + road + mountains!)
-	SpringArm->SetRelativeLocation(FVector(0.0f, 0.0f, 162.0f));
-	SpringArm->SetRelativeRotation(FRotator(-9.5f, 0.0f, 0.0f));
+	SpringArm->TargetArmLength = 540.0f;
+	SpringArm->SetRelativeLocation(FVector(0.0f, 0.0f, 118.0f));
+	SpringArm->SetRelativeRotation(FRotator(-6.2f, 0.0f, 0.0f));
 	SpringArm->bEnableCameraLag = true;
 	SpringArm->CameraLagSpeed = 12.0f;
 	SpringArm->bEnableCameraRotationLag = true;
@@ -105,7 +101,7 @@ ANZChaosVehiclePawn::ANZChaosVehiclePawn()
 
 	ChaseCamera = CreateDefaultSubobject<UCameraComponent>(TEXT("ChaseCamera"));
 	ChaseCamera->SetupAttachment(SpringArm, USpringArmComponent::SocketName);
-	ChaseCamera->SetFieldOfView(60.0f);
+	ChaseCamera->SetFieldOfView(78.0f);
 
 	// Working dual LED SpotLight headlights for Southern Alps dusk/night drives!
 	auto SetupHeadlight = [this](const TCHAR* Name, float SideY)
@@ -203,23 +199,37 @@ ANZChaosVehiclePawn::ANZChaosVehiclePawn()
 void ANZChaosVehiclePawn::BeginPlay()
 {
 	Super::BeginPlay();
-	// Read exact sub-millimeter wheel hub locations from SKM_SportsCar bone reference positions!
-	if (USkeletalMeshComponent* Skel = GetMesh())
+	// Dynamically load the 287K-tri 2011 Ferrari 458 Spider Body & Wheels at runtime (keeps editor Python re-imports 100% unrooted!)
+	if (UStaticMesh* FBody = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Vehicles/Ferrari458/SM_Ferrari458_Body.SM_Ferrari458_Body")))
 	{
-		static const FName WheelBones[4] = { FName("Phys_Wheel_FL"), FName("Phys_Wheel_FR"), FName("Phys_Wheel_BL"), FName("Phys_Wheel_BR") };
-		UStaticMeshComponent* WheelComps[4] = { WheelMeshFL, WheelMeshFR, WheelMeshBL, WheelMeshBR };
-		for (int32 i = 0; i < 4; ++i)
+		if (BodyVisualMesh) BodyVisualMesh->SetStaticMesh(FBody);
+	}
+	if (UStaticMesh* FWheel = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Vehicles/Ferrari458/SM_Ferrari458_Wheel.SM_Ferrari458_Wheel")))
+	{
+		if (WheelMeshFL) WheelMeshFL->SetStaticMesh(FWheel);
+		if (WheelMeshFR) WheelMeshFR->SetStaticMesh(FWheel);
+		if (WheelMeshBL) WheelMeshBL->SetStaticMesh(FWheel);
+		if (WheelMeshBR) WheelMeshBR->SetStaticMesh(FWheel);
+	}
+	// Only override wheel hub offsets from SKM_SportsCar bones when falling back to SM_SportsCar (Ferrari 458 has exact 1:1 hub coords!)
+	if (BodyVisualMesh && BodyVisualMesh->GetStaticMesh() && BodyVisualMesh->GetStaticMesh()->GetName().Contains(TEXT("SportsCar")))
+	{
+		if (USkeletalMeshComponent* Skel = GetMesh())
 		{
-			const int32 BoneIdx = Skel->GetBoneIndex(WheelBones[i]);
-			if (BoneIdx != INDEX_NONE && WheelComps[i])
+			static const FName WheelBones[4] = { FName("Phys_Wheel_FL"), FName("Phys_Wheel_FR"), FName("Phys_Wheel_BL"), FName("Phys_Wheel_BR") };
+			UStaticMeshComponent* WheelComps[4] = { WheelMeshFL, WheelMeshFR, WheelMeshBL, WheelMeshBR };
+			for (int32 i = 0; i < 4; ++i)
 			{
-				const FVector RefLoc = Skel->GetBoneLocation(WheelBones[i], EBoneSpaces::ComponentSpace);
-				if (!RefLoc.IsNearlyZero())
+				const int32 BoneIdx = Skel->GetBoneIndex(WheelBones[i]);
+				if (BoneIdx != INDEX_NONE && WheelComps[i])
 				{
-					// Shift inward slightly by half rim offset so tire outer sidewall sits dead flush with fenders
-					const float SideSign = (RefLoc.Y >= 0.0f) ? 1.0f : -1.0f;
-					WheelBaseLocations[i] = FVector(RefLoc.X, RefLoc.Y - SideSign * 9.5f, RefLoc.Z);
-					WheelComps[i]->SetRelativeLocation(WheelBaseLocations[i]);
+					const FVector RefLoc = Skel->GetBoneLocation(WheelBones[i], EBoneSpaces::ComponentSpace);
+					if (!RefLoc.IsNearlyZero())
+					{
+						const float SideSign = (RefLoc.Y >= 0.0f) ? 1.0f : -1.0f;
+						WheelBaseLocations[i] = FVector(RefLoc.X, RefLoc.Y - SideSign * 9.5f, RefLoc.Z);
+						WheelComps[i]->SetRelativeLocation(WheelBaseLocations[i]);
+					}
 				}
 			}
 		}
@@ -627,36 +637,36 @@ void ANZChaosVehiclePawn::UpdateCameraForMode(float DeltaSeconds)
 {
 	const float SpeedAlpha = FMath::Clamp(GetSpeedKph() / 300.0f, 0.0f, 1.0f);
 	const float CornerYaw = (CameraMode <= 1) ? (SmoothedSteerInput * 6.5f * FMath::Clamp(GetSpeedKph() / 60.0f, 0.0f, 1.0f)) : 0.0f;
-	const float AccelPull = RawThrottleInput * SpeedAlpha * 38.0f;
-	float TargetArm = 640.0f + AccelPull;
-	FVector TargetLoc(0.0f, 0.0f, 158.0f);
-	FRotator TargetRot(-9.0f, CornerYaw, 0.0f);
-	float TargetFOV = 62.0f + SpeedAlpha * 18.0f;
+	const float AccelPull = RawThrottleInput * SpeedAlpha * 42.0f;
+	float TargetArm = 540.0f + AccelPull;
+	FVector TargetLoc(0.0f, 0.0f, 118.0f);
+	FRotator TargetRot(-6.2f, CornerYaw, 0.0f);
+	float TargetFOV = 78.0f + SpeedAlpha * 14.0f;
 
 	switch (CameraMode)
 	{
-	case 0: // Chase Far (Forza Horizon dynamic wide chase framing)
-		TargetArm = 640.0f + AccelPull;
-		TargetLoc = FVector(0.0f, 0.0f, 158.0f);
-		TargetRot = FRotator(-9.0f, CornerYaw, 0.0f);
+	case 0: // Chase Far (Forza Horizon low wide hero framing — full car + tires + diffuser + towering Alps!)
+		TargetArm = 540.0f + AccelPull;
+		TargetLoc = FVector(0.0f, 0.0f, 118.0f);
+		TargetRot = FRotator(-6.2f, CornerYaw, 0.0f);
 		break;
 	case 1: // Chase Close
-		TargetArm = 445.0f + AccelPull * 0.6f;
-		TargetLoc = FVector(0.0f, 0.0f, 130.0f);
-		TargetRot = FRotator(-6.2f, CornerYaw * 0.7f, 0.0f);
-		TargetFOV += 2.0f;
+		TargetArm = 415.0f + AccelPull * 0.6f;
+		TargetLoc = FVector(0.0f, 0.0f, 108.0f);
+		TargetRot = FRotator(-5.2f, CornerYaw * 0.7f, 0.0f);
+		TargetFOV += 3.0f;
 		break;
 	case 2: // Bonnet / Hood Cam
 		TargetArm = 0.0f;
-		TargetLoc = FVector(65.0f, 0.0f, 122.0f);
+		TargetLoc = FVector(55.0f, 0.0f, 108.0f);
 		TargetRot = FRotator(-2.0f, 0.0f, 0.0f);
 		TargetFOV += 5.0f;
 		break;
 	default: // Low Dramatic Rear-3/4 Forza Horizon Hero Showcase (full car + highway + alpine peaks!)
-		TargetArm = 590.0f;
-		TargetLoc = FVector(35.0f, 0.0f, 108.0f);
-		TargetRot = FRotator(-6.5f, -26.0f, 0.0f);
-		TargetFOV = 48.0f;
+		TargetArm = 490.0f;
+		TargetLoc = FVector(25.0f, 0.0f, 96.0f);
+		TargetRot = FRotator(-5.0f, -28.0f, 0.0f);
+		TargetFOV = 64.0f;
 		break;
 	}
 
