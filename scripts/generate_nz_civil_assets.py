@@ -627,34 +627,33 @@ def generate_nz_bridge_deck_mesh():
     ]
     extrude_profile(asph_prof, asph_faces, x_steps=4)
 
-    # 2. Authentic Waka Kotahi NZ highway bridge concrete kerb + low barrier wall (Z=0..56cm) + deep box-girder beam!
+    # 2. Authentic Waka Kotahi NZ highway bridge concrete kerb + low barrier wall (SPLIT HARD NORMALS -> crisp flat concrete faces!)
     steel_faces = []
     for side in (-1.0, 1.0):
-        p = [
-            (41.5 * side,   1.5, 0.00, -side, 0.0),
-            (41.5 * side,  22.0, 0.14, -side, 0.0),
-            (48.0 * side,  24.0, 0.26,  0.0,  1.0),
-            (48.0 * side,  58.0, 0.48, -side, 0.0),
-            (53.5 * side,  58.0, 0.60,  0.0,  1.0),
-            (54.5 * side, -36.0, 0.88,  side, 0.0),
-            (46.0 * side, -115.0, 1.00, side * 0.5, -0.86),
+        # Split each flat face into its own hard-edge segment so UE5 NEVER smooth-shades across 90-deg concrete corners!
+        hard_segs = [
+            ((41.5 * side,   1.5, 0.00, -side, 0.0), (41.5 * side,  22.0, 0.16, -side, 0.0)),  # inner kerb riser
+            ((41.5 * side,  22.0, 0.16,  0.0,  1.0), (48.0 * side,  24.0, 0.28,  0.0,  1.0)),  # kerb walkway ledge
+            ((48.0 * side,  24.0, 0.28, -side, 0.0), (48.0 * side,  58.0, 0.50, -side, 0.0)),  # inner parapet face
+            ((48.0 * side,  58.0, 0.50,  0.0,  1.0), (53.5 * side,  58.0, 0.62,  0.0,  1.0)),  # flat parapet top cap
+            ((53.5 * side,  58.0, 0.62,  side, 0.0), (54.5 * side, -36.0, 0.88,  side, 0.0)),  # outer concrete wall
+            ((54.5 * side, -36.0, 0.88, side * 0.5, -0.86), (46.0 * side, -115.0, 1.00, side * 0.5, -0.86)),  # girder bevel
         ]
-        if side < 0:
-            p = list(reversed(p))
-        extrude_profile(p, conc_faces, x_steps=2)
+        for a, b in hard_segs:
+            seg = [a, b] if side > 0 else [b, a]
+            extrude_profile(seg, conc_faces, x_steps=2)
 
-        # Twin galvanized steel bridge barrier rails (Z=84cm & Z=114cm) mounted atop the concrete bridge kerb!
+        # Twin galvanized steel bridge barrier rails (Z=84cm & Z=114cm) with crisp hard-edge rectangular tubing!
         for rz in (84.0, 114.0):
-            rp = [
-                (49.5 * side, rz - 4.0, 0.00, -side,  0.0),
-                (49.5 * side, rz + 4.0, 0.25, -side,  0.0),
-                (52.2 * side, rz + 4.0, 0.50,  0.0,   1.0),
-                (52.2 * side, rz - 4.0, 0.75,  side,  0.0),
-                (49.5 * side, rz - 4.0, 1.00,  0.0,  -1.0),
+            rail_segs = [
+                ((49.5 * side, rz - 3.8, 0.00, -side,  0.0), (49.5 * side, rz + 3.8, 0.25, -side,  0.0)),
+                ((49.5 * side, rz + 3.8, 0.25,  0.0,   1.0), (52.4 * side, rz + 3.8, 0.50,  0.0,   1.0)),
+                ((52.4 * side, rz + 3.8, 0.50,  side,  0.0), (52.4 * side, rz - 3.8, 0.75,  side,  0.0)),
+                ((52.4 * side, rz - 3.8, 0.75,  0.0,  -1.0), (49.5 * side, rz - 3.8, 1.00,  0.0,  -1.0)),
             ]
-            if side < 0:
-                rp = list(reversed(rp))
-            extrude_profile(rp, steel_faces, x_steps=2)
+            for a, b in rail_segs:
+                seg = [a, b] if side > 0 else [b, a]
+                extrude_profile(seg, steel_faces, x_steps=2)
         # Galvanized steel vertical stanchion posts every 50cm in normalized spline segment
         for px in (-25.0, 25.0):
             add_box(verts, uvs, norms, steel_faces, px, 51.0 * side, 88.0, 4.5, 3.8, 64.0)

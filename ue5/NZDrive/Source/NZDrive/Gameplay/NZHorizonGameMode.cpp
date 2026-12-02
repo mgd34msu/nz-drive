@@ -2,6 +2,8 @@
 #include "Vehicles/NZChaosVehiclePawn.h"
 #include "UI/NZHorizonHUD.h"
 #include "Engine/DirectionalLight.h"
+#include "Engine/SkyLight.h"
+#include "Components/SkyLightComponent.h"
 #include "Engine/StaticMeshActor.h"
 #include "Components/StaticMeshComponent.h"
 #include "EngineUtils.h"
@@ -29,7 +31,20 @@ void ANZHorizonGameMode::BeginPlay()
 		GEngine->bEnableOnScreenDebugMessages = false;
 	}
 	LoadManifestFromDisk();
+	float TimeOverride = -1.0f;
+	if (FParse::Value(FCommandLine::Get(), TEXT("NZTime="), TimeOverride))
+	{
+		TimeOfDayHours = FMath::Clamp(TimeOverride, 5.5f, 22.5f);
+	}
 	UpdateSunForTimeOfDay();
+	// One-shot SkyLight recapture at startup -> instant crisp sky bounce & reflections at 0.0ms/frame steady-state cost!
+	for (TActorIterator<ASkyLight> SkyIt(GetWorld()); SkyIt; ++SkyIt)
+	{
+		if (USkyLightComponent* SLC = SkyIt->GetLightComponent())
+		{
+			SLC->RecaptureSky();
+		}
+	}
 
 	// Guarantee ZERO solid collision on all lake water meshes (Lake Wakatipu & Lake Hayes) so vehicles plunge cleanly into water!
 	for (TActorIterator<AStaticMeshActor> It(GetWorld()); It; ++It)
@@ -62,12 +77,16 @@ void ANZHorizonGameMode::BeginPlay()
 			{
 				const FVector BaseLoc(FCString::Atof(*Parts[0]), FCString::Atof(*Parts[1]), FCString::Atof(*Parts[2]));
 				const float TargetYaw = FCString::Atof(*Parts[3]);
-				// Authentic New Zealand left-hand traffic lane placement (-110cm left of centerline -> fits narrow slip roads & bridges cleanly!)
+				float LaneOffCm = 110.0f;
+				FParse::Value(FCommandLine::Get(), TEXT("NZLaneOffset="), LaneOffCm);
 				const float YawRad = FMath::DegreesToRadians(TargetYaw);
-				const FVector LeftOffset(FMath::Sin(YawRad) * 110.0f, -FMath::Cos(YawRad) * 110.0f, 0.0f);
+				const FVector LeftOffset(FMath::Sin(YawRad) * LaneOffCm, -FMath::Cos(YawRad) * LaneOffCm, 0.0f);
 				const FVector TargetLoc = BaseLoc + LeftOffset;
-				UE_LOG(LogTemp, Display, TEXT("[NZDrive] NZTeleport applied (NZ Left Lane): (%.1f, %.1f, %.1f) Yaw=%.1f"), TargetLoc.X, TargetLoc.Y, TargetLoc.Z, TargetYaw);
+				UE_LOG(LogTemp, Display, TEXT("[NZDrive] NZTeleport applied (offset=%.0fcm): (%.1f, %.1f, %.1f) Yaw=%.1f"), LaneOffCm, TargetLoc.X, TargetLoc.Y, TargetLoc.Z, TargetYaw);
 				Car->TeleportToLocation(TargetLoc, TargetYaw);
+				ChainPoints = 0.0f;
+				ChainMultiplier = 1.0f;
+				ChainLabel.Empty();
 			}
 		}
 		else
@@ -88,13 +107,24 @@ void ANZHorizonGameMode::BeginPlay()
 	{
 		if (ANZChaosVehiclePawn* Car = Cast<ANZChaosVehiclePawn>(UGameplayStatics::GetPlayerPawn(this, 0)))
 		{
-			Car->CameraMode = FMath::Clamp(CamOverride, 0, 3);
+			Car->CameraMode = FMath::Clamp(CamOverride, 0, 7);
 		}
 	}
-	PushBanner(
-		TEXT("QUEENSTOWN  |  SOUTHERN ALPS, NEW ZEALAND"),
-		TEXT("G: GARAGE   [ / ]: SWAP CAR   C: PAINT   V: CAMERA   T: TIME OF DAY")
-	);
+	// Turn on headlights automatically at dusk/night!
+	if (TimeOfDayHours >= 18.2f || TimeOfDayHours <= 6.8f)
+	{
+		if (ANZChaosVehiclePawn* Car = Cast<ANZChaosVehiclePawn>(UGameplayStatics::GetPlayerPawn(this, 0)))
+		{
+			if (!Car->bHeadlightsOn) Car->ToggleHeadlights();
+		}
+	}
+	if (AutoCapturePath.IsEmpty())
+	{
+		PushBanner(
+			TEXT("QUEENSTOWN  |  SOUTHERN ALPS, NEW ZEALAND"),
+			TEXT("G: GARAGE   [ / ]: SWAP CAR   C: PAINT   V: CAMERA   T: TIME OF DAY")
+		);
+	}
 }
 
 void ANZHorizonGameMode::LoadManifestFromDisk()
@@ -358,7 +388,7 @@ void ANZHorizonGameMode::Tick(float DeltaSeconds)
 		Earned = (SlipDeg * 24.0f + SpeedKph * 4.5f) * DeltaSeconds;
 		ChainLabel = (SlipDeg > 28.0f) ? TEXT("ULTIMATE DRIFT") : TEXT("GREAT DRIFT");
 	}
-	else if (Car->IsAirborne())
+	else if (Car->IsAirborne() && SpeedKph > 25.0f)
 	{
 		Earned = 1500.0f * DeltaSeconds;
 		ChainLabel = TEXT("ALPINE AIRTIME");
@@ -413,6 +443,7 @@ void ANZHorizonGameMode::Tick(float DeltaSeconds)
 
 void ANZHorizonGameMode::PushBanner(const FString& Title, const FString& Subtitle)
 {
+	if (!AutoCapturePath.IsEmpty()) return;
 	BannerTitle = Title;
 	BannerSubtitle = Subtitle;
 	BannerTimer = 5.0f;
@@ -463,6 +494,13 @@ void ANZHorizonGameMode::UpdateSunForTimeOfDay()
 	if (It)
 	{
 		It->SetActorRotation(FRotator(PitchDeg, YawDeg, 0.0f));
+	}
+	for (TActorIterator<ASkyLight> SkyIt(GetWorld()); SkyIt; ++SkyIt)
+	{
+		if (USkyLightComponent* SLC = SkyIt->GetLightComponent())
+		{
+			SLC->RecaptureSky();
+		}
 	}
 }
 

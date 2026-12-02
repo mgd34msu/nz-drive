@@ -87,6 +87,9 @@ public:
 	TObjectPtr<UStaticMeshComponent> BodyVisualMesh;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Visuals")
+	TObjectPtr<UStaticMeshComponent> DriverVisualMesh;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Visuals")
 	TObjectPtr<UStaticMeshComponent> GlassVisualMesh;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Visuals")

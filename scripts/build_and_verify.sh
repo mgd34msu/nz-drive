@@ -58,16 +58,16 @@ done
 
 echo "=== [3b] Capturing 5 $VER Civil-Engineering & Real-City Verification Shots (1920x1080) ==="
 for tspec in \
-  "-327500/253300/35520/-6.0:ue5_${VER}_frankton_ysplit.png" \
-  "-322400/252500/35540/-12.0:ue5_${VER}_frankton_roundabout.png" \
-  "-300820/389600/32120/89.0:ue5_${VER}_kawarau_bridge.png" \
-  "-812292/452037/34588/-50.3:ue5_${VER}_queenstown_city.png" \
-  "533244/-535760/40733/-102.7:ue5_${VER}_arrowtown_village.png"; do
-  IFS=':' read -r tp fname <<< "$tspec"
+  "-327500/253300/35520/-6.0:110:ue5_${VER}_frankton_ysplit.png" \
+  "-322400/252500/35540/-12.0:-155:ue5_${VER}_frankton_roundabout.png" \
+  "-300820/389600/32120/89.0:110:ue5_${VER}_kawarau_bridge.png" \
+  "-812292/452037/34588/-50.3:110:ue5_${VER}_queenstown_city.png" \
+  "533244/-535760/40733/-102.7:110:ue5_${VER}_arrowtown_village.png"; do
+  IFS=':' read -r tp loff fname <<< "$tspec"
   SLOG="/tmp/nz_${VER}_${fname%.png}.log"
   "$UE/Engine/Binaries/Linux/UnrealEditor" "$PROJ" /Game/Maps/Queenstown_CrownRange \
     -game -RenderOffscreen -ResX=1920 -ResY=1080 -vulkan -NoSound \
-    -NZScreenshot="$SHOTS/$fname" -NZTeleport="$tp" -NZCam=0 -stdout >"$SLOG" 2>&1 || true
+    -NZScreenshot="$SHOTS/$fname" -NZTeleport="$tp" -NZLaneOffset="$loff" -NZCam=0 -stdout >"$SLOG" 2>&1 || true
   grep -iE "PERF BENCHMARK|Tracing Screenshot|Error:|vkQueueSubmit" "$SLOG" | tail -n 6 || true
 done
 

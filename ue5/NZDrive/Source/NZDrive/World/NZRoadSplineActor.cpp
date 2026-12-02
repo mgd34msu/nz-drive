@@ -328,8 +328,8 @@ void ANZRoadSplineActor::BuildRoadFromPoints(const TArray<FVector>& WorldPointsC
 			SegMat = RoadNoPassMaterial;
 		}
 
-		// Use real NZ raised concrete kerb + footpath deck on urban streets (outside junction throats!)
-		const bool bUseUrbanKerb = (!bIsBridge && !bIsClosedLoop && !bIsOneWay && bIsUrban && UrbanRoadDeckMesh && SegJuncDist >= 1450.0f);
+		// Keep uniform clean road decks (avoid abrupt isolated mid-block white sidewalk slabs jutting out of open grass!)
+		const bool bUseUrbanKerb = false;
 		UStaticMesh* SegMesh = bUseUrbanKerb ? UrbanRoadDeckMesh.Get() : ActiveDeckMesh;
 
 		USplineMeshComponent* Seg = NewObject<USplineMeshComponent>(this);
@@ -461,7 +461,7 @@ void ANZRoadSplineActor::BuildRoadFromPoints(const TArray<FVector>& WorldPointsC
 		auto* PostHISM = MakePropHISM(GuardrailMesh, TEXT("GuardrailPostsHISM"), 32000);
 		auto* MarkerHISM = MakePropHISM(MarkerPostMesh ? MarkerPostMesh.Get() : GuardrailMesh.Get(), TEXT("NZMarkerPostsHISM"), 28000);
 		auto* ChevronHISM = MakePropHISM(ChevronSignMesh, TEXT("NZChevronSignsHISM"), 36000);
-		auto* FenceHISM = MakePropHISM(RuralFenceMesh, TEXT("NZRuralFencesHISM"), 34000);
+		auto* FenceHISM = MakePropHISM(RuralFenceMesh, TEXT("NZRuralFencesHISM"), 34000, true);
 
 		const float PostStep = 400.0f;
 		const int32 PostCount = FMath::Min(900, FMath::FloorToInt(TotalLen / PostStep));

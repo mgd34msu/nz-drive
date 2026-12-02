@@ -142,26 +142,25 @@ void UNZLandscapeBuilder::ConfigureAlpineGrassType(
 		GrassType->GrassVarieties.Add(V);
 	};
 
-	// Dense Forza Horizon 6 sea of wide 40-tri overlapping emerald meadow + golden Otago snow-tussock plumes out to 145m!
-	// Because each custom photogrammetry carpet patch covers ~8m^2 with only 48 tris, we get 100% solid velvety coverage at 35+ FPS!
+	// Balanced GPU LandscapeGrass coverage out to 175m (smoothly blended into terrain albedo — ZERO abrupt bald-hill cutoff & 35+ FPS!)
 	if (GrassMeshes.Num() >= 1)
 	{
-		AddVariety(GrassMeshes[0], 110.0f, 9500, 14500, 1.05f, 1.65f, 0.72f, 1.15f); // Lush Continuous Emerald Meadow Carpet
+		AddVariety(GrassMeshes[0], 34.0f, 11000, 17500, 1.15f, 1.85f, 0.72f, 1.15f); // Lush Continuous Emerald Meadow Carpet
 	}
 	if (GrassMeshes.Num() >= 2)
 	{
-		AddVariety(GrassMeshes[1], 44.0f, 9000, 14000, 0.95f, 1.50f, 0.78f, 1.24f); // Golden Otago Snow-Tussock Plumes
+		AddVariety(GrassMeshes[1], 18.0f, 11000, 17500, 1.05f, 1.65f, 0.78f, 1.24f); // Golden Otago Snow-Tussock Plumes
 	}
 	for (int32 i = 2; i < GrassMeshes.Num(); ++i)
 	{
-		AddVariety(GrassMeshes[i], 24.0f, 7500, 12000, 0.90f, 1.38f, 0.75f, 1.15f);
+		AddVariety(GrassMeshes[i], 10.0f, 8500, 14000, 0.95f, 1.45f, 0.75f, 1.15f);
 	}
 
-	// Crisp white & gold alpine meadow wildflowers dotting the lush roadside verge (Forza Horizon 6!)
-	const float FlowerEach = WildflowerMeshes.Num() > 0 ? FMath::Clamp(32.0f / WildflowerMeshes.Num(), 18.0f, 32.0f) : 0.0f;
+	// Crisp white & gold alpine meadow wildflowers dotting the lush roadside verge
+	const float FlowerEach = WildflowerMeshes.Num() > 0 ? FMath::Clamp(14.0f / WildflowerMeshes.Num(), 8.0f, 14.0f) : 0.0f;
 	for (UStaticMesh* M : WildflowerMeshes)
 	{
-		AddVariety(M, FlowerEach, 7500, 11500, 0.90f, 1.38f, 0.78f, 1.18f);
+		AddVariety(M, FlowerEach, 8500, 13000, 0.95f, 1.42f, 0.78f, 1.18f);
 	}
 
 	GrassType->MarkPackageDirty();
@@ -264,15 +263,15 @@ int32 UNZLandscapeBuilder::PopulateAlpineBiome(
 	};
 
 	TArray<UHierarchicalInstancedStaticMeshComponent*> GrassHISMs, ShrubHISMs, TreeHISMs, BoulderHISMs;
-	// Ultra-fast 40-tri photogrammetry carpet patches (125m verge reach!) + Nanite FULL-GROWN Conifers visible across the entire 7.5km bay!
+	// Lean roadside verge grass + Nanite-enabled conifers (bDisallowNanite=false eliminates 275ms non-Nanite PrePass/BasePass!)
 	for (int32 i = 0; i < GrassMeshes.Num(); ++i)
-		if (auto* C = MakeHISM(GrassMeshes[i], FString::Printf(TEXT("GrassHISM_%d"), i), false, 12500, true)) GrassHISMs.Add(C);
+		if (auto* C = MakeHISM(GrassMeshes[i], FString::Printf(TEXT("GrassHISM_%d"), i), false, 9500, true)) GrassHISMs.Add(C);
 	for (int32 i = 0; i < ShrubMeshes.Num(); ++i)
-		if (auto* C = MakeHISM(ShrubMeshes[i], FString::Printf(TEXT("ShrubHISM_%d"), i), false, 18000, true)) ShrubHISMs.Add(C);
+		if (auto* C = MakeHISM(ShrubMeshes[i], FString::Printf(TEXT("ShrubHISM_%d"), i), false, 11000, true)) ShrubHISMs.Add(C);
 	for (int32 i = 0; i < TreeMeshes.Num(); ++i)
-		if (auto* C = MakeHISM(TreeMeshes[i], FString::Printf(TEXT("TreeHISM_%d"), i), true, 900000, true)) TreeHISMs.Add(C);
+		if (auto* C = MakeHISM(TreeMeshes[i], FString::Printf(TEXT("TreeHISM_%d"), i), true, 320000, false)) TreeHISMs.Add(C);
 	for (int32 i = 0; i < BoulderMeshes.Num(); ++i)
-		if (auto* C = MakeHISM(BoulderMeshes[i], FString::Printf(TEXT("BoulderHISM_%d"), i), true, 160000, false)) BoulderHISMs.Add(C);
+		if (auto* C = MakeHISM(BoulderMeshes[i], FString::Printf(TEXT("BoulderHISM_%d"), i), true, 140000, false)) BoulderHISMs.Add(C);
 
 	FRandomStream Rng(45031687);
 	int32 TotalPlaced = 0;
@@ -316,15 +315,15 @@ int32 UNZLandscapeBuilder::PopulateAlpineBiome(
 		const FVector Center = FocusCentersCm[cIdx];
 		const bool bHero = (cIdx <= 2);
 
-		// Lush NZ silver ferns & alpine shrubs clustered along highway verges & under trees (within 380m)
-		const int32 ShrubAttempts = bHero ? 4200 : 1400;
+		// Lush NZ silver ferns & alpine shrubs clustered along highway verges & under trees (within 320m)
+		const int32 ShrubAttempts = bHero ? 900 : 320;
 		for (int32 i = 0; i < ShrubAttempts && ShrubHISMs.Num() > 0; ++i)
 		{
 			const float Ang = Rng.FRandRange(0.0f, TWO_PI);
-			const float Rad = FMath::Sqrt(Rng.FRand()) * 38000.0f;
+			const float Rad = FMath::Sqrt(Rng.FRand()) * 32000.0f;
 			const float X = Center.X + FMath::Cos(Ang) * Rad;
 			const float Y = Center.Y + FMath::Sin(Ang) * Rad;
-			if (IsNearRoad(X, Y, 1250.0f)) continue;
+			if (IsNearRoad(X, Y, 1450.0f)) continue;
 
 			FVector Loc, Norm;
 			if (!TraceGround(X, Y, Loc, Norm)) continue;
@@ -404,14 +403,14 @@ int32 UNZLandscapeBuilder::PopulateAlpineBiome(
 		}
 	}
 
-	// 2. Dense Forza Horizon 6 Roadside Verge Meadow Ribbon (3.7m..17.5m — continuous velvety carpet across BOTH rural highways AND town roads!)
-	for (int32 rIdx = 0; rIdx < RoadExclusionPointsCm.Num(); rIdx += 2)
+	// 2. Lean Roadside Verge Meadow Ribbon (4.5m..14m — hugs gravel shoulder cleanly without clipping asphalt or killing FPS!)
+	for (int32 rIdx = 0; rIdx < RoadExclusionPointsCm.Num(); rIdx += 3)
 	{
 		const FVector& RP = RoadExclusionPointsCm[rIdx];
 		bool bNearScenic = false;
 		for (int32 cIdx = 0; cIdx < FocusCentersCm.Num(); ++cIdx)
 		{
-			const float MaxR = (cIdx <= 6) ? 185000.0f : 90000.0f;
+			const float MaxR = (cIdx <= 6) ? 165000.0f : 80000.0f;
 			if (FVector::DistSquared2D(RP, FocusCentersCm[cIdx]) < MaxR * MaxR)
 			{
 				bNearScenic = true;
@@ -420,15 +419,14 @@ int32 UNZLandscapeBuilder::PopulateAlpineBiome(
 		}
 		if (!bNearScenic) continue;
 
-		// Dense solid overlapping carpet kissing the exact asphalt seal edge (4.15m..17.5m -> ZERO wide bare dirt strips!)
-		for (int32 g = 0; g < 40 && GrassHISMs.Num() > 0; ++g)
+		// Focused roadside verge carpet just outside the gravel shoulder (4.55m..13.5m -> ZERO tarmac clipping, 35+ FPS!)
+		for (int32 g = 0; g < 12 && GrassHISMs.Num() > 0; ++g)
 		{
 			const float Ang = Rng.FRandRange(0.0f, TWO_PI);
-			// Inner seal-edge ribbon (4.15m..6.5m) + mid verge (6.2m..10.5m) + sweeping outer fields (10.0m..17.5m)
-			const float Off = (g < 18) ? Rng.FRandRange(415.0f, 650.0f) : ((g < 29) ? Rng.FRandRange(620.0f, 1050.0f) : Rng.FRandRange(1000.0f, 1750.0f));
+			const float Off = (g < 6) ? Rng.FRandRange(455.0f, 720.0f) : Rng.FRandRange(700.0f, 1380.0f);
 			const float X = RP.X + FMath::Cos(Ang) * Off;
 			const float Y = RP.Y + FMath::Sin(Ang) * Off;
-			if (IsNearRoad(X, Y, 408.0f)) continue;
+			if (IsNearRoad(X, Y, 445.0f)) continue;
 
 			FVector Loc, Norm;
 			if (!TraceGround(X, Y, Loc, Norm)) continue;
@@ -479,38 +477,38 @@ int32 UNZLandscapeBuilder::PopulateAlpineBiome(
 			++TotalPlaced;
 		}
 
-		for (int32 s = 0; s < 3 && ShrubHISMs.Num() > 0; ++s)
+		for (int32 s = 0; s < 1 && ShrubHISMs.Num() > 0; ++s)
 		{
 			const float Ang = Rng.FRandRange(0.0f, TWO_PI);
-			const float Off = Rng.FRandRange(1250.0f, 4200.0f);
+			const float Off = Rng.FRandRange(1400.0f, 4200.0f);
 			const float X = RP.X + FMath::Cos(Ang) * Off;
 			const float Y = RP.Y + FMath::Sin(Ang) * Off;
-			if (IsNearRoad(X, Y, 1220.0f)) continue;
+			if (IsNearRoad(X, Y, 1380.0f)) continue;
 
 			FVector Loc, Norm;
 			if (!TraceGround(X, Y, Loc, Norm)) continue;
 			if (Loc.Z < LakeElevCm + 120.0f || Loc.Z > 108000.0f || Norm.Z < 0.54f) continue;
 
 			auto* HISM = ShrubHISMs[Rng.RandRange(0, ShrubHISMs.Num() - 1)];
-			const float S = Rng.FRandRange(1.1f, 2.3f);
+			const float S = Rng.FRandRange(1.0f, 1.8f);
 			PlaceCentered(HISM, Loc, FRotator(Rng.FRandRange(-5.f, 5.f), Rng.FRandRange(0.f, 360.f), Rng.FRandRange(-5.f, 5.f)), FVector(S), 8.0f);
 			++TotalPlaced;
 		}
 	}
 
-	// 3. Map-Wide Dense Southern Alps Pyramidal Conifer Forests (1,350 full-skirted spruce/fir groves across full 18.9km x 12.2km!)
-	for (int32 g = 0; g < 1350 && TreeHISMs.Num() > 0; ++g)
+	// 3. Map-Wide Distant Southern Alps Conifer Groves (Nanite-enabled, strictly clear of all roads & urban footprints!)
+	for (int32 g = 0; g < 420 && TreeHISMs.Num() > 0; ++g)
 	{
 		const float GX = Rng.FRandRange(-940000.0f, 820000.0f);
 		const float GY = Rng.FRandRange(-580000.0f, 580000.0f);
-		const int32 GroveSize = Rng.RandRange(10, 18);
+		const int32 GroveSize = Rng.RandRange(6, 12);
 		for (int32 t = 0; t < GroveSize; ++t)
 		{
 			const float TAng = Rng.FRandRange(0.0f, TWO_PI);
-			const float TRad = FMath::Sqrt(Rng.FRand()) * 12500.0f; // 125m organic alpine conifer forest cluster
+			const float TRad = FMath::Sqrt(Rng.FRand()) * 9500.0f; // 95m organic alpine conifer forest cluster
 			const float X = GX + FMath::Cos(TAng) * TRad;
 			const float Y = GY + FMath::Sin(TAng) * TRad;
-			if (IsNearRoad(X, Y, 1300.0f)) continue;
+			if (IsNearRoad(X, Y, 2100.0f)) continue;
 
 			FVector Loc, Norm;
 			if (!TraceGround(X, Y, Loc, Norm)) continue;
@@ -820,7 +818,7 @@ int32 UNZLandscapeBuilder::PopulateMegaplantsBiome(
 					X = GX + FMath::Cos(TAng) * TRad;
 					Y = GY + FMath::Sin(TAng) * TRad;
 				}
-				if (IsNearExcluded(X, Y, bUrban ? 1450.0f : 1550.0f)) continue;
+				if (IsNearExcluded(X, Y, bUrban ? 2150.0f : 1850.0f)) continue;
 
 				FVector Loc, Norm;
 				if (!TraceGround(X, Y, Loc, Norm)) continue;

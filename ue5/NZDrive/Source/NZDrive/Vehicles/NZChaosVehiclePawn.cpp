@@ -54,6 +54,11 @@ ANZChaosVehiclePawn::ANZChaosVehiclePawn()
 		BodyVisualMesh->SetStaticMesh(FallbackBodyMesh.Object);
 	}
 
+	DriverVisualMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("DriverVisualMesh"));
+	DriverVisualMesh->SetupAttachment(BodyVisualMesh);
+	DriverVisualMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	DriverVisualMesh->SetCastShadow(true);
+
 	GlassVisualMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("GlassVisualMesh"));
 	GlassVisualMesh->SetupAttachment(BodyVisualMesh);
 	GlassVisualMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
@@ -203,6 +208,10 @@ void ANZChaosVehiclePawn::BeginPlay()
 	if (UStaticMesh* FBody = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Vehicles/Ferrari458/SM_Ferrari458_Body.SM_Ferrari458_Body")))
 	{
 		if (BodyVisualMesh) BodyVisualMesh->SetStaticMesh(FBody);
+	}
+	if (UStaticMesh* FDriver = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Vehicles/Ferrari458/SM_NZ_Driver.SM_NZ_Driver")))
+	{
+		if (DriverVisualMesh) DriverVisualMesh->SetStaticMesh(FDriver);
 	}
 	if (UStaticMesh* FWheel = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Vehicles/Ferrari458/SM_Ferrari458_Wheel.SM_Ferrari458_Wheel")))
 	{
@@ -662,12 +671,41 @@ void ANZChaosVehiclePawn::UpdateCameraForMode(float DeltaSeconds)
 		TargetRot = FRotator(-2.0f, 0.0f, 0.0f);
 		TargetFOV += 5.0f;
 		break;
-	default: // Low Dramatic Rear-3/4 Forza Horizon Hero Showcase (full car + highway + alpine peaks!)
+	case 3: // Low Dramatic Rear-3/4 Hero Showcase
 		TargetArm = 490.0f;
 		TargetLoc = FVector(25.0f, 0.0f, 96.0f);
 		TargetRot = FRotator(-5.0f, -28.0f, 0.0f);
 		TargetFOV = 64.0f;
 		break;
+	case 4: // Cockpit Driver Eye Camera (LHD driver seat looking over steering wheel & hood)
+		TargetArm = 0.0f;
+		TargetLoc = FVector(6.0f, -44.5f, 104.0f);
+		TargetRot = FRotator(-3.0f, 0.0f, 0.0f);
+		TargetFOV = 74.0f;
+		break;
+	case 5: // Front 3/4 Showcase
+		TargetArm = 470.0f;
+		TargetLoc = FVector(10.0f, 0.0f, 88.0f);
+		TargetRot = FRotator(-5.5f, 148.0f, 0.0f);
+		TargetFOV = 58.0f;
+		break;
+	case 6: // Side Profile Showcase
+		TargetArm = 520.0f;
+		TargetLoc = FVector(0.0f, 0.0f, 84.0f);
+		TargetRot = FRotator(-3.5f, 90.0f, 0.0f);
+		TargetFOV = 54.0f;
+		break;
+	default: // Wheel & Caliper Close-Up Showcase (Front-Right wheel)
+		TargetArm = 165.0f;
+		TargetLoc = FVector(115.0f, 45.0f, 46.0f);
+		TargetRot = FRotator(-4.0f, 112.0f, 0.0f);
+		TargetFOV = 48.0f;
+		break;
+	}
+
+	if (DriverVisualMesh)
+	{
+		DriverVisualMesh->SetVisibility(CameraMode != 2 && CameraMode != 4);
 	}
 
 	SpringArm->TargetArmLength = FMath::FInterpTo(SpringArm->TargetArmLength, TargetArm, DeltaSeconds, 6.5f);

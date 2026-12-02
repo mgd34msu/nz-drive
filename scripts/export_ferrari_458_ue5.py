@@ -1,25 +1,27 @@
 #!/usr/bin/env python3
 """
-Export the real 2011 Ferrari 458 Italia (data/assets/models/ferrari.glb) into
-exact UE5-native coordinate/winding .OBJ meshes:
-  - SM_Ferrari458_Body.obj   (+X forward, +Y right, +Z up, centered X/Y, tires bottom at Z=0,
-                              plus a flush 3D New Zealand rear license plate!)
-  - SM_Ferrari458_Wheel.obj  (single wheel+rim+tire centered at (0,0,0), outer rim face = +Y,
-                              ready for ANZChaosVehiclePawn's 4 spinning/steering wheel slots!)
-
-Remember UE5 OBJ importer rule (verified to 0.1mm):
-  UE5 negates Y and flips winding on import, so we write (x, -y, z), (nx, -ny, nz),
-  and reversed face winding (a, c, b) so the imported asset matches exact UE5 coordinates!
+Export the real 2011 Ferrari 458 Italia/Spider (data/assets/models/ferrari.glb) into
+clean UE5-native .OBJ meshes + high-res detail PBR textures + seated open-top driver:
+  - SM_Ferrari458_Body.obj   (+X fwd, +Y right, +Z up, coincident backface duplicates stripped!,
+                              separated Ferrari_Grille, Mirror_Glass, Ferrari_BrakeCaliper,
+                              flush 3D NZ rear plate & inner dark wheel-arch liners)
+  - SM_Ferrari458_Wheel.obj  (wheel+rim+tire centered at hub with cylindrical Pirelli P-Zero tread UVs)
+  - SM_NZ_Driver.obj         (anatomically proportioned seated driver gripping the steering wheel,
+                              hidden automatically in Cockpit camera mode!)
+  - Textures: NZ_FerrariGrille_{diff,nor,rough}.png & NZ_TireTread_{diff,nor,rough}.png
 """
 import json
 import math
 import os
 import struct
 import numpy as np
+from PIL import Image, ImageDraw
 
 GLB_PATH = "/home/buzzkill/Projects/nz-drive/data/assets/models/ferrari.glb"
 OUT_DIR = "/home/buzzkill/Projects/nz-drive/data/assets/aaa_generated/vehicles"
+OUT_TEX_DIR = "/home/buzzkill/Projects/nz-drive/data/assets/aaa_generated/textures"
 os.makedirs(OUT_DIR, exist_ok=True)
+os.makedirs(OUT_TEX_DIR, exist_ok=True)
 
 
 def quat_to_mat(q):
@@ -74,12 +76,6 @@ def read_accessor(j, bdata, acc_idx):
 
 
 def gltf_to_ue5_vec(pts):
-    """Three.js ferrari.glb has: front = -Z, right = -X (or +X), up = +Y, units = meters.
-    Let's map:
-      UE5 X (forward) = -glTF_Z * 100
-      UE5 Y (right)   = +glTF_X * 100
-      UE5 Z (up)      = +glTF_Y * 100
-    Verify chirality: det([[0,0,-1],[1,0,0],[0,1,0]]) = +1 (pure right-handed rotation, preserves outward normals!)."""
     out = np.empty_like(pts)
     out[:, 0] = -pts[:, 2] * 100.0
     out[:, 1] =  pts[:, 0] * 100.0
@@ -96,10 +92,61 @@ def gltf_to_ue5_nrm(nrms):
     return out / np.maximum(lens, 1e-8)
 
 
+def strip_coincident_backfaces(V, N, UV, tris, center_ref=np.array([0.0, 0.0, 52.0])):
+    """Strip exact coincident double-sided backface duplicate triangles baked in ferrari.glb!
+    CRITICAL: Keeps ONLY the face whose GEOMETRIC WINDING normal g = cross(p1-p0, p2-p0) points OUTWARD,
+    and ensures vertex normals N agree with the outward geometric normal (fixing ferrari.glb's inverted Shell-A normals!)."""
+    if len(tris) == 0:
+        return V, N, UV, tris
+    p0 = V[tris[:, 0]]
+    p1 = V[tris[:, 1]]
+    p2 = V[tris[:, 2]]
+    cent = (p0 + p1 + p2) / 3.0
+    g_raw = np.cross(p1 - p0, p2 - p0)
+    g_len = np.linalg.norm(g_raw, axis=1, keepdims=True)
+    g_unit = g_raw / np.maximum(g_len, 1e-8)
+
+    # Score by OUTWARD GEOMETRIC WINDING (so Vulkan NEVER backface-culls outer bodywork!)
+    out_dir = cent - center_ref
+    out_dir[:, 0] *= 0.45
+    out_len = np.linalg.norm(out_dir, axis=1, keepdims=True)
+    out_dir = out_dir / np.maximum(out_len, 1e-6)
+    score = np.sum(g_unit * out_dir, axis=1) + np.where(cent[:, 2] > 72.0, 0.35 * g_unit[:, 2], 0.0)
+
+    q = np.round(V * 20.0).astype(np.int64)
+    best_for_key = {}
+    for ti in range(len(tris)):
+        a, b, c = tris[ti]
+        k = tuple(sorted((
+            (int(q[a, 0]), int(q[a, 1]), int(q[a, 2])),
+            (int(q[b, 0]), int(q[b, 1]), int(q[b, 2])),
+            (int(q[c, 0]), int(q[c, 1]), int(q[c, 2])),
+        )))
+        sc = float(score[ti])
+        prev = best_for_key.get(k)
+        if prev is None or sc > prev[0]:
+            best_for_key[k] = (sc, ti)
+
+    keep_idx = sorted(v[1] for v in best_for_key.values())
+    kept_tris = tris[keep_idx]
+    kept_g = g_unit[keep_idx]
+
+    # Fix ferrari.glb's inverted vertex normals on Shell A: ensure every vertex normal aligns with outward geometric winding!
+    N_fixed = N.copy()
+    v_dot_sum = np.zeros(len(V), dtype=np.float64)
+    for fi in range(len(kept_tris)):
+        g = kept_g[fi]
+        for vi in kept_tris[fi]:
+            v_dot_sum[vi] += float(np.dot(N[vi], g))
+    flip_mask = v_dot_sum < 0.0
+    N_fixed[flip_mask] = -N_fixed[flip_mask]
+    return V, N_fixed, UV, kept_tris
+
+
 def write_ue5_obj(path, parts):
     """parts: list of (mat_name, V_ue5, N_ue5, UV, tris). Applies UE5 OBJ Y-negation & winding flip!"""
     with open(path, "w") as f:
-        f.write("# Ferrari 458 Italia (UE5-native coordinate/winding verified)\n")
+        f.write("# Ferrari 458 / Driver (UE5-native coordinate/winding verified)\n")
         v_off = 1
         vt_off = 1
         vn_off = 1
@@ -109,14 +156,12 @@ def write_ue5_obj(path, parts):
                 continue
             f.write(f"g {mat_name}\n")
             f.write(f"usemtl {mat_name}\n")
-            # UE5 OBJ importer negates Y and reverses face winding
             for p in V:
                 f.write(f"v {p[0]:.3f} {-p[1]:.3f} {p[2]:.3f}\n")
             for t in UV:
                 f.write(f"vt {t[0]:.5f} {1.0 - t[1]:.5f}\n")
             for n in N:
                 f.write(f"vn {n[0]:.5f} {-n[1]:.5f} {n[2]:.5f}\n")
-            # Reversed winding (a, c, b)
             for a, b, c in tris:
                 ia, ib, ic = int(a) + v_off, int(b) + v_off, int(c) + v_off
                 ta, tb, tc = int(a) + vt_off, int(b) + vt_off, int(c) + vt_off
@@ -129,32 +174,246 @@ def write_ue5_obj(path, parts):
     print(f"[Ferrari458] Wrote {path} ({total_tris:,} tris, {len(parts)} submeshes)")
 
 
-def make_box_part(mat_name, cx, cy, cz, sx, sy, sz):
-    hx, hy, hz = sx * 0.5, sy * 0.5, sz * 0.5
-    # 6 faces with outward normals in UE5 space (+X fwd, +Y right, +Z up)
-    faces = [
-        ((-1, 0, 0), [(-hx, -hy, -hz), (-hx, -hy, hz), (-hx, hy, hz), (-hx, hy, -hz)]),  # rear (-X)
-        (( 1, 0, 0), [( hx, -hy, -hz), ( hx, hy, -hz), ( hx, hy, hz), ( hx, -hy, hz)]),  # front (+X)
-        (( 0,-1, 0), [(-hx, -hy, -hz), ( hx, -hy, -hz), ( hx, -hy, hz), (-hx, -hy, hz)]),
-        (( 0, 1, 0), [(-hx,  hy, -hz), (-hx,  hy, hz), ( hx,  hy, hz), ( hx,  hy, -hz)]),
-        (( 0, 0, 1), [(-hx, -hy,  hz), ( hx, -hy,  hz), ( hx,  hy, hz), (-hx,  hy,  hz)]),
-        (( 0, 0,-1), [(-hx, -hy, -hz), (-hx,  hy, -hz), ( hx,  hy,-hz), ( hx, -hy, -hz)]),
-    ]
-    V, N, UV, T = [], [], [], []
-    for n, quad in faces:
-        base = len(V)
-        # UV (0,0) top-left -> (1,1) bottom-right on rear face (-X) when viewed from behind (+Y is right!)
-        uvs = [(0.0, 1.0), (0.0, 0.0), (1.0, 0.0), (1.0, 1.0)]
-        for (px, py, pz), uv in zip(quad, uvs):
-            V.append([cx + px, cy + py, cz + pz])
-            N.append(list(n))
-            UV.append(list(uv))
-        T.append([base, base + 1, base + 2])
-        T.append([base, base + 2, base + 3])
-    return (mat_name, np.array(V), np.array(N), np.array(UV), np.array(T, dtype=np.int64))
+def save_normal_from_height(h, strength, out_path):
+    gx = np.roll(h, -1, axis=1) - np.roll(h, 1, axis=1)
+    gy = np.roll(h, -1, axis=0) - np.roll(h, 1, axis=0)
+    nx = -gx * strength
+    ny = gy * strength
+    nz = np.ones_like(h)
+    inv = 1.0 / np.sqrt(nx*nx + ny*ny + nz*nz + 1e-6)
+    rgb = np.stack([
+        np.clip((nx * inv * 0.5 + 0.5) * 255.0, 0, 255),
+        np.clip((ny * inv * 0.5 + 0.5) * 255.0, 0, 255),
+        np.clip((nz * inv * 0.5 + 0.5) * 255.0, 0, 255),
+    ], axis=-1).astype(np.uint8)
+    Image.fromarray(rgb, "RGB").save(out_path)
+
+
+def generate_vehicle_detail_textures():
+    """Generate crisp 1K Ferrari Hexagonal Honeycomb Grille & Pirelli P-Zero Tire Tread PBR textures!"""
+    S = 1024
+    # 1. Ferrari 458 Rear Honeycomb Mesh Grille (anodized satin-black hexagonal lattice over deep shadow backing)
+    img_h = Image.new("L", (S, S), 14)
+    d = ImageDraw.Draw(img_h)
+    rad = 26.0
+    dx = rad * 1.5
+    dy = rad * math.sqrt(3.0)
+    cols = int(S / dx) + 3
+    rows = int(S / dy) + 3
+    # Draw crisp bright raised hexagonal struts (240) surrounding recessed dark interior holes (14)
+    d.rectangle([0, 0, S, S], fill=235)
+    for c in range(-1, cols):
+        for r in range(-1, rows):
+            cx = c * dx
+            cy = r * dy + (0.5 * dy if (c % 2) else 0.0)
+            pts = [(cx + math.cos(math.radians(60 * k)) * (rad * 0.78),
+                    cy + math.sin(math.radians(60 * k)) * (rad * 0.78)) for k in range(6)]
+            d.polygon(pts, fill=10)
+    h_arr = np.asarray(img_h, dtype=np.float32) / 255.0
+    # Slight smooth bevel for strong specular rim catches on every honeycomb cell!
+    h_blur = (h_arr + np.roll(h_arr, 1, 0) + np.roll(h_arr, -1, 0) + np.roll(h_arr, 1, 1) + np.roll(h_arr, -1, 1)) / 5.0
+    # Albedo: metallic satin charcoal on hex web, near-black inside perforations
+    diff = np.zeros((S, S, 3), dtype=np.uint8)
+    web_v = np.clip(10 + h_blur * 58.0, 0, 255)
+    diff[:, :, 0] = web_v.astype(np.uint8)
+    diff[:, :, 1] = (web_v * 1.02).clip(0, 255).astype(np.uint8)
+    diff[:, :, 2] = (web_v * 1.08).clip(0, 255).astype(np.uint8)
+    rough = np.clip((0.92 - h_blur * 0.54) * 255.0, 0, 255).astype(np.uint8)
+    Image.fromarray(diff, "RGB").save(os.path.join(OUT_TEX_DIR, "NZ_FerrariGrille_diff_1k.png"))
+    Image.fromarray(rough, "L").save(os.path.join(OUT_TEX_DIR, "NZ_FerrariGrille_rough_1k.png"))
+    save_normal_from_height(h_blur, 4.5, os.path.join(OUT_TEX_DIR, "NZ_FerrariGrille_nor_1k.png"))
+
+    # 2. Pirelli P-Zero High-Performance Tire Tread (4 deep circumferential water channels + angled shoulder sipes!)
+    th = np.full((S, S), 0.88, dtype=np.float32)
+    yy, xx = np.mgrid[0:S, 0:S]
+    u = xx / float(S)  # around circumference
+    v = yy / float(S)  # across tire width
+    # 4 deep longitudinal rain grooves across the tread face (v in 0.22..0.78)
+    for gv in (0.28, 0.43, 0.57, 0.72):
+        th[np.abs(v - gv) < 0.024] = 0.08
+    # Angled diagonal shoulder sipes on outer & inner shoulder ribs
+    sipe_phase_l = ((u * 24.0 + v * 3.5) % 1.0)
+    sipe_phase_r = ((u * 24.0 - v * 3.5) % 1.0)
+    shoulder_l = (v > 0.08) & (v < 0.26) & (sipe_phase_l < 0.16)
+    shoulder_r = (v > 0.74) & (v < 0.92) & (sipe_phase_r < 0.16)
+    center_sipe = (v > 0.44) & (v < 0.56) & (((u * 24.0 + v * 2.0) % 1.0) < 0.12)
+    th[shoulder_l | shoulder_r | center_sipe] = 0.22
+    # Subtle micro rubber grain
+    rng = np.random.default_rng(45801)
+    grain = rng.normal(0.0, 0.035, (S, S)).astype(np.float32)
+    th = np.clip(th + grain, 0.0, 1.0)
+    th_s = (th + np.roll(th, 1, 0) + np.roll(th, -1, 0) + np.roll(th, 1, 1) + np.roll(th, -1, 1)) / 5.0
+
+    tdiff = np.zeros((S, S, 3), dtype=np.uint8)
+    tv = np.clip(14.0 + th_s * 24.0, 0, 255)
+    tdiff[:, :, 0] = tv.astype(np.uint8)
+    tdiff[:, :, 1] = (tv * 1.01).astype(np.uint8)
+    tdiff[:, :, 2] = (tv * 1.04).astype(np.uint8)
+    trough = np.clip((0.90 - th_s * 0.20) * 255.0, 0, 255).astype(np.uint8)
+    Image.fromarray(tdiff, "RGB").save(os.path.join(OUT_TEX_DIR, "NZ_TireTread_diff_1k.png"))
+    Image.fromarray(trough, "L").save(os.path.join(OUT_TEX_DIR, "NZ_TireTread_rough_1k.png"))
+    save_normal_from_height(th_s, 3.8, os.path.join(OUT_TEX_DIR, "NZ_TireTread_nor_1k.png"))
+    print("[Ferrari458] Generated 1K Honeycomb Grille + Pirelli P-Zero Tire Tread PBR textures!")
+
+
+def build_seated_driver_mesh():
+    """Sculpt a clean, anatomically proportioned seated driver inside the 458 Spider LHD cockpit (Y = -44.5cm)!
+    Materials:
+      - Driver_Jacket : Tailored dark charcoal-espresso touring leather/alcantara jacket + collar
+      - Driver_Shirt  : Crisp charcoal crewneck under-collar
+      - Driver_Skin   : Natural warm skin tone (neck, ears, lower face)
+      - Driver_Hair   : Sculpted natural dark brown hair with layered crown volume
+      - Driver_Shades : Glossy dark aviator touring sunglasses
+      - Driver_Gloves : Perforated dark motorsport driving gloves gripping the steering wheel at 9-and-3!"""
+    parts_by_mat = {}
+
+    def add_mesh(mat, V, N, UV, T):
+        if mat not in parts_by_mat:
+            parts_by_mat[mat] = ([], [], [], [])
+        Vs, Ns, UVs, Ts = parts_by_mat[mat]
+        off = sum(len(x) for x in Vs)
+        Vs.append(V)
+        Ns.append(N)
+        UVs.append(UV)
+        Ts.append(T + off)
+
+    def make_ellipsoid(center, radii, rot_euler=(0.0, 0.0, 0.0), n_u=16, n_v=12):
+        cx, cy, cz = center
+        rx, ry, rz = radii
+        pr, pp, py = map(math.radians, rot_euler)
+        # Pitch around Y, Yaw around Z, Roll around X
+        Rx = np.array([[1, 0, 0], [0, math.cos(pr), -math.sin(pr)], [0, math.sin(pr), math.cos(pr)]])
+        Ry = np.array([[math.cos(pp), 0, math.sin(pp)], [0, 1, 0], [-math.sin(pp), 0, math.cos(pp)]])
+        Rz = np.array([[math.cos(py), -math.sin(py), 0], [math.sin(py), math.cos(py), 0], [0, 0, 1]])
+        R = Rz @ Ry @ Rx
+        V, N, UV = [], [], []
+        for iv in range(n_v + 1):
+            phi = math.pi * (iv / float(n_v) - 0.5)
+            cp, sp = math.cos(phi), math.sin(phi)
+            for iu in range(n_u + 1):
+                theta = 2.0 * math.pi * (iu / float(n_u))
+                ct, st = math.cos(theta), math.sin(theta)
+                lp = np.array([rx * cp * ct, ry * cp * st, rz * sp])
+                ln = np.array([cp * ct / max(rx, 1e-4), cp * st / max(ry, 1e-4), sp / max(rz, 1e-4)])
+                ln /= max(np.linalg.norm(ln), 1e-8)
+                wp = R @ lp + np.array([cx, cy, cz])
+                wn = R @ ln
+                V.append(wp)
+                N.append(wn)
+                UV.append([iu / float(n_u), iv / float(n_v)])
+        T = []
+        stride = n_u + 1
+        for iv in range(n_v):
+            for iu in range(n_u):
+                a = iv * stride + iu
+                b = a + 1
+                c = a + stride
+                d = c + 1
+                T.append([a, b, d])
+                T.append([a, d, c])
+        return np.array(V), np.array(N), np.array(UV), np.array(T, dtype=np.int64)
+
+    def make_capsule_limb(p0, p1, r0, r1, n_seg=14, n_rings=8):
+        p0 = np.array(p0, dtype=np.float64)
+        p1 = np.array(p1, dtype=np.float64)
+        axis = p1 - p0
+        L = np.linalg.norm(axis)
+        if L < 1e-4:
+            return make_ellipsoid(p0, (r0, r0, r0))
+        ez = axis / L
+        ref = np.array([0.0, 0.0, 1.0]) if abs(ez[2]) < 0.9 else np.array([1.0, 0.0, 0.0])
+        ex = np.cross(ref, ez)
+        ex /= np.linalg.norm(ex)
+        ey = np.cross(ez, ex)
+
+        V, N, UV = [], [], []
+        for ir in range(n_rings + 1):
+            t = ir / float(n_rings)
+            # Taper smoothly at end caps
+            if t < 0.12:
+                k = t / 0.12
+                rad = r0 * math.sin(k * math.pi * 0.5)
+                center = p0 - ez * (r0 * 0.55 * (1.0 - k))
+            elif t > 0.88:
+                k = (1.0 - t) / 0.12
+                rad = r1 * math.sin(k * math.pi * 0.5)
+                center = p1 + ez * (r1 * 0.55 * (1.0 - k))
+            else:
+                k = (t - 0.12) / 0.76
+                rad = r0 * (1.0 - k) + r1 * k
+                center = p0 + axis * k
+            for iseg in range(n_seg + 1):
+                ang = 2.0 * math.pi * (iseg / float(n_seg))
+                dvec = math.cos(ang) * ex + math.sin(ang) * ey
+                V.append(center + dvec * max(rad, 0.15))
+                N.append(dvec)
+                UV.append([iseg / float(n_seg), t])
+        T = []
+        stride = n_seg + 1
+        for ir in range(n_rings):
+            for iseg in range(n_seg):
+                a = ir * stride + iseg
+                b = a + 1
+                c = a + stride
+                d = c + 1
+                T.append([a, b, d])
+                T.append([a, d, c])
+        return np.array(V), np.array(N), np.array(UV), np.array(T, dtype=np.int64)
+
+    # Seat centerline Y = -44.5cm (exact LHD Ferrari 458 driver's seat!)
+    sy = -44.5
+
+    # 1. Pelvis, thighs & tailored touring jacket torso (reclined ~16 deg naturally in bucket seat)
+    add_mesh("Driver_Jacket", *make_ellipsoid((5.0, sy, 48.0), (14.5, 17.5, 13.0), (0, -14, 0), 18, 12))      # lower torso / waist
+    add_mesh("Driver_Jacket", *make_ellipsoid((2.0, sy, 66.0), (13.8, 20.0, 17.5), (0, -18, 0), 20, 14))      # ribcage / chest
+    add_mesh("Driver_Jacket", *make_ellipsoid((-0.5, sy, 81.5), (12.0, 23.0, 10.5), (0, -14, 0), 20, 12))     # broad shoulders
+    # Raised touring leather jacket collar around lower neck
+    add_mesh("Driver_Jacket", *make_capsule_limb((-2.0, sy, 87.5), (0.0, sy, 93.8), 7.8, 7.2, 16, 6))
+    add_mesh("Driver_Shirt",  *make_ellipsoid((4.0, sy, 88.5), (6.5, 8.2, 5.5), (0, -10, 0), 14, 10))
+    # Thighs seated on cushion reaching toward pedals
+    add_mesh("Driver_Jacket", *make_capsule_limb((6.0, sy - 9.5, 42.0), (42.0, sy - 10.0, 44.0), 8.2, 6.8))
+    add_mesh("Driver_Jacket", *make_capsule_limb((6.0, sy + 9.5, 42.0), (42.0, sy + 10.0, 44.0), 8.2, 6.8))
+
+    # 2. Articulated arms & gloved hands gripping steering wheel rim at 9-and-3!
+    # Steering wheel rim sits at X ~ 43cm, Y = sy +/- 15cm, Z ~ 82cm
+    for side in (-1.0, 1.0):
+        sh = (0.0,  sy + side * 20.5, 82.0)
+        el = (19.5, sy + side * 22.0, 68.5)
+        wr = (40.5, sy + side * 15.2, 81.0)
+        hd = (44.0, sy + side * 14.5, 82.5)
+        add_mesh("Driver_Jacket", *make_ellipsoid(sh, (7.0, 6.8, 7.2)))
+        add_mesh("Driver_Jacket", *make_capsule_limb(sh, el, 6.2, 5.2))
+        add_mesh("Driver_Jacket", *make_capsule_limb(el, wr, 5.0, 3.8))
+        add_mesh("Driver_Gloves", *make_ellipsoid(hd, (4.8, 3.6, 4.2), (0, 12, side * -18), 14, 10))
+
+    # 3. Neck, natural head, sculpted dark hair & touring sunglasses (visible cleanly above headrest in chase & 3/4 views!)
+    add_mesh("Driver_Skin",   *make_capsule_limb((-0.8, sy, 91.0), (1.8, sy, 99.5), 5.6, 5.3, 16, 6))
+    # Main cranium & jaw
+    add_mesh("Driver_Skin",   *make_ellipsoid((2.8, sy, 105.5), (9.6, 7.6, 10.6), (0, 6, 0), 22, 16))
+    add_mesh("Driver_Skin",   *make_ellipsoid((5.4, sy, 101.2), (6.5, 5.4, 5.6), (0, 14, 0), 16, 12))          # chin/jaw
+    # Ears
+    add_mesh("Driver_Skin",   *make_ellipsoid((1.2, sy - 7.5, 105.2), (2.2, 1.4, 3.0), (0, 0, -10), 10, 8))
+    add_mesh("Driver_Skin",   *make_ellipsoid((1.2, sy + 7.5, 105.2), (2.2, 1.4, 3.0), (0, 0,  10), 10, 8))
+    # Layered sculpted dark-brown hair (covers back & crown cleanly from chase camera!)
+    add_mesh("Driver_Hair",   *make_ellipsoid((1.4, sy, 107.6), (10.2, 8.2, 9.6), (0, -8, 0), 22, 16))
+    add_mesh("Driver_Hair",   *make_ellipsoid((-0.8, sy, 104.2), (8.4, 7.8, 7.2), (0, -14, 0), 18, 12))        # nape/back hair
+    add_mesh("Driver_Hair",   *make_ellipsoid((4.8, sy + 1.2, 113.2), (7.6, 6.8, 4.2), (0, 12, 8), 16, 10))    # swept crown volume
+    # Wraparound dark touring sunglasses (visible from front 3/4 & side profile!)
+    add_mesh("Driver_Shades", *make_ellipsoid((11.4, sy - 3.3, 106.5), (1.8, 3.2, 2.3), (0, 0, -12), 12, 8))
+    add_mesh("Driver_Shades", *make_ellipsoid((11.4, sy + 3.3, 106.5), (1.8, 3.2, 2.3), (0, 0,  12), 12, 8))
+    add_mesh("Driver_Shades", *make_capsule_limb((11.8, sy - 6.4, 107.2), (2.0, sy - 7.6, 107.0), 0.55, 0.55, 8, 4))
+    add_mesh("Driver_Shades", *make_capsule_limb((11.8, sy + 6.4, 107.2), (2.0, sy + 7.6, 107.0), 0.55, 0.55, 8, 4))
+
+    parts = []
+    for mat, (Vs, Ns, UVs, Ts) in parts_by_mat.items():
+        parts.append((mat, np.vstack(Vs), np.vstack(Ns), np.vstack(UVs), np.vstack(Ts)))
+    write_ue5_obj(os.path.join(OUT_DIR, "SM_NZ_Driver.obj"), parts)
 
 
 def main():
+    generate_vehicle_detail_textures()
+    build_seated_driver_mesh()
+
     with open(GLB_PATH, "rb") as f:
         f.read(12)
         clen, _ = struct.unpack("<II", f.read(8))
@@ -166,7 +425,6 @@ def main():
     meshes = j["meshes"]
     mats = [m.get("name", f"Mat_{i}") for i, m in enumerate(j.get("materials", []))]
 
-    # Walk scene graph, separating body vs wheel_fr (right-front wheel whose outer face is +X in glTF -> +Y in UE5!)
     body_parts = []
     wheel_parts = []
     wheel_centers_ue5 = {}
@@ -179,7 +437,6 @@ def main():
         cur_wheel = in_wheel
         if name in ("wheel_fl", "wheel_fr", "wheel_rl", "wheel_rr"):
             cur_wheel = name
-            # Record wheel center in UE5 space
             c_gltf = (M @ np.array([0.0, 0.0, 0.0, 1.0]))[:3]
             c_ue5 = gltf_to_ue5_vec(c_gltf.reshape(1, 3))[0]
             wheel_centers_ue5[name] = c_ue5
@@ -214,10 +471,14 @@ def main():
 
                 mat_idx = prim.get("material", 0)
                 mname = mats[mat_idx] if mat_idx < len(mats) else "Body_Color"
-                # Keep glass & lights clean
-                if name in ("lights_red",) or mname == "Taillight_Glass":
+                # Separate dedicated materials for honeycomb rear grilles & brake calipers!
+                if name == "grills":
+                    mname = "Ferrari_Grille"
+                elif name == "brakes":
+                    mname = "Ferrari_BrakeCaliper"
+                elif name == "lights_red" or mname == "Taillight_Glass":
                     mname = "Taillight_Glass"
-                elif name in ("glass",) or mname == "Glass_Gray":
+                elif name == "glass" or mname == "Glass_Gray":
                     mname = "Glass_Gray"
 
                 if cur_wheel is None:
@@ -232,22 +493,34 @@ def main():
     for root_i in scene_nodes:
         walk(root_i, np.eye(4, dtype=np.float64), None)
 
-    # Center wheel_fr around its own center (so spinning & steering pivot cleanly at hub!)
+    # Center wheel_fr around hub & project clean cylindrical Pirelli P-Zero tire-tread UVs onto Tires!
     if wheel_parts:
         all_wv = np.vstack([p[1] for p in wheel_parts])
         w_center = 0.5 * (all_wv.min(axis=0) + all_wv.max(axis=0))
         w_min_z = float(all_wv[:, 2].min())
         w_radius = 0.5 * float(all_wv[:, 2].max() - all_wv[:, 2].min())
-        wheel_parts = [(m, V - w_center, N, uv, idx) for (m, V, N, uv, idx) in wheel_parts]
+        new_wp = []
+        for (m, V, N, uv, idx) in wheel_parts:
+            Vc = V - w_center
+            Vc, N_clean, uv, idx_clean = strip_coincident_backfaces(Vc, N, uv, idx, center_ref=np.array([0.0, 0.0, 0.0]))
+            uv_out = uv.copy()
+            if m == "Tires":
+                # Cylindrical UV around +Y wheel axle so circumferential grooves & shoulder sipes wrap seamlessly!
+                ang = np.arctan2(Vc[:, 2], Vc[:, 0]) / (2.0 * math.pi) + 0.5
+                y_min, y_max = float(Vc[:, 1].min()), float(Vc[:, 1].max())
+                y_norm = (Vc[:, 1] - y_min) / max(y_max - y_min, 1.0)
+                uv_out[:, 0] = ang * 4.0
+                uv_out[:, 1] = y_norm
+            new_wp.append((m, Vc, N_clean, uv_out, idx_clean))
+        wheel_parts = new_wp
         print(f"[Ferrari458] Wheel_FR center={w_center.round(2)} cm, radius={w_radius:.1f} cm, ground_z={w_min_z:.2f} cm")
     else:
         w_min_z = 0.0
 
-    # Shift body vertically so tire contact patch sits cleanly at Z=0 (and center X around wheel midpoint!)
+    # Shift body vertically so tire contact patch sits cleanly at Z=0
     all_bv = np.vstack([p[1] for p in body_parts])
     b_min = all_bv.min(axis=0)
     b_max = all_bv.max(axis=0)
-    # Use front/rear wheel midpoint as X=0 so chassis matches Chaos wheel bones symmetrically!
     if "wheel_fr" in wheel_centers_ue5 and "wheel_rr" in wheel_centers_ue5:
         x_mid = 0.5 * (wheel_centers_ue5["wheel_fr"][0] + wheel_centers_ue5["wheel_rr"][0])
     else:
@@ -255,27 +528,48 @@ def main():
     y_mid = 0.5 * (b_min[1] + b_max[1])
     z_shift = w_min_z
     shift = np.array([x_mid, y_mid, z_shift])
-    body_parts = [(m, V - shift, N, uv, idx) for (m, V, N, uv, idx) in body_parts]
 
-    all_bv2 = np.vstack([p[1] for p in body_parts])
-    b2_min, b2_max = all_bv2.min(axis=0), all_bv2.max(axis=0)
-    print(f"[Ferrari458] Body UE5 bounds: X=[{b2_min[0]:.1f}, {b2_max[0]:.1f}] Y=[{b2_min[1]:.1f}, {b2_max[1]:.1f}] Z=[{b2_min[2]:.1f}, {b2_max[2]:.1f}] cm")
-    for wn, wc in sorted(wheel_centers_ue5.items()):
-        rel = wc - shift
-        print(f"  {wn}: rel=({rel[0]:.1f}, {rel[1]:.1f}, {rel[2]:.1f}) cm")
+    # Strip coincident inverted-normal backface duplicates across ALL body submeshes AND separate Mirror_Glass + Grille UVs!
+    cleaned_body_parts = []
+    mirror_parts = []
+    stripped_total = 0
+    for (m, V, N, uv, idx) in body_parts:
+        Vs = V - shift
+        before = len(idx)
+        Vs, N_clean, uv, idx_clean = strip_coincident_backfaces(Vs, N, uv, idx, center_ref=np.array([0.0, 0.0, 52.0]))
+        stripped_total += (before - len(idx_clean))
+
+        uv_out = uv.copy()
+        if m == "Ferrari_Grille":
+            # Crisp 10cm world-scale planar projection for hexagonal honeycomb rear & front grilles!
+            uv_out[:, 0] = Vs[:, 1] / 12.0
+            uv_out[:, 1] = Vs[:, 2] / 12.0
+            cleaned_body_parts.append((m, Vs, N_clean, uv_out, idx_clean))
+        elif m in ("Body_Color", "Interior_light", "metal_chrome"):
+            # Separate rear-facing side-mirror glass faces (|Y|>84, 72<Z<105, 10<X<95, nx<-0.62) into Mirror_Glass!
+            p0, p1, p2 = Vs[idx_clean[:, 0]], Vs[idx_clean[:, 1]], Vs[idx_clean[:, 2]]
+            cent = (p0 + p1 + p2) / 3.0
+            na = (N_clean[idx_clean[:, 0]] + N_clean[idx_clean[:, 1]] + N_clean[idx_clean[:, 2]]) / 3.0
+            is_mirror = (np.abs(cent[:, 1]) > 85.0) & (cent[:, 2] > 74.0) & (cent[:, 2] < 104.0) & (cent[:, 0] > 15.0) & (cent[:, 0] < 90.0) & (na[:, 0] < -0.68)
+            if np.any(is_mirror):
+                mirror_parts.append(("Mirror_Glass", Vs, N_clean, uv_out, idx_clean[is_mirror]))
+                idx_clean = idx_clean[~is_mirror]
+            if len(idx_clean) > 0:
+                cleaned_body_parts.append((m, Vs, N_clean, uv_out, idx_clean))
+        else:
+            cleaned_body_parts.append((m, Vs, N_clean, uv_out, idx_clean))
+
+    cleaned_body_parts.extend(mirror_parts)
+    body_parts = cleaned_body_parts
+    print(f"[Ferrari458] Stripped {stripped_total:,} coincident backface duplicate tris; separated {sum(len(p[4]) for p in mirror_parts):,} Mirror_Glass tris!")
 
     # Add authentic New Zealand rear license plate (36cm x 12.5cm) angled flush with the 458's rear bumper recess!
-    # Measured 458 recess profile: Z=52..68cm slopes X=-207.8cm (bottom) to X=-203.4cm (top).
-    # Build single proud double-beveled plate quad slightly aft of recess so ZERO bumper geometry z-fights!
-    def make_angled_plate(mat_name, x_bot, x_top, z_bot, z_top, width_y, thick=0.8):
+    def make_angled_plate(mat_name, x_bot, x_top, z_bot, z_top, width_y):
         hy = width_y * 0.5
-        # Rear visible face (-X outward normal!) tilted back slightly
         dx = x_top - x_bot
         dz = z_top - z_bot
         nl = math.hypot(dx, dz)
-        nx, nz = -dz / nl, dx / nl  # outward rear normal
-        # Viewed from behind (-X looking toward +X): left is -Y, right is +Y, bottom is z_bot, top is z_top!
-        # Outward CCW in right-handed space: bot-left -> top-left -> top-right -> bot-right gives cross = (-1, 0, 0)!
+        nx, nz = -dz / nl, dx / nl
         V = np.array([
             [x_bot, -hy, z_bot],
             [x_top, -hy, z_top],
@@ -290,20 +584,16 @@ def main():
     body_parts.append(make_angled_plate("NZ_LicensePlate", -208.8, -206.4, 53.5, 65.5, 36.0))
     body_parts.append(make_angled_plate("plastic_gray",    -208.2, -205.8, 52.5, 66.5, 38.4))
 
-    # Add matte-black inner wheel-arch liners & underbody chassis core so ZERO grey road peeks through wheel wells!
+    # Matte-black inner wheel-arch liners so ZERO grey road peeks through wheel wells!
     def make_dark_box(mat_name, x0, x1, y0, y1, z0, z1):
         V = np.array([
             [x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0],
             [x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1],
         ], dtype=np.float64)
-        # Outward faces on all 6 sides
         faces = [
-            (0, 1, 5), (0, 5, 4),  # -Y side
-            (2, 3, 7), (2, 7, 6),  # +Y side
-            (3, 0, 4), (3, 4, 7),  # -X rear
-            (1, 2, 6), (1, 6, 5),  # +X front
-            (4, 5, 6), (4, 6, 7),  # +Z top
-            (3, 2, 1), (3, 1, 0),  # -Z bottom
+            (0, 1, 5), (0, 5, 4), (2, 3, 7), (2, 7, 6),
+            (3, 0, 4), (3, 4, 7), (1, 2, 6), (1, 6, 5),
+            (4, 5, 6), (4, 6, 7), (3, 2, 1), (3, 1, 0),
         ]
         verts, norms, uvs, tris = [], [], [], []
         for a, b, c in faces:
@@ -318,19 +608,12 @@ def main():
             tris.append([i0, i0 + 1, i0 + 2])
         return (mat_name, np.array(verts), np.array(norms), np.array(uvs), np.array(tris, dtype=np.int64))
 
-    # Inner dark wheel-well backing core inside rear & front arches (completely concealed inside bodywork!)
     body_parts.append(make_dark_box("Interior_dark", -170.0, -95.0, -82.0, 82.0, 18.0, 68.0))
     body_parts.append(make_dark_box("Interior_dark",  95.0,  165.0, -78.0, 78.0, 18.0, 62.0))
 
-    # Add a soft feathered Underbody Grounding Contact-AO Shadow Quad right above the tarmac (Z=2.8cm)!
-    # Matches Forza Horizon / Gran Turismo chassis ambient occlusion so the car NEVER looks like it hovers!
+    # Crisp Underbody Grounding Contact-AO Shadow Quad right above tarmac
     sx_s, sy_s = 248.0, 118.0
-    V_sh = np.array([
-        [-sx_s, -sy_s, 3.2],
-        [ sx_s, -sy_s, 3.2],
-        [ sx_s,  sy_s, 3.2],
-        [-sx_s,  sy_s, 3.2],
-    ], dtype=np.float64)
+    V_sh = np.array([[-sx_s, -sy_s, 3.2], [sx_s, -sy_s, 3.2], [sx_s, sy_s, 3.2], [-sx_s, sy_s, 3.2]], dtype=np.float64)
     N_sh = np.tile(np.array([[0.0, 0.0, 1.0]], dtype=np.float64), (4, 1))
     UV_sh = np.array([[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]], dtype=np.float64)
     T_sh = np.array([[0, 1, 2], [0, 2, 3]], dtype=np.int64)
