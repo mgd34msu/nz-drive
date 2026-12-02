@@ -159,10 +159,12 @@ def import_foliage_gltf(folder_name):
 
 def create_material(pkg_path, mat_name):
     full_path = f"{pkg_path}/{mat_name}"
-    if unreal.EditorAssetLibrary.does_asset_exist(full_path):
-        return unreal.EditorAssetLibrary.load_asset(full_path)
+    existing = unreal.EditorAssetLibrary.load_asset(full_path)
+    if existing is not None:
+        return existing
     factory = unreal.MaterialFactoryNew()
-    return unreal.AssetToolsHelpers.get_asset_tools().create_asset(mat_name, pkg_path, unreal.Material, factory)
+    created = unreal.AssetToolsHelpers.get_asset_tools().create_asset(mat_name, pkg_path, unreal.Material, factory)
+    return created if created is not None else unreal.EditorAssetLibrary.load_asset(full_path)
 
 
 def save_material_safe(mat):
@@ -1105,23 +1107,23 @@ def build_asphalt_material(tex_asph_d, tex_asph_n, tex_asph_r, tex_asph2_d, tex_
     mel.connect_material_expressions(yellow_col, "", asph_painted, "B")
     mel.connect_material_expressions(worn_yellow, "", asph_painted, "Alpha")
 
-    # 4. Wide Organic Pale Otago Crushed-Shingle Greywacke Gravel Shoulder RIGHT OUTSIDE WHITE EDGE LINES (wavy ±20cm edge -> ZERO razor spline seam!)
+    # 4. Narrow Irregular Otago Crushed Greywacke Slate-Gravel Shoulder (wavy ±28cm edge -> NEVER a constant-width tan ribbon!)
     v_ctr = mel.create_material_expression(mat, unreal.MaterialExpressionSubtract, -820, 820)
     v_ctr.set_editor_property("const_b", 0.5)
     mel.connect_material_expressions(v_mask, "", v_ctr, "A")
     v_abs = mel.create_material_expression(mat, unreal.MaterialExpressionAbs, -680, 820)
     mel.connect_material_expressions(v_ctr, "", v_abs, "")
     edge_jitter = mel.create_material_expression(mat, unreal.MaterialExpressionMultiply, -540, 900)
-    edge_jitter.set_editor_property("const_b", 0.036)
+    edge_jitter.set_editor_property("const_b", 0.052)
     mel.connect_material_expressions(noise_blend, "", edge_jitter, "A")
     v_noisy = mel.create_material_expression(mat, unreal.MaterialExpressionAdd, -400, 840)
     mel.connect_material_expressions(v_abs, "", v_noisy, "A")
     mel.connect_material_expressions(edge_jitter, "", v_noisy, "B")
     sh_sub = mel.create_material_expression(mat, unreal.MaterialExpressionSubtract, -240, 840)
-    sh_sub.set_editor_property("const_b", 0.365)
+    sh_sub.set_editor_property("const_b", 0.382)
     mel.connect_material_expressions(v_noisy, "", sh_sub, "A")
     sh_mul = mel.create_material_expression(mat, unreal.MaterialExpressionMultiply, -80, 840)
-    sh_mul.set_editor_property("const_b", 26.0)
+    sh_mul.set_editor_property("const_b", 22.0)
     mel.connect_material_expressions(sh_sub, "", sh_mul, "A")
     sh_clamp = mel.create_material_expression(mat, unreal.MaterialExpressionClamp, 80, 820)
     mel.connect_material_expressions(sh_mul, "", sh_clamp, "")
@@ -1131,12 +1133,12 @@ def build_asphalt_material(tex_asph_d, tex_asph_n, tex_asph_r, tex_asph2_d, tex_
 
     grav_raw = sample_anti_tiled(mat, mel, tex_gravel_d, uv_grav_a, uv_grav_b, None, noise_blend, None, -620, -40)
     grav_desat_f = mel.create_material_expression(mat, unreal.MaterialExpressionConstant, -320, 40)
-    grav_desat_f.set_editor_property("r", 0.55)
+    grav_desat_f.set_editor_property("r", 0.84)
     grav_desat = mel.create_material_expression(mat, unreal.MaterialExpressionDesaturation, -160, -40)
     mel.connect_material_expressions(grav_raw, "", grav_desat, "Input")
     mel.connect_material_expressions(grav_desat_f, "", grav_desat, "Fraction")
     grav_tint = mel.create_material_expression(mat, unreal.MaterialExpressionConstant3Vector, -160, 80)
-    grav_tint.set_editor_property("constant", unreal.LinearColor(0.56, 0.54, 0.49, 1.0))
+    grav_tint.set_editor_property("constant", unreal.LinearColor(0.20, 0.205, 0.195, 1.0))
     grav_tone = mel.create_material_expression(mat, unreal.MaterialExpressionMultiply, 80, -40)
     mel.connect_material_expressions(grav_desat, "", grav_tone, "A")
     mel.connect_material_expressions(grav_tint, "", grav_tone, "B")
@@ -1347,23 +1349,24 @@ def build_alpine_landscape_material(
     wp_z_early.set_editor_property("b", True)
     mel.connect_material_expressions(wp, "", wp_z_early, "")
 
-    # Strong 3D Elevation-Aware Cliff Coordinates: (X + 0.85*Z, Y - 0.85*Z) -> ZERO vertical slope stretching on Kawarau Gorge & Arrowtown cliffs!
-    z_skew = mel.create_material_expression(mat, unreal.MaterialExpressionConstant2Vector, -1550, 40)
-    z_skew.set_editor_property("r", 0.85)
-    z_skew.set_editor_property("g", -0.85)
-    z_off = mel.create_material_expression(mat, unreal.MaterialExpressionMultiply, -1420, -20)
-    mel.connect_material_expressions(wp_z_early, "", z_off, "A")
-    mel.connect_material_expressions(z_skew, "", z_off, "B")
-    wp_cliff = mel.create_material_expression(mat, unreal.MaterialExpressionAdd, -1300, -60)
-    mel.connect_material_expressions(wp_xy, "", wp_cliff, "A")
-    mel.connect_material_expressions(z_off, "", wp_cliff, "B")
+    # True Dual-Axis Triplanar Cliff Coordinates: XZ for Y-facing cliffs & YZ for X-facing cliffs -> ZERO vertical stretching on ANY cliff!
+    wp_xz = mel.create_material_expression(mat, unreal.MaterialExpressionComponentMask, -1550, -40)
+    wp_xz.set_editor_property("r", True); wp_xz.set_editor_property("g", False); wp_xz.set_editor_property("b", True)
+    mel.connect_material_expressions(wp, "", wp_xz, "")
+    wp_yz = mel.create_material_expression(mat, unreal.MaterialExpressionComponentMask, -1550, 40)
+    wp_yz.set_editor_property("r", False); wp_yz.set_editor_property("g", True); wp_yz.set_editor_property("b", True)
+    mel.connect_material_expressions(wp, "", wp_yz, "")
+    wp_cliff = wp_xz
 
-    # Incommensurate rotated UV sets (11 ultra-lean texture samples total -> GUARANTEED ZERO Radeon 760M OOM + 30+ FPS!)
-    uv_g_a = make_rotated_uv(mat, mel, wp_xy, 125.0, 0.0, 0.0, 0.0, -900)           # 1.25m razor-sharp close grass/clover grain
-    uv_g_b = make_rotated_uv(mat, mel, wp_xy, 1150.0, 41.0, 0.37, 0.71, -740)       # 11.5m @ 41° far meadow breakup
-    uv_c_a = make_rotated_uv(mat, mel, wp_cliff, 320.0, 19.0, 0.0, 0.0, -100)       # 3.2m razor-crisp 3D fractured schist/granite
-    uv_c_c = make_rotated_uv(mat, mel, wp_cliff, 7800.0, 68.0, 0.43, 0.17, 220)     # 78m @ 68° vertical-diagonal alpine crags
-    uv_snow_a = make_rotated_uv(mat, mel, wp_cliff, 640.0, 13.0, 0.0, 0.0, 420)
+    # Incommensurate rotated UV sets (zero repeating tile grid on Cecil Peak + zero vertical stretching on Kawarau Gorge!)
+    uv_g_a = make_rotated_uv(mat, mel, wp_xy, 125.0, 0.0, 0.0, 0.0, -900)           # 1.25m crisp close grass/clover grain
+    uv_g_b = make_rotated_uv(mat, mel, wp_xy, 1450.0, 41.0, 0.37, 0.71, -740)       # 14.5m @ 41° far meadow breakup
+    uv_c_xz = make_rotated_uv(mat, mel, wp_xz, 680.0, 13.0, 0.0, 0.0, -140)         # 6.8m true XZ cliff rock
+    uv_c_yz = make_rotated_uv(mat, mel, wp_yz, 680.0, 17.0, 0.29, 0.41, -40)        # 6.8m true YZ cliff rock
+    uv_c_a = uv_c_xz
+    uv_c_c = make_rotated_uv(mat, mel, wp_xz, 24000.0, 31.0, 0.43, 0.17, 160)       # 240m @ 31° non-repeating distant mountain crags
+    uv_c_d = make_rotated_uv(mat, mel, wp_yz, 58000.0, 73.0, 0.19, 0.61, 260)       # 580m @ 73° macro alpine rock breakup
+    uv_snow_a = make_rotated_uv(mat, mel, wp_xy, 920.0, 13.0, 0.0, 0.0, 420)
 
     # 2 Fast 1-octave aperiodic pure-ALU 3D Gradient Noises:
     # Vertical-stretched anisotropic couloir coordinates (X, Y, 0.24*Z) -> realistic vertical alpine snow chutes & rocky ribs (ZERO round polka-dots!)
@@ -1396,7 +1399,7 @@ def build_alpine_landscape_material(
     pd2_cl = mel.create_material_expression(mat, unreal.MaterialExpressionClamp, -1060, -1360)
     mel.connect_material_expressions(pd2_div, "", pd2_cl, "")
     aerial_alpha = mel.create_material_expression(mat, unreal.MaterialExpressionMultiply, -900, -1360)
-    aerial_alpha.set_editor_property("const_b", 0.30)
+    aerial_alpha.set_editor_property("const_b", 0.56)
     mel.connect_material_expressions(pd2_cl, "", aerial_alpha, "A")
 
     # Exact world-space UV [0..1] across 18.89km x 12.25km Landscape for aerial macro & weight_snow.png
@@ -1457,14 +1460,30 @@ def build_alpine_landscape_material(
 
     one_minus = mel.create_material_expression(mat, unreal.MaterialExpressionOneMinus, -1000, 620)
     mel.connect_material_expressions(n_z, "", one_minus, "")
+    # Soften slope-to-rock transition (starts on steeper >25° rock faces -> kills artificial dark stair-step stripes on Kawarau river terraces!)
     rock_sub = mel.create_material_expression(mat, unreal.MaterialExpressionSubtract, -840, 620)
-    rock_sub.set_editor_property("const_b", 0.046)
+    rock_sub.set_editor_property("const_b", 0.095)
     mel.connect_material_expressions(one_minus, "", rock_sub, "A")
     rock_mul = mel.create_material_expression(mat, unreal.MaterialExpressionMultiply, -680, 620)
-    rock_mul.set_editor_property("const_b", 10.5)
+    rock_mul.set_editor_property("const_b", 4.6)
     mel.connect_material_expressions(rock_sub, "", rock_mul, "A")
     slope_rock_raw = mel.create_material_expression(mat, unreal.MaterialExpressionClamp, -520, 620)
     mel.connect_material_expressions(rock_mul, "", slope_rock_raw, "")
+
+    # Dual-axis triplanar X vs Y cliff selector (abs(Normal.X) > abs(Normal.Y) -> use YZ projection; else XZ!)
+    n_x = mel.create_material_expression(mat, unreal.MaterialExpressionComponentMask, -1200, 500)
+    n_x.set_editor_property("r", True); n_x.set_editor_property("g", False); n_x.set_editor_property("b", False)
+    mel.connect_material_expressions(vnorm, "", n_x, "")
+    n_x_abs = mel.create_material_expression(mat, unreal.MaterialExpressionAbs, -1040, 500)
+    mel.connect_material_expressions(n_x, "", n_x_abs, "")
+    tri_mul = mel.create_material_expression(mat, unreal.MaterialExpressionMultiply, -900, 500)
+    tri_mul.set_editor_property("const_b", 2.2)
+    mel.connect_material_expressions(n_x_abs, "", tri_mul, "A")
+    tri_sub = mel.create_material_expression(mat, unreal.MaterialExpressionSubtract, -760, 500)
+    tri_sub.set_editor_property("const_b", 0.55)
+    mel.connect_material_expressions(tri_mul, "", tri_sub, "A")
+    tri_w = mel.create_material_expression(mat, unreal.MaterialExpressionClamp, -620, 500)
+    mel.connect_material_expressions(tri_sub, "", tri_w, "")
 
     wp_z = mel.create_material_expression(mat, unreal.MaterialExpressionComponentMask, -1400, 760)
     wp_z.set_editor_property("r", False)
@@ -1499,8 +1518,21 @@ def build_alpine_landscape_material(
     mel.connect_material_expressions(slope_rock, "", clamp_rock, "A")
     mel.connect_material_expressions(alt_rock, "", clamp_rock, "B")
 
-    s_rock_near = make_shared_sample(mat, mel, tex_cliff_d, uv_c_a, -620, -120)
-    s_rock_far = make_shared_sample(mat, mel, tex_cliff_d, uv_c_c, -620, 160)
+    s_rock_xz = make_shared_sample(mat, mel, tex_cliff_d, uv_c_xz, -620, -140)
+    s_rock_yz = make_shared_sample(mat, mel, tex_cliff_d, uv_c_yz, -620, -20)
+    s_rock_near = mel.create_material_expression(mat, unreal.MaterialExpressionLinearInterpolate, -380, -80)
+    mel.connect_material_expressions(s_rock_xz, "", s_rock_near, "A")
+    mel.connect_material_expressions(s_rock_yz, "", s_rock_near, "B")
+    mel.connect_material_expressions(tri_w, "", s_rock_near, "Alpha")
+
+    # Anti-tiled dual-scale distant alpine rock (240m + 580m blended by couloir noise -> ZERO repeating grid on Cecil Peak!)
+    s_rock_f1 = make_shared_sample(mat, mel, tex_cliff_d, uv_c_c, -620, 120)
+    s_rock_f2 = make_shared_sample(mat, mel, tex_cliff_d, uv_c_d, -620, 260)
+    s_rock_far = mel.create_material_expression(mat, unreal.MaterialExpressionLinearInterpolate, -380, 180)
+    mel.connect_material_expressions(s_rock_f1, "", s_rock_far, "A")
+    mel.connect_material_expressions(s_rock_f2, "", s_rock_far, "B")
+    mel.connect_material_expressions(noise_macro, "", s_rock_far, "Alpha")
+
     rock_comb = mel.create_material_expression(mat, unreal.MaterialExpressionLinearInterpolate, -120, 40)
     mel.connect_material_expressions(s_rock_near, "", rock_comb, "A")
     mel.connect_material_expressions(s_rock_far, "", rock_comb, "B")
@@ -1511,14 +1543,14 @@ def build_alpine_landscape_material(
     mel.connect_material_expressions(s_aerial, "", rock_aerial, "B")
     mel.connect_material_expressions(aerial_alpha, "", rock_aerial, "Alpha")
 
-    # Desaturate + tint cool dark charcoal-blue alpine granite (ZERO warm brown horizontal stripes -> authentic Forza / Remarkables peaks!)
+    # Authentic sunlit Otago slate-grey schist rock (lifted from near-black -> natural Arrowtown & Remarkables cliffs!)
     rock_desat_f = mel.create_material_expression(mat, unreal.MaterialExpressionConstant, 60, 110)
-    rock_desat_f.set_editor_property("r", 0.78)
+    rock_desat_f.set_editor_property("r", 0.72)
     rock_desat = mel.create_material_expression(mat, unreal.MaterialExpressionDesaturation, 140, 40)
     mel.connect_material_expressions(rock_aerial, "", rock_desat, "Input")
     mel.connect_material_expressions(rock_desat_f, "", rock_desat, "Fraction")
     rock_tint = mel.create_material_expression(mat, unreal.MaterialExpressionConstant3Vector, 140, 160)
-    rock_tint.set_editor_property("constant", unreal.LinearColor(0.20, 0.24, 0.30, 1.0))
+    rock_tint.set_editor_property("constant", unreal.LinearColor(0.38, 0.40, 0.43, 1.0))
     rock_dark = mel.create_material_expression(mat, unreal.MaterialExpressionMultiply, 280, 40)
     mel.connect_material_expressions(rock_desat, "", rock_dark, "A")
     mel.connect_material_expressions(rock_tint, "", rock_dark, "B")
@@ -1806,14 +1838,23 @@ def build_lake_water_material(tex_ripple_nor):
     fres.set_editor_property("exponent", 3.2)
     fres.set_editor_property("base_reflect_fraction", 0.08)
 
-    # Opacity: crystal clear (0.14) at beach edge -> rich deep water (0.92), boosted to 1.0 at grazing Fresnel mirror angles!
+    # Opacity: silky-feathered 0.0 right at beach edge -> rich deep water (0.94), boosted to 1.0 at grazing Fresnel angles offshore!
     op_depth = mel.create_material_expression(mat, unreal.MaterialExpressionLinearInterpolate, -320, -40)
-    op_depth.set_editor_property("const_a", 0.14)
-    op_depth.set_editor_property("const_b", 0.92)
+    op_depth.set_editor_property("const_a", 0.02)
+    op_depth.set_editor_property("const_b", 0.94)
     mel.connect_material_expressions(depth_f, "", op_depth, "Alpha")
-    op_final = mel.create_material_expression(mat, unreal.MaterialExpressionMax, -120, 0)
-    mel.connect_material_expressions(op_depth, "", op_final, "A")
-    mel.connect_material_expressions(fres, "", op_final, "B")
+    op_raw = mel.create_material_expression(mat, unreal.MaterialExpressionMax, -180, 0)
+    mel.connect_material_expressions(op_depth, "", op_raw, "A")
+    mel.connect_material_expressions(fres, "", op_raw, "B")
+    # Smooth shoreline feather (0.0 -> 1.0 over first 45cm depth -> ZERO hard geometric water-to-grass clipping seam!)
+    edge_mul = mel.create_material_expression(mat, unreal.MaterialExpressionMultiply, -320, -140)
+    edge_mul.set_editor_property("const_b", 4.8)
+    mel.connect_material_expressions(depth_f, "", edge_mul, "A")
+    edge_cl = mel.create_material_expression(mat, unreal.MaterialExpressionClamp, -180, -140)
+    mel.connect_material_expressions(edge_mul, "", edge_cl, "")
+    op_final = mel.create_material_expression(mat, unreal.MaterialExpressionMultiply, -40, 0)
+    mel.connect_material_expressions(op_raw, "", op_final, "A")
+    mel.connect_material_expressions(edge_cl, "", op_final, "B")
     mel.connect_material_property(op_final, "", unreal.MaterialProperty.MP_OPACITY)
 
     rough = mel.create_material_expression(mat, unreal.MaterialExpressionConstant, -280, 120)
@@ -1859,21 +1900,31 @@ def build_lake_water_material(tex_ripple_nor):
         s2 = make_shared_sample(mat, mel, tex_ripple_nor, p2, -460, 460, unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL)
         s3 = make_shared_sample(mat, mel, tex_ripple_nor, p3, -460, 600, unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL)
 
+        # Fade high-frequency ripples out smoothly past 65m via PixelDepth -> 100% eliminates horizontal banding across Lake Wakatipu!
+        wd_sub = mel.create_material_expression(mat, unreal.MaterialExpressionSubtract, -460, 740)
+        wd_sub.set_editor_property("const_b", 2200.0)
+        mel.connect_material_expressions(pdepth, "", wd_sub, "A")
+        wd_div = mel.create_material_expression(mat, unreal.MaterialExpressionDivide, -320, 740)
+        wd_div.set_editor_property("const_b", 6500.0)
+        mel.connect_material_expressions(wd_sub, "", wd_div, "A")
+        wd_far = mel.create_material_expression(mat, unreal.MaterialExpressionClamp, -180, 740)
+        mel.connect_material_expressions(wd_div, "", wd_far, "")
+
         n12 = mel.create_material_expression(mat, unreal.MaterialExpressionLinearInterpolate, -240, 380)
-        n12.set_editor_property("const_alpha", 0.50)
         mel.connect_material_expressions(s1, "", n12, "A")
         mel.connect_material_expressions(s2, "", n12, "B")
+        mel.connect_material_expressions(wd_far, "", n12, "Alpha")
 
         n123 = mel.create_material_expression(mat, unreal.MaterialExpressionLinearInterpolate, -100, 460)
-        n123.set_editor_property("const_alpha", 0.38)
+        n123.set_editor_property("const_alpha", 0.48)
         mel.connect_material_expressions(n12, "", n123, "A")
         mel.connect_material_expressions(s3, "", n123, "B")
 
-        # Crisp 22% multi-angle alpine wind-wave normals -> silky SSR mountain reflections rippling across Lake Wakatipu!
+        # Smooth multi-angle alpine wind-wave normals -> crisp reflections rippling naturally across Lake Wakatipu & Kawarau River!
         flat_n = mel.create_material_expression(mat, unreal.MaterialExpressionConstant3Vector, -100, 600)
         flat_n.set_editor_property("constant", unreal.LinearColor(0.0, 0.0, 1.0, 1.0))
         lerp_w = mel.create_material_expression(mat, unreal.MaterialExpressionLinearInterpolate, 80, 480)
-        lerp_w.set_editor_property("const_alpha", 0.78)
+        lerp_w.set_editor_property("const_alpha", 0.72)
         mel.connect_material_expressions(n123, "", lerp_w, "A")
         mel.connect_material_expressions(flat_n, "", lerp_w, "B")
         mel.connect_material_property(lerp_w, "", unreal.MaterialProperty.MP_NORMAL)
@@ -1994,6 +2045,10 @@ def main():
         import_obj_mesh(os.path.join(aaa_mesh_dir, "SM_RoadDeckBeveled.obj"), "/Game/Meshes", "SM_RoadDeckBeveled", disable_nanite=True, gen_collision=False, complex_as_simple=True)
         if os.path.exists(os.path.join(aaa_mesh_dir, "SM_RoadDeckUrban.obj")):
             import_obj_mesh(os.path.join(aaa_mesh_dir, "SM_RoadDeckUrban.obj"), "/Game/Meshes", "SM_RoadDeckUrban", disable_nanite=True, gen_collision=False, complex_as_simple=True)
+        if os.path.exists(os.path.join(aaa_mesh_dir, "SM_NZ_Driveway.obj")):
+            import_obj_mesh(os.path.join(aaa_mesh_dir, "SM_NZ_Driveway.obj"), "/Game/Meshes", "SM_NZ_Driveway", disable_nanite=True, gen_collision=False)
+        if os.path.exists(os.path.join(aaa_mesh_dir, "SM_NZ_FoundationPlinth.obj")):
+            import_obj_mesh(os.path.join(aaa_mesh_dir, "SM_NZ_FoundationPlinth.obj"), "/Game/Meshes", "SM_NZ_FoundationPlinth", disable_nanite=True, gen_collision=False)
         fence_mesh = import_obj_mesh(os.path.join(aaa_mesh_dir, "SM_NZ_WoodenFence.obj"), "/Game/Meshes", "SM_NZ_WoodenFence", disable_nanite=True, gen_collision=False)
         if fence_mesh:
             fence_mesh.set_material(0, mat_timber_fence)
@@ -2046,8 +2101,13 @@ def main():
             mel.connect_material_expressions(grime_l, "", t_gr, "B")
             if tex_d:
                 sd = make_shared_sample(mat, mel, tex_d, uv_c, -420, -40)
-                dm = mel.create_material_expression(mat, unreal.MaterialExpressionMultiply, -80, -140)
-                mel.connect_material_expressions(sd, "", dm, "A")
+                sd_df = mel.create_material_expression(mat, unreal.MaterialExpressionConstant, -320, 40)
+                sd_df.set_editor_property("r", 0.96)
+                sd_gray = mel.create_material_expression(mat, unreal.MaterialExpressionDesaturation, -220, -40)
+                mel.connect_material_expressions(sd, "", sd_gray, "Input")
+                mel.connect_material_expressions(sd_df, "", sd_gray, "Fraction")
+                dm = mel.create_material_expression(mat, unreal.MaterialExpressionMultiply, -40, -140)
+                mel.connect_material_expressions(sd_gray, "", dm, "A")
                 mel.connect_material_expressions(t_gr, "", dm, "B")
                 mel.connect_material_property(dm, "", unreal.MaterialProperty.MP_BASE_COLOR)
             else:
@@ -2070,9 +2130,10 @@ def main():
             save_material_safe(mat)
             return mat
 
-        conc_d = import_texture(os.path.join(aaa_tex_dir, "NZ_BridgeConcrete_diff_1k.png"), "/Game/Textures/Arch1K")
-        conc_n = import_texture(os.path.join(aaa_tex_dir, "NZ_BridgeConcrete_nor_dx_1k.png"), "/Game/Textures/Arch1K", is_normal=True)
-        mat_concrete = build_worldspace_concrete_material("M_NZ_BridgeConcrete", conc_d, conc_n, tint=(0.48, 0.485, 0.47))
+        # Seamless poured cast-in-situ NZ weathered concrete (ZERO repeating paver grid on footpaths & Kawarau Bridge!)
+        conc_d = import_texture(os.path.join(ASSETS_TEX2K_DIR, "gravel_road_2k_diff.jpg"), "/Game/Textures/Road2K")
+        conc_n = import_texture(os.path.join(ASSETS_TEX2K_DIR, "gravel_road_2k_nor.jpg"), "/Game/Textures/Road2K", is_normal=True)
+        mat_concrete = build_worldspace_concrete_material("M_NZ_BridgeConcrete", conc_d, conc_n, tint=(0.68, 0.70, 0.72))
         if mat_steel:
             mat_steel.set_editor_property("used_with_spline_meshes", True)
             mat_steel.set_editor_property("used_with_nanite", True)
@@ -2205,14 +2266,26 @@ def main():
                 mel.connect_material_expressions(pcol, "", col_lerp, "A")
                 mel.connect_material_expressions(deep_mul, "", col_lerp, "B")
                 mel.connect_material_expressions(fres, "", col_lerp, "Alpha")
-                ok = mel.connect_material_property(col_lerp, "", unreal.MaterialProperty.MP_BASE_COLOR)
-                unreal.log(f"[NZDrive] M_NZ_FerrariPaint BaseColor connected={ok} (Dual-Layer MSM_CLEAR_COAT Rosso Corsa!)")
+
+                # TwoSidedSign backface mask: inner wheel-arch/fender backsides render dark carbon-black (kills bright red wheel-arch lip!)
+                tss = mel.create_material_expression(mat, unreal.MaterialExpressionTwoSidedSign, -400, -320)
+                tss_cl = mel.create_material_expression(mat, unreal.MaterialExpressionClamp, -240, -320)
+                mel.connect_material_expressions(tss, "", tss_cl, "")
+                back_col = mel.create_material_expression(mat, unreal.MaterialExpressionConstant3Vector, -240, -240)
+                back_col.set_editor_property("constant", unreal.LinearColor(0.015, 0.015, 0.018, 1.0))
+                final_paint = mel.create_material_expression(mat, unreal.MaterialExpressionLinearInterpolate, -40, -180)
+                mel.connect_material_expressions(back_col, "", final_paint, "A")
+                mel.connect_material_expressions(col_lerp, "", final_paint, "B")
+                mel.connect_material_expressions(tss_cl, "", final_paint, "Alpha")
+
+                ok = mel.connect_material_property(final_paint, "", unreal.MaterialProperty.MP_BASE_COLOR)
+                unreal.log(f"[NZDrive] M_NZ_FerrariPaint BaseColor connected={ok} (Dual-Layer MSM_CLEAR_COAT + Dark Carbon Backface!)")
                 for prop, val, y in (
-                    (unreal.MaterialProperty.MP_METALLIC, 0.06, 60),
-                    (unreal.MaterialProperty.MP_ROUGHNESS, 0.18, 130),
-                    (unreal.MaterialProperty.MP_SPECULAR, 0.35, 200),
-                    (unreal.MaterialProperty.MP_CUSTOM_DATA0, 0.92, 270),   # ClearCoat weight
-                    (unreal.MaterialProperty.MP_CUSTOM_DATA1, 0.055, 340),  # Smooth glossy clearcoat (ZERO pixelated SSR speckle!)
+                    (unreal.MaterialProperty.MP_METALLIC, 0.08, 60),
+                    (unreal.MaterialProperty.MP_ROUGHNESS, 0.11, 130),
+                    (unreal.MaterialProperty.MP_SPECULAR, 0.55, 200),
+                    (unreal.MaterialProperty.MP_CUSTOM_DATA0, 0.96, 270),   # Rich liquid clearcoat weight
+                    (unreal.MaterialProperty.MP_CUSTOM_DATA1, 0.025, 340),  # Razor-sharp mirror clearcoat for Lumen/SSR!
                 ):
                     c = mel.create_material_expression(mat, unreal.MaterialExpressionConstant, -220, y)
                     c.set_editor_property("r", float(val))
@@ -2342,9 +2415,9 @@ def main():
                 "Ferrari_Grille":       m_grille,
                 "Mirror_Glass":         make_ferrari_solid("M_NZ_FerrariMirror",       (0.84, 0.87, 0.90), rough=0.02, metal=0.98, spec=1.0),
                 "Ferrari_BrakeCaliper": make_ferrari_solid("M_NZ_FerrariBrembo",       (0.68, 0.015, 0.012), rough=0.18, metal=0.25, spec=0.75),
-                # Multi-layered glossy ruby taillight lens (subtle daytime ruby sheen -> ZERO neon lower bumper reflectors!)
-                "Taillight_Glass":      make_ferrari_solid("M_NZ_FerrariTaillight",    (0.38, 0.005, 0.005), rough=0.03, metal=0.10, spec=0.95, emissive=(0.05, 0.001, 0.001)),
-                "Turn_Signal_LED":      make_ferrari_solid("M_NZ_FerrariLED",          (0.45, 0.05, 0.01), rough=0.10, metal=0.05, spec=0.65, emissive=(0.12, 0.015, 0.002)),
+                # Multi-layered deep ruby taillight lens (rich crimson jewel, ZERO white/chrome bullseye!)
+                "Taillight_Glass":      make_ferrari_solid("M_NZ_FerrariTaillight",    (0.42, 0.004, 0.004), rough=0.04, metal=0.05, spec=0.85, emissive=(0.06, 0.001, 0.001)),
+                "Turn_Signal_LED":      make_ferrari_solid("M_NZ_FerrariLED",          (0.28, 0.006, 0.005), rough=0.08, metal=0.04, spec=0.60, emissive=(0.08, 0.002, 0.001)),
                 "Glass_Gray":           make_ferrari_windscreen(),
                 "Projector_Glass":      make_ferrari_solid("M_NZ_FerrariHeadlight",    (0.75, 0.82, 0.90), rough=0.04, metal=0.2, spec=1.0, emissive=(2.2, 2.4, 2.8)),
                 "metal_chrome":         make_ferrari_solid("M_NZ_FerrariChrome",       (0.84, 0.86, 0.88), rough=0.08, metal=0.96, spec=0.95),
@@ -2361,13 +2434,13 @@ def main():
                 "_0098_DodgerBlue":     make_ferrari_solid("M_NZ_FerrariBlue",         (0.04, 0.16, 0.55), rough=0.25, metal=0.2, spec=0.6),
                 "NZ_LicensePlate":      m_plate,
                 "NZ_CarShadow":         m_cshadow,
-                # Seated GT7-style Motorsport Driver (gloss carbon-graphite helmet + crimson crown stripe + dark iridium visor + charcoal racing jacket!)
-                "Driver_Jacket":        make_ferrari_solid("M_NZ_DriverJacket",        (0.10, 0.12, 0.16), rough=0.56, metal=0.04, spec=0.34),
-                "Driver_Shirt":         make_ferrari_solid("M_NZ_DriverShirt",         (0.62, 0.012, 0.008), rough=0.20, metal=0.08, spec=0.78),
-                "Driver_Skin":          make_ferrari_solid("M_NZ_DriverSkin",          (0.06, 0.065, 0.072), rough=0.75, metal=0.0, spec=0.18),
-                "Driver_Hair":          make_ferrari_solid("M_NZ_DriverHair",          (0.042, 0.045, 0.052), rough=0.10, metal=0.28, spec=0.92),
-                "Driver_Shades":        make_ferrari_solid("M_NZ_DriverShades",        (0.012, 0.018, 0.028), rough=0.04, metal=0.82, spec=0.98),
-                "Driver_Gloves":        make_ferrari_solid("M_NZ_DriverGloves",        (0.055, 0.055, 0.060), rough=0.58, metal=0.02, spec=0.30),
+                # Natural open-top road driver (dark chestnut hair, classic sunglasses, matte charcoal leather driving jacket & off-white collar!)
+                "Driver_Jacket":        make_ferrari_solid("M_NZ_DriverJacket",        (0.085, 0.095, 0.115), rough=0.64, metal=0.02, spec=0.28),
+                "Driver_Shirt":         make_ferrari_solid("M_NZ_DriverShirt",         (0.68, 0.66, 0.62), rough=0.82, metal=0.0, spec=0.15),
+                "Driver_Skin":          make_ferrari_solid("M_NZ_DriverSkin",          (0.42, 0.28, 0.21), rough=0.62, metal=0.0, spec=0.28),
+                "Driver_Hair":          make_ferrari_solid("M_NZ_DriverHair",          (0.055, 0.036, 0.024), rough=0.72, metal=0.0, spec=0.22),
+                "Driver_Shades":        make_ferrari_solid("M_NZ_DriverShades",        (0.015, 0.018, 0.022), rough=0.06, metal=0.40, spec=0.88),
+                "Driver_Gloves":        make_ferrari_solid("M_NZ_DriverGloves",        (0.055, 0.050, 0.048), rough=0.62, metal=0.02, spec=0.26),
             }
             for fmesh_name in ("SM_Ferrari458_Body", "SM_Ferrari458_Wheel", "SM_NZ_Driver"):
                 obj_fp = os.path.join(veh_dir, f"{fmesh_name}.obj")
@@ -2393,7 +2466,78 @@ def main():
                         if matched:
                             fsm.set_material(si, matched)
                     unreal.EditorAssetLibrary.save_loaded_asset(fsm)
-            unreal.log("[NZDrive] Imported 2011 Ferrari 458 Spider (Watertight Side Mirrors & Wheel-Arch Lips + 1K Grille/Tread + Embossed Plate + Seated Driver)!")
+            unreal.log("[NZDrive] Imported 2011 Ferrari 458 Spider (Dark Carbon Backface Paint + Ruby Taillights + Open-Top Touring Driver)!")
+
+            # Import 2nd Real Garage Supercar: 2012 Lamborghini Aventador LP700-4 (112K Body + 26K Wheel with Brembo calipers & cockpit!)
+            if os.path.exists(os.path.join(veh_dir, "SM_Aventador_Body.obj")):
+                def make_aventador_paint():
+                    mat = create_material("/Game/Vehicles/Aventador", "M_NZ_AventadorPaint")
+                    mat.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_CLEAR_COAT)
+                    mat.set_editor_property("two_sided", True)
+                    mel = unreal.MaterialEditingLibrary
+                    mel.delete_all_material_expressions(mat)
+                    pcol = mel.create_material_expression(mat, unreal.MaterialExpressionVectorParameter, -560, -140)
+                    pcol.set_editor_property("parameter_name", "PaintColor")
+                    pcol.set_editor_property("default_value", unreal.LinearColor(0.88, 0.14, 0.012, 1.0))  # Arancio Argos Metallic Orange!
+                    fres = mel.create_material_expression(mat, unreal.MaterialExpressionFresnel, -560, 60)
+                    fres.set_editor_property("exponent", 2.2)
+                    deep = mel.create_material_expression(mat, unreal.MaterialExpressionMultiply, -340, -60)
+                    deep.set_editor_property("const_b", 0.30)
+                    mel.connect_material_expressions(pcol, "", deep, "A")
+                    lerp_p = mel.create_material_expression(mat, unreal.MaterialExpressionLinearInterpolate, -140, -120)
+                    mel.connect_material_expressions(pcol, "", lerp_p, "A")
+                    mel.connect_material_expressions(deep, "", lerp_p, "B")
+                    mel.connect_material_expressions(fres, "", lerp_p, "Alpha")
+                    mel.connect_material_property(lerp_p, "", unreal.MaterialProperty.MP_BASE_COLOR)
+                    for prop, val, y in (
+                        (unreal.MaterialProperty.MP_METALLIC, 0.25, 60),
+                        (unreal.MaterialProperty.MP_ROUGHNESS, 0.12, 130),
+                        (unreal.MaterialProperty.MP_SPECULAR, 0.58, 200),
+                        (unreal.MaterialProperty.MP_CUSTOM_DATA0, 0.96, 270),
+                        (unreal.MaterialProperty.MP_CUSTOM_DATA1, 0.025, 340),
+                    ):
+                        c = mel.create_material_expression(mat, unreal.MaterialExpressionConstant, -180, y)
+                        c.set_editor_property("r", float(val))
+                        mel.connect_material_property(c, "", prop)
+                    save_material_safe(mat)
+                    return mat
+
+                av_paint = make_aventador_paint()
+                av_mats = {
+                    "Mt_Body":              av_paint,
+                    "Mt_MirrorCover":       av_paint,
+                    "Mt_ABS_Black_Mat":     f_mats["plastic_gray"],
+                    "Mt_Abs_Black_Gloss":   f_mats["Carbon_Fiber"],
+                    "Mt_Interior_Black":    f_mats["Interior_dark"],
+                    "Mt_Metal_Black_Glossy":f_mats["Carbon_Fiber"],
+                    "Mt_Metal_Brushed":     f_mats["metal_gray"],
+                    "Mt_Chrome":            f_mats["metal_chrome"],
+                    "Mt_Mirror":            f_mats["Mirror_Glass"],
+                    "Mt_Glass_Translucent": f_mats["Glass_Gray"],
+                    "Mt_WindScreens":       f_mats["Glass_Gray"],
+                    "Mt_Light_Emissive":    f_mats["Projector_Glass"],
+                    "Mt_TurnLights":        f_mats["Turn_Signal_LED"],
+                    "Mt_Reflector_BL":      f_mats["Taillight_Glass"],
+                    "Mt_Reflector_TL":      f_mats["Taillight_Glass"],
+                    "Mt_Reflector_RL":      f_mats["Taillight_Glass"],
+                    "Mt_BrakeCaliper":      f_mats["Ferrari_Yellow"],
+                    "Mt_AlloyWheels":       make_ferrari_solid("M_NZ_AventadorRim", (0.09, 0.095, 0.105), rough=0.18, metal=0.92, spec=0.88),
+                    "Mt_Tyres":             f_mats["Tires"],
+                    "Mt_AventadorAtlas":    f_mats["Interior_light"],
+                }
+                for amesh_name in ("SM_Aventador_Body", "SM_Aventador_Wheel"):
+                    a_fp = os.path.join(veh_dir, f"{amesh_name}.obj")
+                    if not os.path.exists(a_fp):
+                        continue
+                    asm = import_obj_mesh(a_fp, "/Game/Vehicles/Aventador", amesh_name, disable_nanite=True, gen_collision=False)
+                    if asm:
+                        for si, smat in enumerate(asm.get_editor_property("static_materials")):
+                            sn = str(smat.material_slot_name)
+                            matched = av_mats.get(sn)
+                            if matched:
+                                asm.set_material(si, matched)
+                        unreal.EditorAssetLibrary.save_loaded_asset(asm)
+                unreal.log("[NZDrive] Imported 2012 Lamborghini Aventador LP700-4 Body + Forged Wheels!")
 
         # Complete 4-Wheeled Everyday NZ Parked Vehicles (SM_NZ_ParkedSedan & SM_NZ_ParkedSUV with PerInstanceRandom multi-color automotive clearcoat!)
         if os.path.exists(os.path.join(veh_dir, "SM_NZ_ParkedSedan.obj")):
@@ -2580,7 +2724,11 @@ def main():
 
         # Import CC0 Poly Haven 2K photogrammetry cliff scans & urban street furniture (Nanite + HISM-ready!)
         ph_v51_dir = os.path.join(REPO_ROOT, "data", "assets", "polyhaven_v51")
-        ph_v51_assets = ("rock_face_01", "rock_face_02", "painted_wooden_bench", "standing_chalkboard_01", "wooden_picnic_table")
+        ph_v51_assets = (
+            "rock_face_01", "rock_face_02", "coast_rocks_02",
+            "painted_wooden_bench", "standing_chalkboard_01", "wooden_picnic_table",
+            "fire_hydrant", "metal_trash_can", "modular_street_seating", "modular_electricity_poles",
+        )
         for paid in ph_v51_assets:
             gfp = os.path.join(ph_v51_dir, paid, f"{paid}_2k.gltf")
             dest_p = f"/Game/PolyHavenV51/{paid}"
@@ -2600,9 +2748,11 @@ def main():
         for fdir in ("/Game/FabBuildings/SM_NZFab_MiniModern", "/Game/FabBuildings/SM_NZFab_WoodenCottage",
                      "/Game/FabBuildings/SM_NZFab_ModernHotel", "/Game/FabBuildings/SM_NZFab_AlpineVilla",
                      "/Game/Fab/modern_house",
-                     "/Game/PolyHavenV51/rock_face_01", "/Game/PolyHavenV51/rock_face_02",
+                     "/Game/PolyHavenV51/rock_face_01", "/Game/PolyHavenV51/rock_face_02", "/Game/PolyHavenV51/coast_rocks_02",
                      "/Game/PolyHavenV51/painted_wooden_bench", "/Game/PolyHavenV51/standing_chalkboard_01",
-                     "/Game/PolyHavenV51/wooden_picnic_table"):
+                     "/Game/PolyHavenV51/wooden_picnic_table", "/Game/PolyHavenV51/fire_hydrant",
+                     "/Game/PolyHavenV51/metal_trash_can", "/Game/PolyHavenV51/modular_street_seating",
+                     "/Game/PolyHavenV51/modular_electricity_poles"):
             if unreal.EditorAssetLibrary.does_directory_exist(fdir):
                 for ap in sorted(unreal.EditorAssetLibrary.list_assets(fdir, recursive=True)):
                     obj = unreal.EditorAssetLibrary.load_asset(ap)
@@ -3071,8 +3221,6 @@ def main():
     boulder_meshes = (
         import_foliage_gltf("boulder_01")
         + import_foliage_gltf("namaqualand_boulder_02")
-        + load_first_sm_in("/Game/PolyHavenV51/rock_face_01")
-        + load_first_sm_in("/Game/PolyHavenV51/rock_face_02")
     )
 
     # 3. Create brand-new blank level and save cleanly to /Game/Maps/Queenstown_CrownRange!
@@ -3080,17 +3228,17 @@ def main():
     level_path = "/Game/Maps/Queenstown_CrownRange"
     unreal.EditorLoadingAndSavingUtils.new_blank_map(False)
 
-    # 4. Forza Horizon Crisp Golden-Alpine Lighting, Aerial Perspective Fog, SkyLight Bounce & ACES Filmic Color Grading!
+    # 4. Forza Horizon Crisp Golden-Alpine Cross-Lighting (yaw=-145, pitch=-24 -> strong diagonal car/pole/fence shadows in ALL 9 shots!)
     # NOTE: UE5 Python Rotator is (roll, pitch, yaw) -> ALWAYS use explicit keywords!
-    sun = actor_sys.spawn_actor_from_class(unreal.DirectionalLight, unreal.Vector(0, 0, 50000), unreal.Rotator(roll=0.0, pitch=-28.0, yaw=-118.0))
+    sun = actor_sys.spawn_actor_from_class(unreal.DirectionalLight, unreal.Vector(0, 0, 50000), unreal.Rotator(roll=0.0, pitch=-24.0, yaw=-145.0))
     sun.set_actor_label("Sun_SouthernAlps")
     sun.light_component.set_editor_property("mobility", unreal.ComponentMobility.MOVABLE)
-    sun.light_component.set_editor_property("intensity", 13.8)
+    sun.light_component.set_editor_property("intensity", 14.2)
     sun.light_component.set_editor_property("atmosphere_sun_light", True)
     sun.light_component.set_editor_property("cast_cloud_shadows", False)
     sun.light_component.set_editor_property("use_temperature", True)
-    sun.light_component.set_editor_property("temperature", 5650.0)
-    sun.light_component.set_editor_property("dynamic_shadow_distance_movable_light", 18000.0)
+    sun.light_component.set_editor_property("temperature", 5500.0)
+    sun.light_component.set_editor_property("dynamic_shadow_distance_movable_light", 19000.0)
     sun.light_component.set_editor_property("dynamic_shadow_cascades", 2)
     sun.light_component.set_editor_property("cascade_distribution_exponent", 2.6)
     try:
@@ -3102,11 +3250,11 @@ def main():
     sky_atm.set_actor_label("SkyAtmosphere_NZ")
     try:
         sky_atm.component.set_editor_property("rayleigh_scattering", unreal.LinearColor(0.11, 0.30, 1.0, 1.0))
-        sky_atm.component.set_editor_property("rayleigh_scattering_scale", 0.054)
-        sky_atm.component.set_editor_property("mie_scattering_scale", 0.0018)
+        sky_atm.component.set_editor_property("rayleigh_scattering_scale", 0.056)
+        sky_atm.component.set_editor_property("mie_scattering_scale", 0.0022)
         sky_atm.component.set_editor_property("mie_anisotropy", 0.84)
-        sky_atm.component.set_editor_property("aerial_perspective_view_distance_scale", 1.05)
-        sky_atm.component.set_editor_property("other_absorption_scale", 0.0024)
+        sky_atm.component.set_editor_property("aerial_perspective_view_distance_scale", 1.25)
+        sky_atm.component.set_editor_property("other_absorption_scale", 0.0025)
     except Exception:
         pass
     clouds = actor_sys.spawn_actor_from_class(unreal.VolumetricCloud, unreal.Vector(0, 0, 0))
@@ -3122,7 +3270,7 @@ def main():
     skylight.set_actor_label("SkyLight_AlpineCubemap")
     skylight.light_component.set_editor_property("mobility", unreal.ComponentMobility.MOVABLE)
     skylight.light_component.set_editor_property("real_time_capture", False)
-    skylight.light_component.set_editor_property("intensity", 1.06)
+    skylight.light_component.set_editor_property("intensity", 1.04)
     try:
         skylight.light_component.set_editor_property("cubemap_resolution", 256)
         skylight.light_component.set_editor_property("lower_hemisphere_is_solid_color", True)
@@ -3133,6 +3281,8 @@ def main():
         ("Refl_LakeWakatipu",   (-540000.0, 345000.0, 33800.0), 380000.0),
         ("Refl_KawarauGorge",   (-301000.0, 398000.0, 32600.0), 110000.0),
         ("Refl_CrownMcDonnell", ( 550000.0,-100000.0, 46000.0), 280000.0),
+        ("Refl_Queenstown",     (-845000.0, 425000.0, 36500.0), 220000.0),
+        ("Refl_Arrowtown",      ( 522000.0,-552000.0, 43500.0), 220000.0),
     ):
         try:
             rc = actor_sys.spawn_actor_from_class(unreal.SphereReflectionCapture, unreal.Vector(*rloc))
@@ -3142,13 +3292,13 @@ def main():
         except Exception:
             pass
 
-    # Crisp Southern Alps Aerial Perspective Fog (keeps Cecil Peak & Remarkables RAZOR-CRISP, ZERO foreground/midground washout!)
+    # Balanced Southern Alps Aerial Perspective Fog (clean mountain depth separation without washing out Cecil Peak!)
     fog = actor_sys.spawn_actor_from_class(unreal.ExponentialHeightFog, unreal.Vector(0, 0, 31500))
     fog.set_actor_label("AlpineHeightFog")
-    fog.component.set_editor_property("fog_density", 0.00018)
-    fog.component.set_editor_property("fog_height_falloff", 0.014)
-    fog.component.set_editor_property("start_distance", 45000.0)
-    fog.component.set_editor_property("fog_max_opacity", 0.32)
+    fog.component.set_editor_property("fog_density", 0.00028)
+    fog.component.set_editor_property("fog_height_falloff", 0.013)
+    fog.component.set_editor_property("start_distance", 22000.0)
+    fog.component.set_editor_property("fog_max_opacity", 0.42)
     fog.component.set_editor_property("fog_inscattering_luminance", unreal.LinearColor(0.28, 0.48, 0.85, 1.0))
     fog.component.set_editor_property("directional_inscattering_exponent", 6.0)
     fog.component.set_editor_property("directional_inscattering_luminance", unreal.LinearColor(1.0, 0.86, 0.64, 1.0))
@@ -3451,14 +3601,24 @@ def main():
                     rotation=unreal.Rotator(roll=0.0, pitch=0.0, yaw=ang_deg),
                     scale=unreal.Vector(1.0, 1.0, 1.0),
                 ))
-        # Official Queenstown Lakes District Council (QLDC) GIS RAMM real-world GPS streetlight poles!
+        # Official Queenstown Lakes District Council (QLDC) GIS RAMM real-world GPS streetlight poles — strictly inside populated lit urban corridors (ZERO open rural paddock poles!)
         qldc_path = os.path.join(NZDATA_DIR, "qldc_streetlights.json")
         if os.path.exists(qldc_path):
             with open(qldc_path, "r") as f:
                 qdata = json.load(f)
+            lit_town_zones = (
+                (-850000.0,  425000.0, 155000.0),  # Queenstown CBD, Hill & Fernhill
+                (-620000.0,  310000.0, 115000.0),  # Frankton Road Lakeside corridor
+                (-310000.0,  255000.0, 130000.0),  # Frankton / Five Mile / SH6A
+                ( 520000.0, -552000.0, 115000.0),  # Arrowtown Village
+                ( 135000.0,  155000.0,  85000.0),  # Lake Hayes Estate
+            )
             for lp in qdata.get("lamps", []):
+                lx, ly, lz = float(lp["x"]), float(lp["y"]), float(lp["z"])
+                if not any((lx - zx) ** 2 + (ly - zy) ** 2 < zr ** 2 for zx, zy, zr in lit_town_zones):
+                    continue
                 lamp_xforms.append(unreal.Transform(
-                    location=unreal.Vector(float(lp["x"]), float(lp["y"]), float(lp["z"])),
+                    location=unreal.Vector(lx, ly, lz),
                     rotation=unreal.Rotator(roll=0.0, pitch=0.0, yaw=float(lp["yaw"])),
                     scale=unreal.Vector(1.0, 1.0, 1.0),
                 ))
@@ -3548,11 +3708,16 @@ def main():
             for xf in xforms:
                 all_bldg_locs.append(xf.translation)
                 all_bldg_yaws.append(float(xf.rotation.rotator().yaw))
-        # Lush urban garden hedges + CC0 Poly Haven 2K photogrammetry street furniture (benches, cafe chalkboards, picnic tables!)
+        # Clean weathered concrete residential driveways + wooden boundary fences + hillside plinths + garden hedges + urban street furniture + high-poly 4-wheeled parked SUVs!
+        driveway_mesh = unreal.EditorAssetLibrary.load_asset("/Game/Meshes/SM_NZ_Driveway")
+        plinth_mesh = unreal.EditorAssetLibrary.load_asset("/Game/Meshes/SM_NZ_FoundationPlinth")
+        fence_mesh = unreal.EditorAssetLibrary.load_asset("/Game/Meshes/SM_NZ_WoodenFence")
+        parked_body = unreal.EditorAssetLibrary.load_asset("/Game/Vehicles/SportsCar/SM_SportsCar")
+        parked_wheel = unreal.EditorAssetLibrary.load_asset("/Game/Vehicles/SportsCar/SM_SportsCar_Wheel")
         urban_props = (
             load_first_sm_in("/Game/PolyHavenV51/painted_wooden_bench")
-            + load_first_sm_in("/Game/PolyHavenV51/standing_chalkboard_01")
-            + load_first_sm_in("/Game/PolyHavenV51/wooden_picnic_table")
+            + load_first_sm_in("/Game/PolyHavenV51/fire_hydrant")
+            + load_first_sm_in("/Game/PolyHavenV51/metal_trash_can")
         )
         if all_bldg_locs and road_excl_pts:
             lot_cnt = unreal.NZLandscapeBuilder.spawn_town_lot_dressing(
@@ -3560,13 +3725,16 @@ def main():
                 all_bldg_locs,
                 all_bldg_yaws,
                 road_excl_pts,
-                None,
-                None,
-                None,
+                driveway_mesh,
+                mat_concrete,
+                fence_mesh,
                 shrub_meshes,
                 urban_props,
+                plinth_mesh,
+                parked_body,
+                parked_wheel,
             )
-            unreal.log(f"[NZDrive] Spawned {lot_cnt:,} terrain-snapped town garden hedges & CC0 Poly Haven urban street props!")
+            unreal.log(f"[NZDrive] Spawned {lot_cnt:,} terrain-snapped concrete residential driveways, timber fences, hillside plinths, garden hedges, urban props & 4-wheeled parked SUVs!")
         for bx, by, bz in hdata.get("excl_pts", []):
             road_excl_pts.append(unreal.Vector(bx, by, bz))
         unreal.log(f"[NZDrive] Spawned {total_arch:,} Nanite Fab Southern NZ buildings on real-world OSM footprints!")
@@ -3659,6 +3827,11 @@ def main():
         unreal.Rotator(roll=0.0, pitch=0.0, yaw=hero_sp["yaw_deg"]),
     )
     ps.set_actor_label(f"PlayerStart_{hero_sp['name']}")
+
+    try:
+        unreal.NZLandscapeBuilder.bake_reflection_captures(world_ctx)
+    except Exception as ex:
+        unreal.log_warning(f"[NZDrive] BakeReflectionCaptures skipped: {ex}")
 
     saved = unreal.EditorLoadingAndSavingUtils.save_map(world_ctx, level_path)
     unreal.log(f"[NZDrive] SAVED COMPLETE 4K PHOTOGRAMMETRY HIGH-FPS LEVEL {level_path}.umap (ok={saved})!")

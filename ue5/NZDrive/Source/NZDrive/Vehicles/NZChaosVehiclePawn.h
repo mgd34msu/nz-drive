@@ -40,6 +40,15 @@ public:
 	UFUNCTION(BlueprintCallable, Category="NZDrive|Camera")
 	void CycleCameraMode();
 
+	UFUNCTION(BlueprintCallable, Category="NZDrive|Camera")
+	void SetFreeCamera(FVector WorldLoc, FRotator WorldRot, float FovDeg = 58.0f);
+
+	UFUNCTION(BlueprintCallable, Category="NZDrive|Camera")
+	void ClearFreeCamera();
+
+	UFUNCTION(BlueprintCallable, Category="NZDrive|Vehicle")
+	void SnapCameraInstant();
+
 	UFUNCTION(BlueprintCallable, Category="NZDrive|Vehicle")
 	void ToggleHeadlights();
 
@@ -149,10 +158,18 @@ protected:
 	void OnToggleFastTravel();
 	void OnCycleTimeOfDay();
 	void OnTogglePhotoMode();
+	void OnToggleQualityPreset();
 
+	void ApplyCarVisualMeshes(const FNZCarSpec& Spec);
 	void ApplyCarPhysicsTuning(const FNZCarSpec& Spec);
 	void ApplyCarPaintMaterial(const FNZCarSpec& Spec);
 	void UpdateCameraForMode(float DeltaSeconds);
+
+	bool bFreeCameraActive = false;
+	FVector FreeCamWorldLoc = FVector::ZeroVector;
+	FRotator FreeCamWorldRot = FRotator::ZeroRotator;
+	float FreeCamFov = 58.0f;
+	bool bActiveCarIsAventador = false;
 
 	UPROPERTY()
 	TObjectPtr<UMaterialInstanceDynamic> PaintMID;

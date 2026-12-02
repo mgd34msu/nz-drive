@@ -10,7 +10,8 @@ struct FNZMiniRoad
 {
 	TArray<FVector2D> PointsCm;
 	FBox2D Bounds;
-	bool bIsHighway = false;
+	uint8 Tier = 0; // 0 = Residential, 1 = Tertiary, 2 = Highway/Secondary
+	bool bClosedLoop = false;
 };
 
 UCLASS()

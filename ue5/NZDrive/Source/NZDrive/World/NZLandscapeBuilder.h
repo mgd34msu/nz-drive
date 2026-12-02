@@ -96,4 +96,24 @@ public:
 		const TArray<USkeletalMesh*>& DeciduousMeshes,
 		const TArray<USkeletalMesh*>& UnderstoryMeshes
 	);
+	/** Scatter terrain-snapped town driveways, property fences, garden hedges, hillside foundation plinths, utility poles & 4-wheeled parked cars! */
+	UFUNCTION(BlueprintCallable, Category="NZDrive|WorldBuilder")
+	static int32 SpawnTownLotDressing(
+		UObject* WorldContextObject,
+		const TArray<FVector>& BuildingLocationsCm,
+		const TArray<float>& BuildingYawsDeg,
+		const TArray<FVector>& RoadCenterPointsCm,
+		UStaticMesh* DrivewayMesh,
+		UMaterialInterface* DrivewayMat,
+		UStaticMesh* FenceMesh,
+		const TArray<UStaticMesh*>& HedgeMeshes,
+		const TArray<UStaticMesh*>& UrbanPropMeshes,
+		UStaticMesh* PlinthMesh = nullptr,
+		UStaticMesh* ParkedBodyMesh = nullptr,
+		UStaticMesh* ParkedWheelMesh = nullptr
+	);
+
+	/** Bake all SphereReflectionCaptures & SkyLight cubemap right before saving the level! */
+	UFUNCTION(BlueprintCallable, Category="NZDrive|WorldBuilder")
+	static void BakeReflectionCaptures(UObject* WorldContextObject);
 };

@@ -448,18 +448,20 @@ def write_obj(path, verts, uvs, norms, faces, groups=None):
 
 
 def generate_beveled_road_deck():
-    # Crisp 2-lane highway deck with uniform upward (0,0,1) carriageway normals (ZERO left/right lane sun-shade split!)
-    # and steep underground skirts at ±48cm so lush alpine grass kisses right up to the seal edge!
+    # Crisp 2-lane highway deck with STRICT upward (0,0,1) normals across carriageway & flat narrow gravel verge
+    # (100% eliminates the curved convex sausage-tube highlight along highway edges!)
     profile = [
-        (-54.0, -145.0, 0.00, -0.74, 0.67),
-        (-47.0,  -28.0, 0.04, -0.45, 0.89),
-        (-41.0,    0.8, 0.09,  0.00, 1.000),
-        (-28.0,    1.8, 0.22,  0.00, 1.000),
-        (  0.0,    2.6, 0.50,  0.00, 1.000),
-        ( 28.0,    1.8, 0.78,  0.00, 1.000),
-        ( 41.0,    0.8, 0.91,  0.00, 1.000),
-        ( 47.0,  -28.0, 0.96,  0.45, 0.89),
-        ( 54.0, -145.0, 1.00,  0.74, 0.67),
+        (-56.0, -145.0, 0.000, -0.70, 0.71),
+        (-49.0,  -13.0, 0.035, -0.25, 0.968),
+        (-44.8,   -0.4, 0.068,  0.00, 1.000),
+        (-40.5,    0.8, 0.112,  0.00, 1.000),
+        (-28.0,    1.8, 0.220,  0.00, 1.000),
+        (  0.0,    2.5, 0.500,  0.00, 1.000),
+        ( 28.0,    1.8, 0.780,  0.00, 1.000),
+        ( 40.5,    0.8, 0.888,  0.00, 1.000),
+        ( 44.8,   -0.4, 0.932,  0.00, 1.000),
+        ( 49.0,  -13.0, 0.965,  0.25, 0.968),
+        ( 56.0, -145.0, 1.000,  0.70, 0.71),
     ]
     x_steps = 4
     verts, uvs, norms, faces = [], [], [], []
@@ -508,25 +510,25 @@ def generate_urban_road_deck():
                 face_list.append((i00, i10, i11))
                 face_list.append((i00, i11, i01))
 
-    # Slot 0: Crowned flat-normal urban carriageway
+    # Slot 0: Crowned flat-normal urban carriageway (v=0.145..0.855 -> concrete gutter starts RIGHT outside white edge line, ZERO brown dirt strip!)
     extrude([
-        (-41.5, 0.8, 0.08, 0.0, 1.0),
-        (-28.0, 1.8, 0.22, 0.0, 1.0),
-        (  0.0, 2.5, 0.50, 0.0, 1.0),
-        ( 28.0, 1.8, 0.78, 0.0, 1.0),
-        ( 41.5, 0.8, 0.92, 0.0, 1.0),
+        (-41.5, 0.8, 0.145, 0.0, 1.0),
+        (-28.0, 1.8, 0.240, 0.0, 1.0),
+        (  0.0, 2.5, 0.500, 0.0, 1.0),
+        ( 28.0, 1.8, 0.760, 0.0, 1.0),
+        ( 41.5, 0.8, 0.855, 0.0, 1.0),
     ], asph_faces, x_steps=4)
 
-    # Slot 1: Raised 15cm NZ concrete kerb + gutter + 1.7m concrete footpath + buried foundation skirt!
+    # Slot 1: Raised 14cm NZ concrete kerb + gutter + crisp 1.35m residential concrete footpath + buried foundation skirt!
     for side in (-1.0, 1.0):
         p = [
             (41.5 * side,   0.8, 0.00,  0.0,  1.0),
-            (42.8 * side,   0.4, 0.06,  0.0,  1.0),  # concrete dish gutter
-            (43.2 * side,  15.5, 0.16, -side, 0.15), # crisp 15cm kerb face
-            (45.0 * side,  16.2, 0.24,  0.0,  1.0),  # kerb top
-            (64.0 * side,  18.0, 0.76,  0.0,  1.0),  # wide brushed-concrete footpath!
-            (65.5 * side,  -6.0, 0.84,  side, 0.20), # outer footpath edge
-            (72.0 * side, -135.0, 1.00, side * 0.7, 0.7),
+            (42.6 * side,   0.4, 0.06,  0.0,  1.0),  # concrete dish gutter
+            (43.0 * side,  14.5, 0.16, -side, 0.15), # crisp 14cm kerb face
+            (44.5 * side,  15.2, 0.24,  0.0,  1.0),  # kerb top
+            (56.5 * side,  16.6, 0.76,  0.0,  1.0),  # realistic 1.35m NZ residential footpath!
+            (57.8 * side,  -6.0, 0.84,  side, 0.20), # outer footpath edge
+            (64.0 * side, -135.0, 1.00, side * 0.7, 0.7),
         ]
         if side < 0:
             p = list(reversed(p))
@@ -538,19 +540,19 @@ def generate_urban_road_deck():
     ])
 
 
-def generate_grass_clump_mesh(filename, width_cm, height_cm, num_cards=10, bend_cm=22.0, seed=11):
-    """Build an organic fanning rosette grass clump with PURE upward-blended (0, 0, 1) vertex normals
+def generate_grass_clump_mesh(filename, width_cm, height_cm, num_cards=10, bend_cm=22.0, seed=11, spread_ratio=0.24):
+    """Build an organic fanning rosette grass clump / continuous meadow carpet with PURE upward-blended (0, 0, 1) vertex normals
     so grass blends 100% seamlessly into sunlit terrain with ZERO cardboard shading seams!"""
     rng = random.Random(seed)
     verts, uvs, norms, faces = [], [], [], []
     for c in range(num_cards):
         ang = (c / float(num_cards)) * math.pi + rng.uniform(-0.24, 0.24)
-        rad_off = rng.uniform(0.0, width_cm * 0.24)
+        rad_off = rng.uniform(0.0, width_cm * spread_ratio)
         ang_off = rng.uniform(0.0, 2.0 * math.pi)
         ox = math.cos(ang_off) * rad_off
         oy = math.sin(ang_off) * rad_off
 
-        half_w = width_cm * rng.uniform(0.36, 0.50)
+        half_w = width_cm * rng.uniform(0.32, 0.44)
         h = height_cm * rng.uniform(0.76, 1.16)
         dx, dy = math.cos(ang), math.sin(ang)
         px, py = -dy, dx
@@ -790,14 +792,64 @@ def generate_nz_wooden_fence():
     write_obj(os.path.join(OUT_MESH_DIR, "SM_NZ_WoodenFence.obj"), verts, uvs, norms, faces)
 
 
+def generate_nz_driveway_mesh():
+    """Clean 3.8m x 9.5m weathered concrete residential driveway slab with -115cm foundation skirt (NEVER floats on Otago hills!)."""
+    verts, uvs, norms, faces = [], [], [], []
+    hx, hy, hz = 475.0, 190.0, 62.5
+    cz = -52.5  # Top sits at +10cm above ground pivot, skirt extends down to -115cm underground!
+    box_faces = [
+        ((0, 0, 1),  [(-hx,-hy, hz),( hx,-hy, hz),( hx, hy, hz),(-hx, hy, hz)]),
+        ((0, 1, 0),  [(-hx, hy,-hz),(-hx, hy, hz),( hx, hy, hz),( hx, hy,-hz)]),
+        ((0,-1, 0),  [( hx,-hy,-hz),( hx,-hy, hz),(-hx,-hy, hz),(-hx,-hy,-hz)]),
+        ((1, 0, 0),  [( hx, hy,-hz),( hx, hy, hz),( hx,-hy, hz),( hx,-hy,-hz)]),
+        ((-1,0, 0),  [(-hx,-hy,-hz),(-hx,-hy, hz),(-hx, hy, hz),(-hx, hy,-hz)]),
+    ]
+    for (nx, ny, nz), pts in box_faces:
+        b = len(verts) + 1
+        for (px, py, pz), (u, v) in zip(pts, [(0,0),(1,0),(1,1),(0,1)]):
+            verts.append((px, py, cz + pz))
+            uvs.append((u, v))
+            norms.append((nx, ny, nz))
+        faces.append((b, b + 1, b + 2))
+        faces.append((b, b + 2, b + 3))
+    write_obj(os.path.join(OUT_MESH_DIR, "SM_NZ_Driveway.obj"), verts, uvs, norms, faces)
+
+
+def generate_nz_foundation_plinth():
+    """Weathered concrete hillside retaining foundation plinth (10m x 10m x 4.5m deep, top at Z=0) for Queenstown hillside houses."""
+    verts, uvs, norms, faces = [], [], [], []
+    hx, hy, hz = 500.0, 500.0, 225.0
+    cz = -225.0
+    box_faces = [
+        ((0, 0, 1),  [(-hx,-hy, hz),( hx,-hy, hz),( hx, hy, hz),(-hx, hy, hz)]),
+        ((0, 1, 0),  [(-hx, hy,-hz),(-hx, hy, hz),( hx, hy, hz),( hx, hy,-hz)]),
+        ((0,-1, 0),  [( hx,-hy,-hz),( hx,-hy, hz),(-hx,-hy, hz),(-hx,-hy,-hz)]),
+        ((1, 0, 0),  [( hx, hy,-hz),( hx, hy, hz),( hx,-hy, hz),( hx,-hy,-hz)]),
+        ((-1,0, 0),  [(-hx,-hy,-hz),(-hx,-hy, hz),(-hx, hy, hz),(-hx, hy,-hz)]),
+    ]
+    for (nx, ny, nz), pts in box_faces:
+        b = len(verts) + 1
+        for (px, py, pz), (u, v) in zip(pts, [(0,0),(1,0),(1,1),(0,1)]):
+            verts.append((px, py, cz + pz))
+            uvs.append((u, v))
+            norms.append((nx, ny, nz))
+        faces.append((b, b + 1, b + 2))
+        faces.append((b, b + 2, b + 3))
+    write_obj(os.path.join(OUT_MESH_DIR, "SM_NZ_FoundationPlinth.obj"), verts, uvs, norms, faces)
+
+
 if __name__ == "__main__":
     generate_botanical_cards()
     generate_nz_sign_textures()
     generate_beveled_road_deck()
-    generate_grass_clump_mesh("SM_NZ_MeadowCarpet.obj", width_cm=150.0, height_cm=66.0, num_cards=10, bend_cm=14.0, seed=11)
-    generate_grass_clump_mesh("SM_NZ_GoldenTussock.obj", width_cm=195.0, height_cm=94.0, num_cards=10, bend_cm=22.0, seed=22)
-    generate_grass_clump_mesh("SM_NZ_WildflowerPatch.obj", width_cm=155.0, height_cm=64.0, num_cards=9, bend_cm=14.0, seed=33)
-    generate_grass_clump_mesh("SM_NZ_LupinCluster.obj", width_cm=150.0, height_cm=96.0, num_cards=8, bend_cm=14.0, seed=44)
+    generate_urban_road_deck()
+    generate_nz_driveway_mesh()
+    generate_nz_foundation_plinth()
+    # Natural compact upright meadow grass tuft (95cm wide x 42cm tall -> kills flat splayed ground fans!)
+    generate_grass_clump_mesh("SM_NZ_MeadowCarpet.obj", width_cm=95.0, height_cm=42.0, num_cards=12, bend_cm=11.0, seed=11, spread_ratio=0.30)
+    generate_grass_clump_mesh("SM_NZ_GoldenTussock.obj", width_cm=195.0, height_cm=86.0, num_cards=10, bend_cm=22.0, seed=22)
+    generate_grass_clump_mesh("SM_NZ_WildflowerPatch.obj", width_cm=165.0, height_cm=48.0, num_cards=10, bend_cm=12.0, seed=33, spread_ratio=0.36)
+    generate_grass_clump_mesh("SM_NZ_LupinCluster.obj", width_cm=150.0, height_cm=86.0, num_cards=8, bend_cm=14.0, seed=44)
     generate_nz_wooden_fence()
     generate_alpine_spruce_mesh("SM_NZ_AlpineSpruce_A.obj", height_cm=1550.0, base_radius_cm=420.0, num_tiers=18, seed=101)
     generate_alpine_spruce_mesh("SM_NZ_AlpineSpruce_B.obj", height_cm=1220.0, base_radius_cm=365.0, num_tiers=15, seed=202)

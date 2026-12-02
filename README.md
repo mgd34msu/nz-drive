@@ -17,7 +17,7 @@ An open-world driving game built in **Unreal Engine 5.9 (C++ / Vulkan)** recreat
 - **Chaos Vehicle Physics, Hydrodynamics & Recorded Multi-RPM Audio**:
   - Chaos Wheeled Vehicle suspension, dual-clutch shifts, downforce, yaw stability assist, and stereo 48 kHz lock-free playback of recorded multi-RPM engine loops & studio tire skid audio.
   - Lake Wakatipu and Lake Hayes water interaction with hydrodynamic drag, Archimedes buoyancy, hydrostatic righting torque, engine hydrolock, and automatic road recovery.
-- **Minimalist Driving HUD**: Heading-up rotating 1:1 circular GPS road minimap, circular tachometer/speedometer, `ELEV ___M ASL` altimeter, interactive **Garage (`G`)** & **Fast Travel (`M`)** menus, and **Photo Mode (`P`)**.
+- **Driving HUD & Quality Presets**: Heading-up rotating 1:1 GPS road minimap, segmented LED tachometer/speedometer, interactive **Garage (`G`)** & **Fast Travel (`M`)** menus, **Photo Mode (`P`)**, and real-time **`Showcase` / `Playable` (`F8`)** quality presets (`Playable` holds 30+ FPS at 1080p on Radeon 760M; `Showcase` enables Lumen GI, Lumen Reflections, 4x2048px shadows, ContactShadows, Nanite 1.0px, full-res clouds, and TSR).
 
 ---
 

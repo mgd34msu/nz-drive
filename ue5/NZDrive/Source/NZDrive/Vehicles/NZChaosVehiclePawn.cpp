@@ -329,10 +329,10 @@ void ANZChaosVehiclePawn::Tick(float DeltaSeconds)
 		RootPrim->SetPhysicsAngularVelocityInRadians(AngVel * FMath::Exp(-5.5f * DeltaSeconds));
 		RootPrim->AddTorqueInRadians(RightingAxis * (MassKg * 260000.0f));
 
-		if (SubmergedCm > 65.0f)
+		if (SubmergedCm > 95.0f && !bAutomatedInputActive)
 		{
 			WaterSubmergedSeconds += DeltaSeconds;
-			if (WaterSubmergedSeconds > 2.4f)
+			if (WaterSubmergedSeconds > 3.5f)
 			{
 				WaterSubmergedSeconds = 0.0f;
 				if (ANZHorizonGameMode* GM = Cast<ANZHorizonGameMode>(UGameplayStatics::GetGameMode(this)))
@@ -476,6 +476,7 @@ void ANZChaosVehiclePawn::SetupPlayerInputComponent(UInputComponent* PlayerInput
 	PlayerInputComponent->BindAction(TEXT("FastTravelMenu"), IE_Pressed, this, &ANZChaosVehiclePawn::OnToggleFastTravel);
 	PlayerInputComponent->BindAction(TEXT("CycleTimeOfDay"), IE_Pressed, this, &ANZChaosVehiclePawn::OnCycleTimeOfDay);
 	PlayerInputComponent->BindAction(TEXT("TogglePhotoMode"), IE_Pressed, this, &ANZChaosVehiclePawn::OnTogglePhotoMode);
+	PlayerInputComponent->BindKey(EKeys::F8, IE_Pressed, this, &ANZChaosVehiclePawn::OnToggleQualityPreset);
 }
 
 void ANZChaosVehiclePawn::OnThrottle(float Value)
@@ -553,6 +554,62 @@ void ANZChaosVehiclePawn::OnTogglePhotoMode()
 	}
 }
 
+void ANZChaosVehiclePawn::OnToggleQualityPreset()
+{
+	if (ANZHorizonGameMode* GM = Cast<ANZHorizonGameMode>(UGameplayStatics::GetGameMode(this)))
+	{
+		GM->ToggleQualityPreset();
+	}
+}
+
+void ANZChaosVehiclePawn::ApplyCarVisualMeshes(const FNZCarSpec& Spec)
+{
+	const bool bUseAventador = Spec.MeshAssetPath.Contains(TEXT("Aventador"));
+	bActiveCarIsAventador = bUseAventador;
+	const TCHAR* BodyPath = bUseAventador
+		? TEXT("/Game/Vehicles/Aventador/SM_Aventador_Body.SM_Aventador_Body")
+		: TEXT("/Game/Vehicles/Ferrari458/SM_Ferrari458_Body.SM_Ferrari458_Body");
+	const TCHAR* WheelPath = bUseAventador
+		? TEXT("/Game/Vehicles/Aventador/SM_Aventador_Wheel.SM_Aventador_Wheel")
+		: TEXT("/Game/Vehicles/Ferrari458/SM_Ferrari458_Wheel.SM_Ferrari458_Wheel");
+
+	if (UStaticMesh* BMesh = LoadObject<UStaticMesh>(nullptr, BodyPath))
+	{
+		if (BodyVisualMesh)
+		{
+			BodyVisualMesh->SetStaticMesh(BMesh);
+			BodyVisualMesh->SetRelativeLocation(FVector(0.0f, 0.0f, bUseAventador ? -12.0f : -13.5f));
+		}
+	}
+	if (UStaticMesh* WMesh = LoadObject<UStaticMesh>(nullptr, WheelPath))
+	{
+		if (WheelMeshFL) WheelMeshFL->SetStaticMesh(WMesh);
+		if (WheelMeshFR) WheelMeshFR->SetStaticMesh(WMesh);
+		if (WheelMeshBL) WheelMeshBL->SetStaticMesh(WMesh);
+		if (WheelMeshBR) WheelMeshBR->SetStaticMesh(WMesh);
+	}
+	if (bUseAventador)
+	{
+		// Exact CAD hub coordinates from Lamborghini Aventador LP700-4 GLB (+10cm Z pre-comp for Chaos sag)
+		WheelBaseLocations[0] = FVector( 136.1f, -85.8f, 44.4f); // FL
+		WheelBaseLocations[1] = FVector( 136.1f,  85.8f, 44.4f); // FR
+		WheelBaseLocations[2] = FVector(-133.9f, -82.9f, 44.4f); // BL
+		WheelBaseLocations[3] = FVector(-133.9f,  82.9f, 44.4f); // BR
+	}
+	else
+	{
+		WheelBaseLocations[0] = FVector( 115.5f, -84.2f, 45.8f); // FL
+		WheelBaseLocations[1] = FVector( 115.5f,  82.9f, 46.0f); // FR
+		WheelBaseLocations[2] = FVector(-149.5f, -82.1f, 45.8f); // BL
+		WheelBaseLocations[3] = FVector(-149.6f,  82.4f, 45.8f); // BR
+	}
+	UStaticMeshComponent* WComps[4] = { WheelMeshFL, WheelMeshFR, WheelMeshBL, WheelMeshBR };
+	for (int32 i = 0; i < 4; ++i)
+	{
+		if (WComps[i]) WComps[i]->SetRelativeLocation(WheelBaseLocations[i]);
+	}
+}
+
 void ANZChaosVehiclePawn::SelectCarByIndex(int32 NewIndex)
 {
 	const TArray<FNZCarSpec>& All = FNZCarCatalog::GetAllCars();
@@ -562,6 +619,7 @@ void ANZChaosVehiclePawn::SelectCarByIndex(int32 NewIndex)
 	ActivePaintIndex = 0;
 	const FNZCarSpec& Spec = All[ActiveCarIndex];
 
+	ApplyCarVisualMeshes(Spec);
 	ApplyCarPhysicsTuning(Spec);
 	ApplyCarPaintMaterial(Spec);
 
@@ -640,11 +698,50 @@ void ANZChaosVehiclePawn::ApplyCarPaintMaterial(const FNZCarSpec& Spec)
 
 void ANZChaosVehiclePawn::CycleCameraMode()
 {
-	CameraMode = (CameraMode + 1) % 4;
+	bFreeCameraActive = false;
+	CameraMode = (CameraMode + 1) % 5;
+}
+
+void ANZChaosVehiclePawn::SetFreeCamera(FVector WorldLoc, FRotator WorldRot, float FovDeg)
+{
+	bFreeCameraActive = true;
+	FreeCamWorldLoc = WorldLoc;
+	FreeCamWorldRot = WorldRot;
+	FreeCamFov = FovDeg;
+	if (SpringArm)
+	{
+		SpringArm->TargetArmLength = 0.0f;
+		SpringArm->SetWorldLocationAndRotation(WorldLoc, WorldRot);
+	}
+	if (ChaseCamera)
+	{
+		ChaseCamera->SetFieldOfView(FovDeg);
+	}
+}
+
+void ANZChaosVehiclePawn::ClearFreeCamera()
+{
+	bFreeCameraActive = false;
+}
+
+void ANZChaosVehiclePawn::SnapCameraInstant()
+{
+	UpdateCameraForMode(10.0f);
 }
 
 void ANZChaosVehiclePawn::UpdateCameraForMode(float DeltaSeconds)
 {
+	if (bFreeCameraActive)
+	{
+		if (SpringArm)
+		{
+			SpringArm->TargetArmLength = 0.0f;
+			SpringArm->SetWorldLocationAndRotation(FreeCamWorldLoc, FreeCamWorldRot);
+		}
+		if (ChaseCamera) ChaseCamera->SetFieldOfView(FreeCamFov);
+		if (DriverVisualMesh) DriverVisualMesh->SetVisibility(!bActiveCarIsAventador);
+		return;
+	}
 	const float SpeedAlpha = FMath::Clamp(GetSpeedKph() / 300.0f, 0.0f, 1.0f);
 	const float CornerYaw = (CameraMode <= 1) ? (SmoothedSteerInput * 6.5f * FMath::Clamp(GetSpeedKph() / 60.0f, 0.0f, 1.0f)) : 0.0f;
 	const float AccelPull = RawThrottleInput * SpeedAlpha * 42.0f;
@@ -678,35 +775,35 @@ void ANZChaosVehiclePawn::UpdateCameraForMode(float DeltaSeconds)
 		TargetRot = FRotator(-5.0f, -28.0f, 0.0f);
 		TargetFOV = 64.0f;
 		break;
-	case 4: // Cockpit Driver Eye Camera (LHD driver seat looking over steering wheel & hood)
+	case 4: // Cockpit Driver Eye Camera (LHD driver seat looking cleanly through windscreen over steering wheel & hood!)
 		TargetArm = 0.0f;
-		TargetLoc = FVector(6.0f, -44.5f, 104.0f);
+		TargetLoc = bActiveCarIsAventador ? FVector(22.0f, -40.0f, 83.5f) : FVector(16.0f, -44.5f, 91.5f);
 		TargetRot = FRotator(-3.0f, 0.0f, 0.0f);
 		TargetFOV = 74.0f;
 		break;
 	case 5: // Front 3/4 Showcase
-		TargetArm = 470.0f;
-		TargetLoc = FVector(10.0f, 0.0f, 88.0f);
-		TargetRot = FRotator(-5.5f, 148.0f, 0.0f);
-		TargetFOV = 58.0f;
+		TargetArm = 515.0f;
+		TargetLoc = FVector(10.0f, 0.0f, 86.0f);
+		TargetRot = FRotator(-5.0f, 146.0f, 0.0f);
+		TargetFOV = 52.0f;
 		break;
 	case 6: // Side Profile Showcase
-		TargetArm = 520.0f;
-		TargetLoc = FVector(0.0f, 0.0f, 84.0f);
-		TargetRot = FRotator(-3.5f, 90.0f, 0.0f);
-		TargetFOV = 54.0f;
+		TargetArm = 540.0f;
+		TargetLoc = FVector(0.0f, 0.0f, 82.0f);
+		TargetRot = FRotator(-3.0f, 90.0f, 0.0f);
+		TargetFOV = 52.0f;
 		break;
-	default: // Wheel & Caliper Close-Up Showcase (Front-Right wheel)
-		TargetArm = 165.0f;
-		TargetLoc = FVector(115.0f, 45.0f, 46.0f);
-		TargetRot = FRotator(-4.0f, 112.0f, 0.0f);
-		TargetFOV = 48.0f;
+	default: // Wheel & Caliper Close-Up Showcase (clean exterior side-on angle framing front-right wheel, tire & caliper!)
+		TargetArm = 135.0f;
+		TargetLoc = bActiveCarIsAventador ? FVector(136.0f, 86.0f, 36.0f) : FVector(115.5f, 83.0f, 38.0f);
+		TargetRot = FRotator(-3.5f, -90.0f, 0.0f);
+		TargetFOV = 46.0f;
 		break;
 	}
 
 	if (DriverVisualMesh)
 	{
-		DriverVisualMesh->SetVisibility(CameraMode != 2 && CameraMode != 4);
+		DriverVisualMesh->SetVisibility(!bActiveCarIsAventador && CameraMode != 2 && CameraMode != 4);
 	}
 
 	SpringArm->TargetArmLength = FMath::FInterpTo(SpringArm->TargetArmLength, TargetArm, DeltaSeconds, 6.5f);

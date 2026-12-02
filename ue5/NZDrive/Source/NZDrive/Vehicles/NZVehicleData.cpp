@@ -42,14 +42,14 @@ const TArray<FNZCarSpec>& FNZCarCatalog::GetAllCars()
 		Cars.Add(MoveTemp(S));
 	};
 
-	const TCHAR* FerrariMesh = TEXT("/Game/Vehicles/ferrari/ferrari.ferrari");
-	const TCHAR* AventadorMesh = TEXT("/Game/Vehicles/aventador/aventador.aventador");
+	const TCHAR* FerrariMesh = TEXT("/Game/Vehicles/Ferrari458/SM_Ferrari458_Body.SM_Ferrari458_Body");
+	const TCHAR* AventadorMesh = TEXT("/Game/Vehicles/Aventador/SM_Aventador_Body.SM_Aventador_Body");
 
 	// 20 Real-World Cars across 1969-2024 and 14 Brands!
 	Add(TEXT("ferrari_458_spider"), 2011, TEXT("Ferrari"), TEXT("458 Spider"), TEXT("MODERN SUPERCAR"), 912, 562, 540, 1535, 9000, 320, ENZDrivetrain::RWD, 0.0f, 10.f, 3.2f, FerrariMesh,
 		{ MakePaint(TEXT("Rosso Corsa"), 0.76f, 0.008f, 0.006f), MakePaint(TEXT("Giallo Modena"), 0.92f, 0.62f, 0.02f), MakePaint(TEXT("Blu Tour de France"), 0.025f, 0.095f, 0.48f) });
-	Add(TEXT("huracan_sterrato"), 2023, TEXT("Lamborghini"), TEXT("Huracan Sterrato"), TEXT("ALPINE RALLY SUPERCAR"), 904, 610, 560, 1470, 8500, 305, ENZDrivetrain::AWD, 0.35f, 18.f, 3.1f, AventadorMesh,
-		{ MakePaint(TEXT("Verde Gea"), 0.14f, 0.20f, 0.10f), MakePaint(TEXT("Arancio Xanto"), 0.88f, 0.15f, 0.015f), MakePaint(TEXT("Bianco Phanes"), 0.82f, 0.82f, 0.80f) });
+	Add(TEXT("lamborghini_aventador"), 2012, TEXT("Lamborghini"), TEXT("Aventador LP700-4"), TEXT("V12 SUPERCAR"), 945, 700, 690, 1575, 8500, 350, ENZDrivetrain::AWD, 0.30f, 10.f, 3.3f, AventadorMesh,
+		{ MakePaint(TEXT("Arancio Argos"), 0.88f, 0.14f, 0.012f), MakePaint(TEXT("Giallo Orion"), 0.94f, 0.66f, 0.015f), MakePaint(TEXT("Bianco Isis"), 0.84f, 0.85f, 0.86f) });
 	Add(TEXT("r34_gtr"), 1999, TEXT("Nissan"), TEXT("Skyline GT-R V-Spec (R34)"), TEXT("JDM ICON"), 768, 345, 410, 1560, 8000, 278, ENZDrivetrain::AWD, 0.32f, 13.f, 2.9f, FerrariMesh,
 		{ MakePaint(TEXT("Bayside Blue"), 0.015f, 0.11f, 0.58f), MakePaint(TEXT("Midnight Purple II"), 0.09f, 0.02f, 0.18f), MakePaint(TEXT("Millennium Jade"), 0.26f, 0.32f, 0.24f) });
 	Add(TEXT("boss_429"), 1969, TEXT("Ford"), TEXT("Mustang Boss 429"), TEXT("CLASSIC MUSCLE"), 645, 420, 610, 1740, 6200, 235, ENZDrivetrain::RWD, 0.0f, 16.f, 2.3f, FerrariMesh,

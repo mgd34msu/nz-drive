@@ -175,16 +175,15 @@ void ANZHorizonHUD::LoadMiniMapRoads()
 		const TSharedPtr<FJsonObject> Obj = Val->AsObject();
 		if (!Obj.IsValid()) continue;
 		const FString Kind = Obj->GetStringField(TEXT("kind"));
-		// Clean road hierarchy for radar (Highways + Secondary + Tertiary; avoids messy residential driveway clutter!)
-		if (Kind != TEXT("Highway") && Kind != TEXT("Secondary") && Kind != TEXT("Tertiary")) continue;
+		if (Kind != TEXT("Highway") && Kind != TEXT("Secondary") && Kind != TEXT("Tertiary") && Kind != TEXT("Residential")) continue;
 
 		const TArray<TSharedPtr<FJsonValue>>* PtsJson = nullptr;
 		if (!Obj->TryGetArrayField(TEXT("points_cm"), PtsJson) || !PtsJson || PtsJson->Num() < 2) continue;
 
 		FNZMiniRoad Road;
-		Road.bIsHighway = (Kind == TEXT("Highway") || Kind == TEXT("Secondary"));
+		Road.Tier = (Kind == TEXT("Highway") || Kind == TEXT("Secondary")) ? 2 : (Kind == TEXT("Tertiary") ? 1 : 0);
 		Road.Bounds = FBox2D(ForceInit);
-		const int32 Step = FMath::Max(1, PtsJson->Num() > 40 ? 2 : 1);
+		const int32 Step = (Road.Tier == 0) ? FMath::Max(1, PtsJson->Num() > 16 ? 5 : 2) : FMath::Max(1, PtsJson->Num() > 40 ? 2 : 1);
 		for (int32 i = 0; i < PtsJson->Num(); i += Step)
 		{
 			const TArray<TSharedPtr<FJsonValue>>& P = (*PtsJson)[i]->AsArray();
@@ -207,6 +206,10 @@ void ANZHorizonHUD::LoadMiniMapRoads()
 					Road.Bounds += Pt;
 				}
 			}
+		}
+		if (Road.PointsCm.Num() >= 8 && FVector2D::DistSquared(Road.PointsCm[0], Road.PointsCm.Last()) < 1500.0f * 1500.0f)
+		{
+			Road.bClosedLoop = true;
 		}
 		if (Road.PointsCm.Num() >= 2)
 		{
@@ -308,7 +311,7 @@ void ANZHorizonHUD::DrawHUD()
 		const float BarY = TachY + DialSize * 0.495f + 4.f * S;
 		DrawRect(FLinearColor(0.025f, 0.035f, 0.050f, 0.72f), BarX, BarY, BarW, BarH);
 		DrawRect(FLinearColor(0.94f, 0.16f, 0.16f, 0.96f), BarX, BarY, 3.5f * S, BarH);
-		DrawText(TEXT("458 SPIDER"), FLinearColor(0.95f, 0.97f, 1.0f, 0.96f), BarX + 10.f * S, BarY + 4.f * S, SmallFont, 0.80f * S);
+		DrawText(Spec.Model.ToUpper(), FLinearColor(0.95f, 0.97f, 1.0f, 0.96f), BarX + 10.f * S, BarY + 4.f * S, SmallFont, 0.80f * S);
 		// Illuminated TCS & ABS motorsport status pills
 		DrawRect(FLinearColor(0.14f, 0.62f, 0.92f, 0.28f), BarX + 122.f * S, BarY + 3.5f * S, 30.f * S, 14.f * S);
 		DrawText(TEXT("TCS"), FLinearColor(0.76f, 0.92f, 1.0f, 0.95f), BarX + 126.f * S, BarY + 4.5f * S, SmallFont, 0.72f * S);
@@ -422,33 +425,45 @@ void ANZHorizonHUD::DrawHUD()
 			}
 			return false;
 		};
-		// Pass 1: Dark charcoal road casing
-		for (const FNZMiniRoad& Road : MiniRoads)
+		auto DrawRoadStroke = [&](const FNZMiniRoad& Road, float WidthPx, const FLinearColor& Col)
 		{
-			if (!Road.Bounds.Intersect(ViewBox)) continue;
-			const float WCase = (Road.bIsHighway ? 7.0f : 4.2f) * S;
-			const FLinearColor CCol(0.02f, 0.028f, 0.04f, 0.88f);
-			for (int32 i = 0; i + 1 < Road.PointsCm.Num(); ++i)
+			const int32 N = Road.PointsCm.Num();
+			for (int32 i = 0; i + 1 < N; ++i)
 			{
 				FVector2D A = WorldToRect(Road.PointsCm[i]);
 				FVector2D B = WorldToRect(Road.PointsCm[i + 1]);
-				if (ClipToRect(A, B)) DrawThickSegment(Canvas, A, B, WCase, CCol);
+				if (ClipToRect(A, B)) DrawThickSegment(Canvas, A, B, WidthPx, Col);
 			}
-		}
-		// Pass 2: Crisp warm-amber State Highways & clean ivory local roads
+			if (Road.bClosedLoop && N >= 3)
+			{
+				FVector2D A = WorldToRect(Road.PointsCm.Last());
+				FVector2D B = WorldToRect(Road.PointsCm[0]);
+				if (ClipToRect(A, B)) DrawThickSegment(Canvas, A, B, WidthPx, Col);
+			}
+		};
+		// Pass 0: Subtle local residential street grid (draws beneath arterials & highways)
 		for (const FNZMiniRoad& Road : MiniRoads)
 		{
-			if (!Road.Bounds.Intersect(ViewBox)) continue;
-			const float WFill = (Road.bIsHighway ? 4.4f : 2.3f) * S;
-			const FLinearColor FCol = Road.bIsHighway
+			if (Road.Tier != 0 || !Road.Bounds.Intersect(ViewBox)) continue;
+			DrawRoadStroke(Road, 2.8f * S, FLinearColor(0.02f, 0.028f, 0.04f, 0.56f));
+			DrawRoadStroke(Road, 1.5f * S, FLinearColor(0.70f, 0.76f, 0.82f, 0.64f));
+		}
+		// Pass 1: Dark charcoal casing for Tertiary + State Highways
+		for (const FNZMiniRoad& Road : MiniRoads)
+		{
+			if (Road.Tier == 0 || !Road.Bounds.Intersect(ViewBox)) continue;
+			const float WCase = (Road.Tier == 2 ? 7.0f : 4.2f) * S;
+			DrawRoadStroke(Road, WCase, FLinearColor(0.02f, 0.028f, 0.04f, 0.88f));
+		}
+		// Pass 2: Crisp warm-amber State Highways & clean ivory local arterials
+		for (const FNZMiniRoad& Road : MiniRoads)
+		{
+			if (Road.Tier == 0 || !Road.Bounds.Intersect(ViewBox)) continue;
+			const float WFill = (Road.Tier == 2 ? 4.4f : 2.3f) * S;
+			const FLinearColor FCol = (Road.Tier == 2)
 				? FLinearColor(0.95f, 0.74f, 0.28f, 0.96f)
 				: FLinearColor(0.84f, 0.88f, 0.92f, 0.88f);
-			for (int32 i = 0; i + 1 < Road.PointsCm.Num(); ++i)
-			{
-				FVector2D A = WorldToRect(Road.PointsCm[i]);
-				FVector2D B = WorldToRect(Road.PointsCm[i + 1]);
-				if (ClipToRect(A, B)) DrawThickSegment(Canvas, A, B, WFill, FCol);
-			}
+			DrawRoadStroke(Road, WFill, FCol);
 		}
 	}
 

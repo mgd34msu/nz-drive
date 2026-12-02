@@ -370,17 +370,17 @@ def build_seated_driver_mesh():
                 T.append([a, d, c])
         return np.array(V), np.array(N), np.array(UV), np.array(T, dtype=np.int64)
 
-    # Seat centerline Y = -44.5cm (exact LHD Ferrari 458 driver's seat — raised +11cm so head, collar & shoulders sit naturally ABOVE headrest!)
+    # Seat centerline Y = -44.5cm (exact LHD Ferrari 458 driver's seat — naturally tucked inside Spider cockpit!)
     sy = -44.5
-    dz = 10.5
+    dz = 6.2
 
-    # 1. Pelvis, thighs & tailored touring jacket torso (reclined ~14 deg naturally in bucket seat)
-    add_mesh("Driver_Jacket", *make_ellipsoid((5.0, sy, 48.0 + dz*0.4), (14.5, 17.5, 13.0), (0, -14, 0), 18, 12))
-    add_mesh("Driver_Jacket", *make_ellipsoid((2.5, sy, 66.0 + dz*0.8), (14.0, 21.0, 18.0), (0, -16, 0), 20, 14))
-    add_mesh("Driver_Jacket", *make_ellipsoid((0.5, sy, 83.0 + dz), (12.5, 24.0, 11.2), (0, -12, 0), 20, 12))     # broad visible shoulders
-    # Raised touring leather jacket collar around lower neck
-    add_mesh("Driver_Jacket", *make_capsule_limb((-1.0, sy, 89.0 + dz), (1.0, sy, 95.5 + dz), 8.2, 7.6, 16, 6))
-    add_mesh("Driver_Shirt",  *make_ellipsoid((4.5, sy, 90.0 + dz), (6.8, 8.6, 5.8), (0, -10, 0), 14, 10))
+    # 1. Pelvis, thighs & tailored motorsport racing jacket torso (reclined ~16 deg naturally in bucket seat)
+    add_mesh("Driver_Jacket", *make_ellipsoid((5.0, sy, 48.0 + dz*0.4), (14.5, 18.0, 13.5), (0, -14, 0), 18, 12))
+    add_mesh("Driver_Jacket", *make_ellipsoid((2.0, sy, 67.0 + dz*0.8), (14.5, 22.5, 19.0), (0, -16, 0), 20, 14))
+    add_mesh("Driver_Jacket", *make_ellipsoid((0.0, sy, 84.5 + dz), (13.5, 26.5, 12.2), (0, -12, 0), 20, 12))     # broad racing-suit shoulders
+    # Raised Nomex racing collar & HANS neck brace resting naturally on shoulders
+    add_mesh("Driver_Jacket", *make_capsule_limb((-1.2, sy, 90.0 + dz), (1.0, sy, 96.5 + dz), 9.4, 8.6, 16, 6))
+    add_mesh("Driver_Shirt",  *make_ellipsoid((4.5, sy, 91.0 + dz), (7.2, 9.2, 6.2), (0, -10, 0), 14, 10))
     # Thighs seated on cushion reaching toward pedals
     add_mesh("Driver_Jacket", *make_capsule_limb((6.0, sy - 9.5, 44.0), (42.0, sy - 10.0, 45.0), 8.2, 6.8))
     add_mesh("Driver_Jacket", *make_capsule_limb((6.0, sy + 9.5, 44.0), (42.0, sy + 10.0, 45.0), 8.2, 6.8))
@@ -396,20 +396,23 @@ def build_seated_driver_mesh():
         add_mesh("Driver_Jacket", *make_capsule_limb(el, wr, 5.2, 4.0))
         add_mesh("Driver_Gloves", *make_ellipsoid(hd, (4.8, 3.6, 4.2), (0, 12, side * -18), 14, 10))
 
-    # 3. Neck balaclava & sculpted GT7-style Carbon-Graphite Motorsport Helmet (gloss shell + dark iridium visor + subtle crimson accent -> ZERO mannequin uncanny valley!)
-    add_mesh("Driver_Gloves", *make_capsule_limb((0.2, sy, 92.5 + dz), (2.4, sy, 101.2 + dz), 6.2, 5.8, 18, 6))
-    # Main Bell/Stilo aerodynamic GT helmet dome + chin guard + rear aero ducktail spoiler
-    add_mesh("Driver_Hair",   *make_ellipsoid((2.8, sy, 108.5 + dz), (12.8, 10.6, 11.4), (0, -4, 0), 28, 20))
-    add_mesh("Driver_Hair",   *make_ellipsoid((8.6, sy, 103.6 + dz), (9.2, 8.8, 6.8), (0, 12, 0), 22, 14))
-    add_mesh("Driver_Hair",   *make_ellipsoid((-5.4, sy, 105.6 + dz), (6.4, 9.6, 4.2), (0, -18, 0), 18, 10))
-    # Subtle matte-red GT racing stripe along helmet crown & twin top air-intake vents
-    add_mesh("Driver_Shirt",  *make_ellipsoid((2.2, sy, 114.6 + dz), (11.2, 2.2, 5.6), (0, -4, 0), 20, 10))
-    add_mesh("Driver_Jacket", *make_ellipsoid((1.2, sy - 3.6, 117.6 + dz), (4.6, 1.4, 1.3), (0, -6, 0), 12, 8))
-    add_mesh("Driver_Jacket", *make_ellipsoid((1.2, sy + 3.6, 117.6 + dz), (4.6, 1.4, 1.3), (0, -6, 0), 12, 8))
-    # Wrap-around dark iridium tinted visor & anodized pivot bolts
-    add_mesh("Driver_Shades", *make_ellipsoid((8.2, sy, 108.8 + dz), (8.4, 10.75, 4.6), (0, 4, 0), 24, 14))
-    add_mesh("Driver_Jacket", *make_ellipsoid((3.5, sy - 10.6, 108.4 + dz), (2.2, 0.8, 2.2), (0, 0, 0), 12, 8))
-    add_mesh("Driver_Jacket", *make_ellipsoid((3.5, sy + 10.6, 108.4 + dz), (2.2, 0.8, 2.2), (0, 0, 0), 12, 8))
+    # 3. Natural open-top touring driver head (sculpted short dark-brown hair + classic sunglasses + tailored collared leather jacket!)
+    # Fits a road-going Ferrari 458 Spider on NZ scenic highways (no awkward race helmet in an open road convertible!)
+    add_mesh("Driver_Skin",   *make_capsule_limb((0.2, sy, 92.0 + dz), (2.2, sy, 100.5 + dz), 5.6, 5.2, 16, 6))
+    # Anatomically proportioned cranium, jawline & ears
+    add_mesh("Driver_Skin",   *make_ellipsoid((3.2, sy, 107.2 + dz), (9.4, 7.6, 10.4), (0, -3, 0), 24, 16))
+    add_mesh("Driver_Skin",   *make_ellipsoid((5.8, sy, 102.6 + dz), (6.4, 5.8, 5.4), (0, 8, 0), 18, 12))
+    add_mesh("Driver_Skin",   *make_ellipsoid((2.2, sy - 7.8, 106.5 + dz), (1.8, 1.1, 2.8), (0, 0, 0), 10, 8))
+    add_mesh("Driver_Skin",   *make_ellipsoid((2.2, sy + 7.8, 106.5 + dz), (1.8, 1.1, 2.8), (0, 0, 0), 10, 8))
+    # Layered wind-swept dark-brown hair covering back, sides & crown naturally
+    add_mesh("Driver_Hair",   *make_ellipsoid((1.2, sy, 110.2 + dz), (10.1, 8.3, 8.8), (0, -6, 0), 26, 18))
+    add_mesh("Driver_Hair",   *make_ellipsoid((-1.8, sy, 106.4 + dz), (7.6, 7.8, 7.2), (0, -14, 0), 22, 14))
+    add_mesh("Driver_Hair",   *make_ellipsoid((3.2, sy, 115.2 + dz), (8.2, 6.8, 4.4), (0, 4, 0), 20, 12))
+    # Classic dark-tinted wrap sunglasses & temple arms
+    add_mesh("Driver_Shades", *make_ellipsoid((10.8, sy - 3.2, 108.2 + dz), (1.6, 3.0, 2.2), (0, 0, -10), 14, 10))
+    add_mesh("Driver_Shades", *make_ellipsoid((10.8, sy + 3.2, 108.2 + dz), (1.6, 3.0, 2.2), (0, 0,  10), 14, 10))
+    add_mesh("Driver_Shades", *make_capsule_limb((10.4, sy - 6.6, 108.4 + dz), (2.5, sy - 7.6, 108.6 + dz), 0.55, 0.50, 8, 4))
+    add_mesh("Driver_Shades", *make_capsule_limb((10.4, sy + 6.6, 108.4 + dz), (2.5, sy + 7.6, 108.6 + dz), 0.55, 0.50, 8, 4))
 
     parts = []
     for mat, (Vs, Ns, UVs, Ts) in parts_by_mat.items():

@@ -66,6 +66,12 @@ public:
 	UFUNCTION(BlueprintCallable, Category="NZDrive|Horizon")
 	void TogglePhotoMode();
 
+	UFUNCTION(BlueprintCallable, Category="NZDrive|Graphics")
+	void ApplyQualityPreset(bool bShowcase);
+
+	UFUNCTION(BlueprintCallable, Category="NZDrive|Graphics")
+	void ToggleQualityPreset();
+
 	UFUNCTION(BlueprintCallable, Category="NZDrive|Horizon")
 	void CycleTimeOfDayPreset();
 
@@ -100,7 +106,10 @@ public:
 	float BannerTimer = 0.0f;
 
 	UPROPERTY(BlueprintReadOnly, Category="NZDrive|Horizon")
-	float TimeOfDayHours = 15.15f;
+	float TimeOfDayHours = 16.55f;
+
+	UPROPERTY(BlueprintReadOnly, Category="NZDrive|Graphics")
+	bool bShowcaseQualityActive = false;
 
 	UPROPERTY(BlueprintReadOnly, Category="NZDrive|UI")
 	bool bGarageOpen = false;
@@ -112,8 +121,50 @@ public:
 	bool bPhotoModeActive = false;
 
 private:
+	struct FNZBatchShot
+	{
+		FString OutputPath;
+		int32 SpawnIdx = -1;
+		bool bHasTeleport = false;
+		FVector TeleportLoc = FVector::ZeroVector;
+		float TeleportYaw = 0.0f;
+		float LaneOffsetCm = 110.0f;
+		int32 CamMode = 0;
+		int32 CarIdx = 0;
+		float TimeHours = 16.55f;
+		float CruiseKph = 0.0f;
+		bool bHasFreeCam = false;
+		FVector FreeCamLoc = FVector::ZeroVector;
+		FRotator FreeCamRot = FRotator::ZeroRotator;
+		float FreeCamFov = 58.0f;
+		bool bHideHud = false;
+		bool bUseShowcase = true;
+	};
+
+	struct FNZTrafficRoad
+	{
+		TArray<FVector> Points;
+		TArray<float> CumDist;
+		float TotalLen = 0.0f;
+	};
+
+	struct FNZTrafficCar
+	{
+		TWeakObjectPtr<AActor> Actor;
+		int32 RoadIdx = 0;
+		float DistCm = 0.0f;
+		float DirSign = 1.0f;
+		float SpeedCms = 1600.0f;
+	};
+
 	void LoadManifestFromDisk();
 	void UpdateSunForTimeOfDay();
+	void RefreshDuskStreetlights(const FVector& FocusLoc);
+	void LoadTrafficRoads();
+	void RepopulateAITrafficAround(const FVector& FocusLoc);
+	void TickAITraffic(float DeltaSeconds);
+	void LoadBatchShots(const FString& JsonPath);
+	void BeginNextBatchShot();
 
 	float ChainBankTimer = 0.0f;
 	float ZoneCooldown = 0.0f;
@@ -133,4 +184,22 @@ private:
 	float TestMaxStraightDriftDeg = 0.0f;
 	int32 TestMaxGear = 1;
 	bool bTestWaterRecovered = false;
+	bool bPrePhotoShowcaseState = false;
+
+	// Multi-shot batch runner state (-NZBatchShots=...)
+	TArray<FNZBatchShot> BatchShots;
+	int32 BatchIndex = -1;
+	int32 BatchFrames = 0;
+	int32 BatchSampleFrames = 0;
+	double BatchSampleSec = 0.0;
+	float BatchShotTimer = 0.0f;
+	bool bBatchCaptureSent = false;
+	int32 BatchPostCaptureFrames = 0;
+
+	// Live left-hand NZ AI traffic & dusk streetlamp lights
+	TArray<FNZTrafficRoad> TrafficRoads;
+	TArray<FNZTrafficCar> TrafficCars;
+	TArray<FVector> QldcLampPositions;
+	TArray<TWeakObjectPtr<AActor>> ActiveDuskLights;
+	bool bTrafficLoaded = false;
 };

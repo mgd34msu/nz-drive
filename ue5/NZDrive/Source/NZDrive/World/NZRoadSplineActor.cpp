@@ -176,11 +176,11 @@ void ANZRoadSplineActor::BuildRoadFromPoints(const TArray<FVector>& WorldPointsC
 			float GZ = P.Z;
 			if (ProbeLandscapeZ(P.X, P.Y, GZ))
 			{
-				P.Z = GZ + 23.0f;
+				P.Z = GZ + 16.0f;
 			}
 			else
 			{
-				P.Z += 23.0f;
+				P.Z += 16.0f;
 			}
 		}
 		// Gentle 2-pass vertical smoothing along interior points (pins exact junction endpoints for 0.0cm seam step!)
@@ -293,8 +293,10 @@ void ANZRoadSplineActor::BuildRoadFromPoints(const TArray<FVector>& WorldPointsC
 	}
 
 	// Scale width cleanly: urban / roundabout / one-way segments have no gravel shoulder apron -> tighter true asphalt width!
-	const float ExtraShoulder = (bIsClosedLoop || bIsOneWay || bIsUrban) ? 45.0f : 180.0f;
-	const float WidthScale = (RoadWidthCm + ExtraShoulder) / 100.0f;
+	// Bridges get +115cm clear carriageway so left-lane cars sit comfortably inside the white edge lines!
+	const float ExtraShoulder = (bIsClosedLoop || bIsOneWay || bIsUrban) ? 45.0f : 165.0f;
+	const float BridgeBonus = bIsBridge ? 115.0f : 0.0f;
+	const float WidthScale = (RoadWidthCm + ExtraShoulder + BridgeBonus) / 100.0f;
 	const float CullDist = (RoadKind == TEXT("Highway")) ? 380000.0f : (RoadKind == TEXT("Secondary") ? 260000.0f : 150000.0f);
 	const bool bDoRails = bGenerateGuardrailsOnCurves && !bIsBridge && !bIsClosedLoop && GuardrailMesh && (TotalLen > 6500.0f) && (RoadKind == TEXT("Highway") || RoadKind == TEXT("Secondary"));
 	const float HalfEdge = RoadWidthCm * 0.5f + 78.0f;
