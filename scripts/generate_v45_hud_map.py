@@ -35,48 +35,47 @@ def generate_cartographic_world_map():
     z_img = Image.fromarray(z_m.astype(np.float32)).resize((MAP_S, MAP_S), Image.Resampling.BILINEAR)
     z = np.asarray(z_img, dtype=np.float32)
 
-    # Smooth subtle hillshade for modern dark Forza Horizon 5 GPS look
+    # Rich Forza Horizon 5 dark topographic hillshade + 40m alpine elevation contours (NEVER an empty flat grey void!)
     gy, gx = np.gradient(z, 9.2)
-    nx, ny, nz = -gx * 0.9, -gy * 0.9, np.ones_like(z)
+    nx, ny, nz = -gx * 1.45, -gy * 1.45, np.ones_like(z)
     nl = np.sqrt(nx * nx + ny * ny + nz * nz + 1e-6)
-    shade = np.clip((nx * (-0.55) + ny * (-0.45) + nz * 0.70) / nl, 0.25, 1.0)
+    shade = np.clip((nx * (-0.58) + ny * (-0.48) + nz * 0.66) / nl, 0.20, 1.0)
 
-    # Topographic contour lines every 80m of elevation (subtle dark motorsport GPS lines)
-    contour_phase = np.abs(((z + 40.0) % 80.0) - 40.0)
-    contour = np.clip(1.0 - contour_phase / 2.2, 0.0, 1.0) * 0.14
+    # Crisp major (100m) & minor (35m) topographic contour lines
+    c_minor = np.clip(1.0 - np.abs(((z + 17.5) % 35.0) - 17.5) / 1.4, 0.0, 1.0) * 0.16
+    c_major = np.clip(1.0 - np.abs(((z + 50.0) % 100.0) - 50.0) / 1.9, 0.0, 1.0) * 0.28
+    contour = np.clip(c_minor + c_major, 0.0, 0.36)
 
-    # Base dark slate-olive topographic land palette (Forza Horizon 5 / Motorfest dark GPS theme!)
-    alt_t = np.clip((z - 310.0) / 1100.0, 0.0, 1.0)
-    r = (36.0 + 34.0 * alt_t) * (0.72 + 0.42 * shade) + contour * 42.0
-    g = (44.0 + 30.0 * alt_t) * (0.72 + 0.42 * shade) + contour * 48.0
-    b = (42.0 + 36.0 * alt_t) * (0.72 + 0.42 * shade) + contour * 52.0
+    # Rich dark alpine slate-emerald topographic relief (valleys warm forest-slate -> high peaks cool silver-slate)
+    alt_t = np.clip((z - 310.0) / 950.0, 0.0, 1.0)
+    r = (34.0 + 48.0 * alt_t) * (0.62 + 0.62 * shade) + contour * 64.0
+    g = (48.0 + 42.0 * alt_t) * (0.62 + 0.62 * shade) + contour * 74.0
+    b = (44.0 + 50.0 * alt_t) * (0.62 + 0.62 * shade) + contour * 78.0
 
-    # Lake Wakatipu + Kawarau River (< 310.6m) & Lake Hayes (around X=+305k, Y=-110k, < 330.2m)
+    # Smooth anti-aliased Lake Wakatipu + Kawarau River & Lake Hayes (ZERO jagged pixelated blue polygons!)
     lake_z_m = m["lake_wakatipu_z_cm"] / 100.0
     xs_m = np.linspace(ox, ox + (W - 1) * sx, MAP_S)[None, :]
     ys_m = np.linspace(oy, oy + (H - 1) * sy, MAP_S)[:, None]
-    water_wakatipu = (z <= lake_z_m + 0.4) & (xs_m < -160000.0)
+    water_wakatipu = (z <= lake_z_m + 0.45) & (xs_m < -150000.0)
     water_hayes = (z <= 330.2) & (xs_m > 220000.0) & (xs_m < 385000.0) & (ys_m > -310000.0) & (ys_m < 30000.0)
-    water = water_wakatipu | water_hayes
+    water_bin = (water_wakatipu | water_hayes).astype(np.float32)
+    # 2-pass Gaussian smooth + crisp S-curve for silky vector-like water coastline!
+    w_smooth = np.asarray(
+        Image.fromarray((water_bin * 255.0).astype(np.uint8)).filter(ImageFilter.GaussianBlur(radius=2.4)),
+        dtype=np.float32,
+    ) / 255.0
+    water_a = np.clip((w_smooth - 0.38) * 3.8, 0.0, 1.0)
+    shore_glow = np.clip(1.0 - np.abs(w_smooth - 0.48) * 5.0, 0.0, 1.0)
 
-    # Rich deep alpine teal-navy water with subtle bright cyan shoreline highlight!
-    shore_dil = np.asarray(
-        Image.fromarray((water * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(5))
-    ) > 128
-    shore_edge = shore_dil & (~water)
-    r = np.where(water, 22.0, r)
-    g = np.where(water, 54.0, g)
-    b = np.where(water, 78.0, b)
-    r = np.where(shore_edge, r * 0.55 + 48.0, r)
-    g = np.where(shore_edge, g * 0.55 + 96.0, g)
-    b = np.where(shore_edge, b * 0.55 + 124.0, b)
+    # Rich deep alpine teal-navy water with subtle bright turquoise shoreline contour!
+    r = r * (1.0 - water_a) + 18.0 * water_a + shore_glow * 34.0
+    g = g * (1.0 - water_a) + 64.0 * water_a + shore_glow * 78.0
+    b = b * (1.0 - water_a) + 92.0 * water_a + shore_glow * 96.0
 
-    # Smooth topographic terrain + lakes/rivers ONLY (roads are drawn as razor-sharp native 1080p vectors in NZHorizonHUD.cpp!)
     img = Image.fromarray(np.stack([np.clip(r, 0, 255), np.clip(g, 0, 255), np.clip(b, 0, 255)], axis=-1).astype(np.uint8), "RGB")
-    img = img.filter(ImageFilter.GaussianBlur(radius=0.8))
     out_path = os.path.join(OUT_TEX, "T_HUD_WorldMap_2k.png")
     img.save(out_path)
-    print(f"[v47] Generated clean anti-aliased 2048x2048 topographic+water GPS basemap -> {out_path}")
+    print(f"[v50] Generated rich anti-aliased 2048x2048 topographic+water GPS basemap -> {out_path}")
 
 
 def generate_embossed_plate_normal():

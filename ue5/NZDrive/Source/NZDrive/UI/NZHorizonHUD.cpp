@@ -293,26 +293,27 @@ void ANZHorizonHUD::DrawHUD()
 	const FString SpdStr = FString::Printf(TEXT("%d"), FMath::RoundToInt(SpeedKph));
 	DrawMotorsportString(Canvas, SpdStr, TachX - 2.f * S, TachY - 26.f * S, 22.f * S, 36.f * S, 4.4f * S, 5.2f * S, FLinearColor(0.98f, 0.99f, 1.0f, 1.0f));
 
-	// Sleek glowing Gear Indicator Badge tucked cleanly into lower-right open quadrant of dial!
-	const float GX = TachX + 54.f * S;
-	const float GY = TachY + 52.f * S;
-	const float GR = 21.f * S;
-	DrawFilledDisc(Canvas, GX, GY, GR + 2.f * S, 32, FLinearColor(0.015f, 0.02f, 0.03f, 0.86f));
+	// Sleek glowing Gear Indicator Numeral centered precisely inside T_HUD_TachDial's custom chamfered gear ring!
+	const float GX = TachX + 310.f * (DialSize / 2048.f);
+	const float GY = TachY + 595.f * (DialSize / 2048.f);
 	const FLinearColor GearCol = (RpmFrac > 0.84f) ? FLinearColor(1.0f, 0.22f, 0.22f, 1.0f) : FLinearColor(0.96f, 0.98f, 1.0f, 1.0f);
 	const FString GearStr = (Gear < 0) ? TEXT("R") : (Gear == 0 ? TEXT("N") : FString::FromInt(Gear));
-	DrawMotorsportString(Canvas, GearStr, GX - 0.5f * S, GY - 10.f * S, 12.f * S, 20.f * S, 2.8f * S, 2.4f * S, GearCol);
+	DrawMotorsportString(Canvas, GearStr, GX - 0.5f * S, GY - 9.5f * S, 11.5f * S, 19.f * S, 2.7f * S, 2.2f * S, GearCol);
 
-	// Clean original motorsport telemetry footer strip right beneath the Tachometer (NO knockoff PI badge!)
+	// Clean original motorsport telemetry footer pill right beneath the Tachometer (NO raw box!)
 	{
-		const float BarW = 204.f * S;
-		const float BarH = 22.f * S;
-		const float BarX = TachX - BarW * 0.5f;
-		const float BarY = TachY + DialSize * 0.485f + 5.f * S;
-		DrawRect(FLinearColor(0.03f, 0.038f, 0.052f, 0.78f), BarX, BarY, BarW, BarH);
-		DrawRect(FLinearColor(0.92f, 0.16f, 0.14f, 0.90f), BarX, BarY, 3.0f * S, BarH);
-		DrawText(TEXT("458 SPIDER"), FLinearColor(0.92f, 0.94f, 0.97f, 0.94f), BarX + 10.f * S, BarY + 4.5f * S, SmallFont, 0.80f * S);
-		DrawText(TEXT("TCS  ABS"), FLinearColor(0.62f, 0.74f, 0.84f, 0.86f), BarX + 140.f * S, BarY + 4.5f * S, SmallFont, 0.78f * S);
-		DrawRect(FLinearColor(0.95f, 0.96f, 0.98f, 0.16f), BarX, BarY, BarW, 1.f * S);
+		const float BarW = 196.f * S;
+		const float BarH = 21.f * S;
+		const float BarX = TachX - BarW * 0.5f - 8.f * S;
+		const float BarY = TachY + DialSize * 0.495f + 4.f * S;
+		DrawRect(FLinearColor(0.025f, 0.035f, 0.050f, 0.72f), BarX, BarY, BarW, BarH);
+		DrawRect(FLinearColor(0.94f, 0.16f, 0.16f, 0.96f), BarX, BarY, 3.5f * S, BarH);
+		DrawText(TEXT("458 SPIDER"), FLinearColor(0.95f, 0.97f, 1.0f, 0.96f), BarX + 10.f * S, BarY + 4.f * S, SmallFont, 0.80f * S);
+		// Illuminated TCS & ABS motorsport status pills
+		DrawRect(FLinearColor(0.14f, 0.62f, 0.92f, 0.28f), BarX + 122.f * S, BarY + 3.5f * S, 30.f * S, 14.f * S);
+		DrawText(TEXT("TCS"), FLinearColor(0.76f, 0.92f, 1.0f, 0.95f), BarX + 126.f * S, BarY + 4.5f * S, SmallFont, 0.72f * S);
+		DrawRect(FLinearColor(0.14f, 0.62f, 0.92f, 0.28f), BarX + 157.f * S, BarY + 3.5f * S, 30.f * S, 14.f * S);
+		DrawText(TEXT("ABS"), FLinearColor(0.76f, 0.92f, 1.0f, 0.95f), BarX + 161.f * S, BarY + 4.5f * S, SmallFont, 0.72f * S);
 	}
 
 	// =================================================================================================
@@ -320,15 +321,14 @@ void ANZHorizonHUD::DrawHUD()
 	// =================================================================================================
 	const float MapW = 276.f * S;
 	const float MapH = 166.f * S;
-	const float FootH = 28.f * S;
+	const float FootH = 26.f * S;
 	const float MapLeft = 34.f * S;
-	const float MapTop = H - 32.f * S - FootH - MapH;
+	const float MapTop = H - 30.f * S - FootH - MapH;
 	const float MapCX = MapLeft + MapW * 0.5f;
 	const float MapCY = MapTop + MapH * 0.5f;
 
-	// Outer drop shadow & sleek 2px dark anodized bezel
-	DrawRect(FLinearColor(0.01f, 0.015f, 0.022f, 0.65f), MapLeft - 4.f * S, MapTop - 4.f * S, MapW + 8.f * S, MapH + FootH + 8.f * S);
-	DrawRect(FLinearColor(0.06f, 0.08f, 0.11f, 0.94f), MapLeft - 2.f * S, MapTop - 2.f * S, MapW + 4.f * S, MapH + FootH + 4.f * S);
+	// Soft ambient drop-shadow behind frameless frosted GPS map (ZERO clunky raw border box!)
+	DrawRect(FLinearColor(0.01f, 0.015f, 0.024f, 0.46f), MapLeft - 3.f * S, MapTop - 3.f * S, MapW + 6.f * S, MapH + FootH + 6.f * S);
 
 	const FVector CarLoc = Car->GetActorLocation();
 	const FVector2D CarXY(CarLoc.X, CarLoc.Y);
@@ -452,8 +452,15 @@ void ANZHorizonHUD::DrawHUD()
 		}
 	}
 
-	// Crisp inner subtle top highlight & vignette bar
-	DrawRect(FLinearColor(0.92f, 0.96f, 1.0f, 0.22f), MapLeft, MapTop, MapW, 1.f * S);
+	// Sleek 4x-supersampled frosted glass GPS bezel overlay (replaces raw flat border!)
+	if (RadarDiscTex)
+	{
+		DrawTexture(RadarDiscTex, MapLeft - 6.f * S, MapTop - 6.f * S, MapW + 12.f * S, MapH + 12.f * S, 0.f, 0.f, 1.f, 1.f, FLinearColor::White, BLEND_Translucent);
+	}
+	else
+	{
+		DrawRect(FLinearColor(0.92f, 0.96f, 1.0f, 0.22f), MapLeft, MapTop, MapW, 1.f * S);
+	}
 
 	// Player GPS chevron positioned cleanly slightly below center (look-ahead offset) with subtle glow
 	const float PlyX = MapCX;
@@ -481,7 +488,7 @@ void ANZHorizonHUD::DrawHUD()
 		DrawRect(FLinearColor(0.95f, 0.74f, 0.20f, 0.90f), MapLeft, FootY, 3.5f * S, FootH);
 		FString RegionName = TEXT("WAKATIPU BASIN  ·  SH6");
 		int32 LimitKph = 100;
-		if (FVector2D::Distance(CarXY, FVector2D(-845000.f, 425000.f)) < 115000.f) { RegionName = TEXT("QUEENSTOWN CBD"); LimitKph = 50; }
+		if (FVector2D::Distance(CarXY, FVector2D(-845000.f, 425000.f)) < 115000.f) { RegionName = TEXT("QUEENSTOWN HILL  ·  SH6A"); LimitKph = 50; }
 		else if (FVector2D::Distance(CarXY, FVector2D(522000.f, -552000.f)) < 95000.f) { RegionName = TEXT("ARROWTOWN VILLAGE"); LimitKph = 50; }
 		else if (FVector2D::Distance(CarXY, FVector2D(-304000.f, 400000.f)) < 38000.f) { RegionName = TEXT("KAWARAU FALLS BRIDGE"); LimitKph = 70; }
 		else if (FVector2D::Distance(CarXY, FVector2D(-295000.f, 255000.f)) < 85000.f) { RegionName = TEXT("FRANKTON  ·  SH6A"); LimitKph = 60; }

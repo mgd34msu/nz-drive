@@ -106,8 +106,8 @@ def strip_coincident_backfaces(V, N, UV, tris, center_ref=np.array([0.0, 0.0, 52
     g_len = np.linalg.norm(g_raw, axis=1, keepdims=True)
     g_unit = g_raw / np.maximum(g_len, 1e-8)
 
-    # Score by OUTWARD GEOMETRIC WINDING (so Vulkan NEVER backface-culls outer bodywork!)
-    # On thin outer wheel-arch fender lips (|Y| > 82), prioritize lateral outwardness sign(Y)*gy so ZERO fender edges clip!
+    # Score by OUTWARD GEOMETRIC WINDING and keep STRICTLY 1 single shell per coincident pair everywhere!
+    # Combined with TwoSided=True on M_NZ_FerrariPaint, this guarantees ZERO holes, ZERO missing mirrors, AND ZERO Z-fight stipple!
     out_dir = cent - center_ref
     out_dir[:, 0] *= 0.40
     out_len = np.linalg.norm(out_dir, axis=1, keepdims=True)
@@ -121,13 +121,6 @@ def strip_coincident_backfaces(V, N, UV, tris, center_ref=np.array([0.0, 0.0, 52
     )
 
     q = np.round(V * 20.0).astype(np.int64)
-    # Group coincident duplicate pairs (ferrari.glb has 2 opposite-wound shells everywhere!).
-    # On thin open-edged parts (side mirror housings/stalks |Y|>90 & Z>74, and curved wheel-arch fender lips),
-    # keep BOTH properly-normal-oriented faces (with 0.02cm outward offset -> ZERO Z-fighting AND ZERO missing mirrors/fender corners!).
-    mirror_or_lip = (
-        ((np.abs(cent[:, 1]) > 90.0) & (cent[:, 2] > 74.0))
-        | ((np.abs(cent[:, 1]) > 72.0) & (cent[:, 2] < 84.0) & ((cent[:, 0] > 110.0) | (cent[:, 0] < -110.0)))
-    )
     groups = {}
     for ti in range(len(tris)):
         a, b, c = tris[ti]
@@ -142,49 +135,22 @@ def strip_coincident_backfaces(V, N, UV, tris, center_ref=np.array([0.0, 0.0, 52
     for k, items in groups.items():
         items.sort(key=lambda x: x[0], reverse=True)
         keep_idx.append(items[0][1])
-        if len(items) > 1 and mirror_or_lip[items[0][1]]:
-            keep_idx.append(items[1][1])
     keep_idx.sort()
     kept_tris = tris[keep_idx]
     kept_g = g_unit[keep_idx]
 
-    # Fix ferrari.glb's inverted vertex normals: split vertices on double-sided mirror/lip faces so EACH face gets outward normal!
+    # Fix ferrari.glb's inverted vertex normals so every vertex normal agrees with outward geometric winding!
     V_out = V.copy()
     N_out = N.copy()
     UV_out = UV.copy()
     v_dot_sum = np.zeros(len(V), dtype=np.float64)
     for fi in range(len(kept_tris)):
-        if mirror_or_lip[keep_idx[fi]]:
-            continue
         g = kept_g[fi]
         for vi in kept_tris[fi]:
             v_dot_sum[vi] += float(np.dot(N[vi], g))
     flip_mask = v_dot_sum < 0.0
     N_out[flip_mask] = -N_out[flip_mask]
-
-    # Duplicate vertices for kept mirror/wheel-arch lip faces with exact outward normal & 0.08cm offset (watertight, zero Z-fight stipple!)
-    extra_v, extra_n, extra_uv = [], [], []
-    new_tris = kept_tris.copy()
-    base_v = len(V_out)
-    for fi in range(len(kept_tris)):
-        if not mirror_or_lip[keep_idx[fi]]:
-            continue
-        g = kept_g[fi]
-        tri = kept_tris[fi]
-        new_tri = []
-        for vi in tri:
-            nv = N[vi] if float(np.dot(N[vi], g)) >= 0.0 else -N[vi]
-            extra_v.append(V[vi] + g * 0.08)
-            extra_n.append(nv)
-            extra_uv.append(UV[vi])
-            new_tri.append(base_v)
-            base_v += 1
-        new_tris[fi] = new_tri
-    if extra_v:
-        V_out = np.vstack([V_out, np.array(extra_v, dtype=np.float64)])
-        N_out = np.vstack([N_out, np.array(extra_n, dtype=np.float64)])
-        UV_out = np.vstack([UV_out, np.array(extra_uv, dtype=np.float64)])
-    return V_out, N_out, UV_out, new_tris
+    return V_out, N_out, UV_out, kept_tris
 
 
 def write_ue5_obj(path, parts):
