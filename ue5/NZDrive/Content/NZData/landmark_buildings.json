@@ -1,0 +1,20 @@
+{
+ "doc": "Building ids (LINZ/QLDC outline ids, as in the buildings agent's records) replaced by individually modelled landmarks (scripts/landmarks/). scripts/generate_nz_buildings.py skips them.",
+ "buildings": [
+  {
+   "id": "4726060",
+   "landmark": "eichardts",
+   "name": "Eichardt's Private Hotel"
+  },
+  {
+   "id": "4679045",
+   "landmark": "paknsave",
+   "name": "PAK'nSAVE Queenstown"
+  },
+  {
+   "id": "4735622",
+   "landmark": "qt_shotover_camp",
+   "name": "Shotover St / Camp St corner blocks"
+  }
+ ]
+}

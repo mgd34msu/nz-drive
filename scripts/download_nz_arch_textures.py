@@ -27,6 +27,8 @@ ASSETS = [
     "precast_concrete_wall",
     "grey_roof_01",
     "oak_wood_planks",
+    "castle_wall_slates",  # thin stacked slate courses: the closest CC0 match to Otago schist walls (2.5 m tile)
+    "red_brick_03",        # 1 m tile, clay brick with mortar relief
 ]
 
 HEADERS = {"User-Agent": "NZDrive-UE5/1.0"}

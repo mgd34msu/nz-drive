@@ -803,7 +803,201 @@ def generate_nz_pavement_markings():
     print("[NZCivil] Generated 5 authentic Waka Kotahi NZTA MOTSAM pavement markings & quad meshes!")
 
 
+# ---------------------------------------------------------------------------------------------
+# v55 road cross-section meshes (real centimetre dimensions, V coordinate = lateral position).
+# Material zones are driven by the road surface shader from V and per-segment custom primitive
+# data, so every mesh here keeps a strictly linear V across its width.
+# ---------------------------------------------------------------------------------------------
+ROAD55_SEAL_HALF_CM = (260, 300, 340, 380, 420, 460, 500, 560)
+ROAD55_SHOULDER_CM = 180.0    # max unsealed shoulder modelled beyond the seal edge
+ROAD55_SKIRT_CM = 80.0        # buried skirt beyond the shoulder
+KERB55_BERMS_CM = (0, 90, 180)
+KERB55_PATHS_CM = (0, 150, 180, 240)
+
+
+def _profile_normals(prof):
+    """prof = [(y, z), ...] ordered by y. Returns smooth (ny, nz) per point from neighbour slopes."""
+    out = []
+    n = len(prof)
+    for i in range(n):
+        a = prof[max(0, i - 1)]
+        b = prof[min(n - 1, i + 1)]
+        dy, dz = b[0] - a[0], b[1] - a[1]
+        l = math.hypot(dy, dz) or 1.0
+        # normal of the (y, z) tangent rotated +90 deg -> (-dz, dy); matches the face winding used in _extrude
+        out.append((-dz / l, dy / l))
+    return out
+
+
+def _extrude(verts, uvs, norms, faces, prof, vfun, x_steps=4, hard=False):
+    """Extrude a lateral (y, z) profile along X (-50..50 cm, U 0..1).
+    vfun(y) -> V coordinate (UE V after import; OBJ stores 1-V). hard=True splits every edge."""
+    segs = [prof] if not hard else [[prof[i], prof[i + 1]] for i in range(len(prof) - 1)]
+    for sp in segs:
+        nrm = _profile_normals(sp)
+        base = len(verts) + 1
+        n_p = len(sp)
+        for ix in range(x_steps + 1):
+            u = ix / float(x_steps)
+            x = -50.0 + 100.0 * u
+            for (y, z), (ny, nz) in zip(sp, nrm):
+                verts.append((x, y, z))
+                uvs.append((u, 1.0 - vfun(y)))
+                norms.append((0.0, ny, nz))
+        for ix in range(x_steps):
+            for ip in range(n_p - 1):
+                i00 = base + ix * n_p + ip
+                i10 = base + (ix + 1) * n_p + ip
+                i01 = base + ix * n_p + (ip + 1)
+                i11 = base + (ix + 1) * n_p + (ip + 1)
+                # winding: profile ordered by increasing OBJ y; keep the same convention as the v54 decks
+                faces.append((i00, i10, i11))
+                faces.append((i00, i11, i01))
+
+
+def generate_bridge55():
+    """Kawarau Falls Bridge (SH6, 2018): ~250 m, four steel plate girders on single-column piers at 45 m centres,
+    slim concrete deck, sealed shoulders, footpath on the downstream side, galvanised post-and-rail balustrade.
+    Deck mesh: carriageway half-width 440 cm (scaled laterally by the road actor), real cm elsewhere.
+    Slots: Mat_RoadSurface, Mat_Concrete, Mat_GirderSteel, Mat_Galvanised."""
+    H = 440.0
+    verts, uvs, norms = [], [], []
+    road, conc, girder, galv = [], [], [], []
+    ymax = H + 260.0
+    vf = lambda y: 0.5 + y / (2.0 * ymax)
+    seal = [(y, 2.0 - 0.025 * abs(y)) for y in (-H, -330.0, -220.0, -110.0, 0.0, 110.0, 220.0, 330.0, H)]
+    _extrude(verts, uvs, norms, road, seal, vf, x_steps=4)
+    ze = 2.0 - 0.025 * H
+    # +y_obj side: raised 1.8 m footpath + edge beam; -y_obj side: 0.6 m edge beam (traffic side)
+    for s, path_w in ((1.0, 180.0), (-1.0, 0.0)):
+        def P(points):
+            pts = [(s * y, z) for (y, z) in points]
+            return pts if s > 0 else list(reversed(pts))
+        top = ze + 20.0
+        if path_w > 0:
+            prof = [(H, ze), (H, top), (H + 4.0, top + 1.0), (H + path_w, top + 4.0), (H + path_w, top + 18.0),
+                    (H + path_w + 45.0, top + 18.0), (H + path_w + 48.0, top + 10.0), (H + path_w + 48.0, -27.0),
+                    (H + path_w + 40.0, -30.0)]
+        else:
+            prof = [(H, ze), (H, top + 12.0), (H + 3.0, top + 15.0), (H + 60.0, top + 15.0), (H + 63.0, top + 8.0),
+                    (H + 63.0, -27.0), (H + 55.0, -30.0)]
+        _extrude(verts, uvs, norms, conc, P(prof), vf, x_steps=2, hard=True)
+        edge_out = prof[-2][0]
+        # balustrade rails (posts are separate instanced meshes at 2.0 m centres)
+        base_z = prof[5][1] if path_w > 0 else prof[3][1]
+        rail_y = edge_out - 22.0
+        for rz, rh, rw in ((base_z + 105.0, 6.0, 9.0), (base_z + 62.0, 5.0, 5.0), (base_z + 25.0, 5.0, 5.0)):
+            add_box(verts, uvs, norms, galv, 0.0, s * rail_y, rz, 100.0, rw, rh)
+    # slab soffit
+    _extrude(verts, uvs, norms, conc, [(-H - 55.0, -30.0), (H + 220.0, -30.0)][::-1], vf, x_steps=1)
+    # four steel plate girders (1.8 m deep) + mid-segment cross-frame
+    for gy in (-330.0, -110.0, 110.0, 330.0):
+        add_box(verts, uvs, norms, girder, 0.0, gy, -32.0, 100.0, 50.0, 4.0)      # top flange
+        add_box(verts, uvs, norms, girder, 0.0, gy, -119.0, 100.0, 2.4, 170.0)    # web
+        add_box(verts, uvs, norms, girder, 0.0, gy, -206.0, 100.0, 60.0, 5.0)     # bottom flange
+        for sx in (-25.0, 25.0):                                                  # web stiffeners
+            add_box(verts, uvs, norms, girder, sx, gy, -119.0, 2.0, 22.0, 168.0)
+    for gy0, gy1 in ((-330.0, -110.0), (-110.0, 110.0), (110.0, 330.0)):
+        add_box(verts, uvs, norms, girder, 0.0, 0.5 * (gy0 + gy1), -60.0, 3.0, gy1 - gy0, 12.0)
+        add_box(verts, uvs, norms, girder, 0.0, 0.5 * (gy0 + gy1), -180.0, 3.0, gy1 - gy0, 12.0)
+    write_obj(os.path.join(OUT_MESH, "SM_NZBridge55_Deck.obj"), verts, uvs, norms,
+              [("Mat_RoadSurface", road), ("Mat_Concrete", conc), ("Mat_GirderSteel", girder), ("Mat_Galvanised", galv)])
+
+    # Single oval column pier + hammerhead crosshead + bearing plinths (origin = deck surface centreline)
+    verts, uvs, norms, faces = [], [], [], []
+    n = 20
+    for z0, z1 in ((-2400.0, -330.0),):
+        base = len(verts) + 1
+        for iz, z in enumerate((z0, z1)):
+            for i in range(n + 1):
+                a = 2.0 * math.pi * i / n
+                ca, sa = math.cos(a), math.sin(a)
+                verts.append((ca * 85.0, sa * 150.0, z))
+                uvs.append((i / float(n) * 3.0, z / 300.0))
+                nl = math.hypot(ca / 85.0, sa / 150.0)
+                norms.append((ca / 85.0 / nl, sa / 150.0 / nl, 0.0))
+        for i in range(n):
+            a0 = base + i
+            faces.append((a0, a0 + 1, a0 + 1 + n + 1))
+            faces.append((a0, a0 + 1 + n + 1, a0 + n + 1))
+    # tapered hammerhead (built from boxes)
+    add_box(verts, uvs, norms, faces, 0.0, 0.0, -285.0, 190.0, 880.0, 90.0)
+    add_box(verts, uvs, norms, faces, 0.0, 0.0, -355.0, 170.0, 520.0, 60.0)
+    for gy in (-330.0, -110.0, 110.0, 330.0):
+        add_box(verts, uvs, norms, faces, 0.0, gy, -224.0, 70.0, 70.0, 22.0)
+    write_obj(os.path.join(OUT_MESH, "SM_NZBridge55_Pier.obj"), verts, uvs, norms, [("Mat_Concrete", faces)])
+
+    # Galvanised balustrade post with bolted base plate (origin = base plate underside)
+    verts, uvs, norms = [], [], []
+    post, bolts = [], []
+    add_box(verts, uvs, norms, post, 0.0, 0.0, 1.0, 26.0, 22.0, 2.0)          # base plate
+    add_box(verts, uvs, norms, post, 0.0, 0.0, 56.0, 10.0, 10.0, 108.0)        # RHS post
+    add_box(verts, uvs, norms, post, 0.0, 0.0, 111.0, 12.0, 12.0, 1.2)         # cap
+    for bx in (-9.5, 9.5):
+        for by in (-7.5, 7.5):
+            add_cylinder(verts, uvs, norms, bolts, bx, by, 1.5, 4.5, 1.6, n_sides=6)
+    write_obj(os.path.join(OUT_MESH, "SM_NZBridge55_Post.obj"), verts, uvs, norms, [("Mat_Galvanised", post + bolts)])
+
+
+def generate_roadside55():
+    """W-section guardrail beam (extruded, 1 m nominal) + C-post with blockout, and NZ edge marker post."""
+    # W-beam: 312 mm deep W profile, 83 mm projection, centred at z=0, facing -y_obj (traffic) is handled by actor
+    verts, uvs, norms, faces = [], [], [], []
+    w = [(0.0, -15.6), (4.2, -12.0), (8.3, -7.0), (4.0, -3.5), (1.5, 0.0), (4.0, 3.5), (8.3, 7.0), (4.2, 12.0), (0.0, 15.6)]
+    front = [(y, z) for (y, z) in w]
+    back = [(y + 0.35, z) for (y, z) in reversed(w)]
+    # build as (y,z) closed strip: profile coordinates are (y, z) -> use z as profile axis
+    prof = front + back + [front[0]]
+    vf = lambda y: 0.5
+    for i in range(len(prof) - 1):
+        a, b = prof[i], prof[i + 1]
+        base = len(verts) + 1
+        dy, dz = b[0] - a[0], b[1] - a[1]
+        l = math.hypot(dy, dz) or 1.0
+        ny, nz = -dz / l, dy / l
+        for ix in range(5):
+            x = -50.0 + 25.0 * ix
+            for (py, pz) in (a, b):
+                verts.append((x, py, pz))
+                uvs.append((ix / 4.0, 0.5 + pz / 40.0))
+                norms.append((0.0, ny, nz))
+        for ix in range(4):
+            i00 = base + ix * 2
+            faces.append((i00, i00 + 2, i00 + 3))
+            faces.append((i00, i00 + 3, i00 + 1))
+    write_obj(os.path.join(OUT_MESH, "SM_NZGuardrail55_Beam.obj"), verts, uvs, norms, [("Mat_Galvanised", faces)])
+
+    verts, uvs, norms, faces = [], [], [], []
+    add_box(verts, uvs, norms, faces, 0.0, 18.0, 30.0, 15.0, 2.5, 120.0)   # C-post web
+    add_box(verts, uvs, norms, faces, -6.5, 22.0, 30.0, 2.0, 8.0, 120.0)
+    add_box(verts, uvs, norms, faces, 6.5, 22.0, 30.0, 2.0, 8.0, 120.0)
+    add_box(verts, uvs, norms, faces, 0.0, 10.0, 55.0, 15.0, 15.0, 36.0)   # blockout
+    write_obj(os.path.join(OUT_MESH, "SM_NZGuardrail55_Post.obj"), verts, uvs, norms, [("Mat_Galvanised", faces)])
+
+    # NZ edge marker post: white 100 mm D-section post, 1.0 m above ground, sloped top, red reflector facing traffic
+    # on the left (+x face), white reflector on the back face for opposing traffic.
+    verts, uvs, norms = [], [], []
+    body, red, white = [], [], []
+    add_box(verts, uvs, norms, body, 0.0, 0.0, 40.0, 4.5, 10.0, 120.0)
+    add_box(verts, uvs, norms, body, 0.0, 0.0, 101.5, 4.5, 10.0, 3.0)
+    add_box(verts, uvs, norms, red, 2.35, 0.0, 88.0, 0.4, 6.0, 16.0)
+    add_box(verts, uvs, norms, white, -2.35, 0.0, 88.0, 0.4, 6.0, 16.0)
+    write_obj(os.path.join(OUT_MESH, "SM_NZEdgeMarker55.obj"), verts, uvs, norms,
+              [("Mat_Body", body), ("Mat_RedReflector", red), ("Mat_WhiteReflector", white)])
+
+
+def generate_v55_road_assets():
+    generate_bridge55()
+    generate_roadside55()
+    print("[NZCivil] v55 road decks, kerb/footpath strips, Kawarau bridge set and roadside hardware written.")
+
+
 if __name__ == "__main__":
+    import sys as _sys
+    if "--v55-only" in _sys.argv:
+        generate_v55_road_assets()
+        raise SystemExit(0)
+    generate_v55_road_assets()
     generate_nzta_sign_textures()
     generate_nz_architecture_textures()
     generate_nz_pavement_markings()

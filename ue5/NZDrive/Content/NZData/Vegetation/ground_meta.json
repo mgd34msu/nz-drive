@@ -1,0 +1,27 @@
+{
+ "width": 4724,
+ "height": 3062,
+ "uv": "u = (X_cm + 944692.56) / 1889385.12, v = (Y_cm + 612257.184) / 1224514.368 (pixel-centre grid)",
+ "channels": {
+  "ground_a": [
+   "pasture",
+   "lawn",
+   "dry_grass_tussock",
+   "scrub"
+  ],
+  "ground_b": [
+   "forest_floor",
+   "rock",
+   "scree_gravel",
+   "bare_sealed"
+  ],
+  "ground_c": [
+   "dist_no_growth_0_16m",
+   "paddock_tone_dry",
+   "canopy_cover",
+   "wet_margin"
+  ]
+ },
+ "landcover_mtime": 1796269581.854135,
+ "built": "2026-12-02 23:33:39"
+}

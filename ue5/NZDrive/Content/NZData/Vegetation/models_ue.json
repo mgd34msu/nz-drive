@@ -1,0 +1,569 @@
+{
+ "DFIR": [
+  {
+   "path": "/Game/Vegetation/Trees/MP/SM_Tree_Norway_Spruce_01_A",
+   "h_cm": 2684.419189453125,
+   "w_cm": 663.2972412109375,
+   "min_z_cm": -0.579345703125,
+   "src": "mpv",
+   "nanite_tris": 0,
+   "assembly_nodes": 2003
+  },
+  {
+   "path": "/Game/Vegetation/Trees/MP/SM_Tree_Norway_Spruce_01_B",
+   "h_cm": 2117.7060546875,
+   "w_cm": 735.711181640625,
+   "min_z_cm": -0.534423828125,
+   "src": "mpv",
+   "nanite_tris": 0,
+   "assembly_nodes": 2673
+  },
+  {
+   "path": "/Game/Vegetation/Trees/MP/SM_Tree_Norway_Spruce_01_C",
+   "h_cm": 1608.8773193359375,
+   "w_cm": 388.5292663574219,
+   "min_z_cm": -0.4256591796875,
+   "src": "mpv",
+   "nanite_tris": 0,
+   "assembly_nodes": 906
+  }
+ ],
+ "WILD_YOUNG": [
+  {
+   "path": "/Game/Foliage/fir_sapling_medium/fir_sapling_medium_1k/StaticMeshes/fir_sapling_medium_a_LOD0",
+   "h_cm": 883.0742797851562,
+   "w_cm": 527.6624755859375,
+   "min_z_cm": -9.2171630859375,
+   "src": "fol",
+   "nanite_tris": 301075,
+   "assembly_nodes": 0
+  },
+  {
+   "path": "/Game/Foliage/fir_sapling_medium/fir_sapling_medium_1k/StaticMeshes/fir_sapling_medium_b_LOD0",
+   "h_cm": 779.5628051757812,
+   "w_cm": 426.9880676269531,
+   "min_z_cm": -11.79754638671875,
+   "src": "fol",
+   "nanite_tris": 300670,
+   "assembly_nodes": 0
+  },
+  {
+   "path": "/Game/Foliage/fir_sapling_medium/fir_sapling_medium_1k/StaticMeshes/fir_sapling_medium_c_LOD0",
+   "h_cm": 590.6752319335938,
+   "w_cm": 430.77996826171875,
+   "min_z_cm": -15.2274169921875,
+   "src": "fol",
+   "nanite_tris": 300571,
+   "assembly_nodes": 0
+  },
+  {
+   "path": "/Game/Foliage/fir_sapling/fir_sapling_1k/StaticMeshes/fir_sapling_a",
+   "h_cm": 130.07379388809204,
+   "w_cm": 86.11465072631836,
+   "min_z_cm": -0.7901787757873535,
+   "src": "fol",
+   "nanite_tris": 157402,
+   "assembly_nodes": 0
+  },
+  {
+   "path": "/Game/Foliage/fir_sapling/fir_sapling_1k/StaticMeshes/fir_sapling_b",
+   "h_cm": 95.15935064479709,
+   "w_cm": 81.75603103637695,
+   "min_z_cm": -0.0009949319064617157,
+   "src": "fol",
+   "nanite_tris": 150876,
+   "assembly_nodes": 0
+  },
+  {
+   "path": "/Game/Foliage/fir_sapling/fir_sapling_1k/StaticMeshes/fir_sapling_c",
+   "h_cm": 73.56999971717596,
+   "w_cm": 63.400522232055664,
+   "min_z_cm": -0.007270835340023041,
+   "src": "fol",
+   "nanite_tris": 124743,
+   "assembly_nodes": 0
+  },
+  {
+   "path": "/Game/Vegetation/Trees/MP/SM_Tree_Himalayan_Cedar_01_G",
+   "h_cm": 135.56781005859375,
+   "w_cm": 38.68422317504883,
+   "min_z_cm": 0.0,
+   "src": "mpv",
+   "nanite_tris": 0,
+   "assembly_nodes": 688
+  },
+  {
+   "path": "/Game/Vegetation/Trees/MP/SM_Tree_Himalayan_Cedar_01_H",
+   "h_cm": 92.0597152709961,
+   "w_cm": 18.199951171875,
+   "min_z_cm": 0.0,
+   "src": "mpv",
+   "nanite_tris": 0,
+   "assembly_nodes": 360
+  },
+  {
+   "path": "/Game/Vegetation/Trees/MP/SM_Tree_Norway_Spruce_01_D",
+   "h_cm": 647.2561645507812,
+   "w_cm": 305.3882751464844,
+   "min_z_cm": -0.561767578125,
+   "src": "mpv",
+   "nanite_tris": 0,
+   "assembly_nodes": 1377
+  }
+ ],
+ "PINE": [
+  {
+   "path": "/Game/Vegetation/Trees/MP/SM_Tree_Himalayan_Cedar_01_A",
+   "h_cm": 1793.4876708984375,
+   "w_cm": 647.1708984375,
+   "min_z_cm": -0.0233154296875,
+   "src": "mpv",
+   "nanite_tris": 0,
+   "assembly_nodes": 9989
+  },
+  {
+   "path": "/Game/Vegetation/Trees/MP/SM_Tree_Himalayan_Cedar_01_C",
+   "h_cm": 1110.615966796875,
+   "w_cm": 576.159423828125,
+   "min_z_cm": -0.001220703125,
+   "src": "mpv",
+   "nanite_tris": 0,
+   "assembly_nodes": 7713
+  },
+  {
+   "path": "/Game/Vegetation/Trees/MP/SM_Tree_Himalayan_Cedar_01_E",
+   "h_cm": 800.96875,
+   "w_cm": 321.0907897949219,
+   "min_z_cm": -0.00079345703125,
+   "src": "mpv",
+   "nanite_tris": 0,
+   "assembly_nodes": 3704
+  }
+ ],
+ "MACRO": [
+  {
+   "path": "/Game/Vegetation/Trees/MP/SM_Tree_Himalayan_Cedar_01_B",
+   "h_cm": 1387.857177734375,
+   "w_cm": 612.617431640625,
+   "min_z_cm": -0.0029296875,
+   "src": "mpv",
+   "nanite_tris": 0,
+   "assembly_nodes": 8875
+  },
+  {
+   "path": "/Game/Vegetation/Trees/MP/SM_Tree_Himalayan_Cedar_01_D",
+   "h_cm": 930.314453125,
+   "w_cm": 364.09674072265625,
+   "min_z_cm": -0.0013427734375,
+   "src": "mpv",
+   "nanite_tris": 0,
+   "assembly_nodes": 3423
+  },
+  {
+   "path": "/Game/Vegetation/Trees/MP/SM_Tree_Himalayan_Cedar_01_F",
+   "h_cm": 403.3227844238281,
+   "w_cm": 184.28750610351562,
+   "min_z_cm": 0.0,
+   "src": "mpv",
+   "nanite_tris": 0,
+   "assembly_nodes": 1272
+  }
+ ],
+ "LOMBARDY": [
+  {
+   "path": "/Game/Vegetation/Meshes/SM_VG_Lombardy_A",
+   "h_cm": 2267.044921875,
+   "w_cm": 529.1890869140625,
+   "min_z_cm": -30.0,
+   "src": "proc",
+   "nanite_tris": 869915,
+   "assembly_nodes": 80
+  },
+  {
+   "path": "/Game/Vegetation/Meshes/SM_VG_Lombardy_B",
+   "h_cm": 2267.33837890625,
+   "w_cm": 549.57421875,
+   "min_z_cm": -30.0,
+   "src": "proc",
+   "nanite_tris": 911893,
+   "assembly_nodes": 79
+  },
+  {
+   "path": "/Game/Vegetation/Trees/MP/SM_Tree_Black_Poplar_01_A",
+   "h_cm": 3177.487548828125,
+   "w_cm": 484.61077880859375,
+   "min_z_cm": 0.0,
+   "src": "mpv",
+   "nanite_tris": 0,
+   "assembly_nodes": 1872
+  }
+ ],
+ "POPLAR": [
+  {
+   "path": "/Game/Vegetation/Trees/MP/SM_Tree_Black_Poplar_01_A",
+   "h_cm": 3177.487548828125,
+   "w_cm": 484.61077880859375,
+   "min_z_cm": 0.0,
+   "src": "mpv",
+   "nanite_tris": 0,
+   "assembly_nodes": 1872
+  },
+  {
+   "path": "/Game/Vegetation/Trees/MP/SM_Tree_Black_Poplar_01_D",
+   "h_cm": 1759.434326171875,
+   "w_cm": 408.35302734375,
+   "min_z_cm": 0.0,
+   "src": "mpv",
+   "nanite_tris": 0,
+   "assembly_nodes": 1250
+  }
+ ],
+ "BIG_DECID": [
+  {
+   "path": "/Game/Vegetation/Trees/MP/SM_Tree_Black_Poplar_01_A",
+   "h_cm": 3177.487548828125,
+   "w_cm": 484.61077880859375,
+   "min_z_cm": 0.0,
+   "src": "mpv",
+   "nanite_tris": 0,
+   "assembly_nodes": 1872
+  },
+  {
+   "path": "/Game/Vegetation/Trees/MP/SM_Tree_Black_Poplar_01_D",
+   "h_cm": 1759.434326171875,
+   "w_cm": 408.35302734375,
+   "min_z_cm": 0.0,
+   "src": "mpv",
+   "nanite_tris": 0,
+   "assembly_nodes": 1250
+  },
+  {
+   "path": "/Game/Foliage/island_tree_02/island_tree_02_1k/StaticMeshes/island_tree_02_1k",
+   "h_cm": 589.000732421875,
+   "w_cm": 436.4490661621094,
+   "min_z_cm": -249.05193328857422,
+   "src": "fol",
+   "nanite_tris": 300559,
+   "assembly_nodes": 0
+  }
+ ],
+ "WILLOW": [
+  {
+   "path": "/Game/Foliage/island_tree_02/island_tree_02_1k/StaticMeshes/island_tree_02_1k",
+   "h_cm": 589.000732421875,
+   "w_cm": 436.4490661621094,
+   "min_z_cm": -249.05193328857422,
+   "src": "fol",
+   "nanite_tris": 300559,
+   "assembly_nodes": 0
+  },
+  {
+   "path": "/Game/Vegetation/Trees/MP/SM_Tree_Black_Poplar_01_A",
+   "h_cm": 3177.487548828125,
+   "w_cm": 484.61077880859375,
+   "min_z_cm": 0.0,
+   "src": "mpv",
+   "nanite_tris": 0,
+   "assembly_nodes": 1872
+  }
+ ],
+ "BIRCH": [
+  {
+   "path": "/Game/Vegetation/Trees/MP/SM_Tree_Silver_Birch_01_A",
+   "h_cm": 1491.955078125,
+   "w_cm": 377.64617919921875,
+   "min_z_cm": -4.2861328125,
+   "src": "mpv",
+   "nanite_tris": 0,
+   "assembly_nodes": 620
+  },
+  {
+   "path": "/Game/Vegetation/Trees/MP/SM_Tree_Silver_Birch_01_B",
+   "h_cm": 1277.1768798828125,
+   "w_cm": 571.5223388671875,
+   "min_z_cm": -3.41162109375,
+   "src": "mpv",
+   "nanite_tris": 0,
+   "assembly_nodes": 704
+  },
+  {
+   "path": "/Game/Vegetation/Trees/MP/SM_Tree_Silver_Birch_01_C",
+   "h_cm": 1116.375244140625,
+   "w_cm": 391.440185546875,
+   "min_z_cm": -0.0941162109375,
+   "src": "mpv",
+   "nanite_tris": 0,
+   "assembly_nodes": 314
+  }
+ ],
+ "SMALL_DECID": [
+  {
+   "path": "/Game/Vegetation/Trees/MP/SM_Tree_Rowan_01_C",
+   "h_cm": 777.7101440429688,
+   "w_cm": 658.8089599609375,
+   "min_z_cm": -3.6214599609375,
+   "src": "mpv",
+   "nanite_tris": 0,
+   "assembly_nodes": 1464
+  },
+  {
+   "path": "/Game/Vegetation/Trees/MP/SM_Tree_Rowan_01_D",
+   "h_cm": 642.3146362304688,
+   "w_cm": 522.2213745117188,
+   "min_z_cm": -2.049072265625,
+   "src": "mpv",
+   "nanite_tris": 0,
+   "assembly_nodes": 351
+  },
+  {
+   "path": "/Game/Vegetation/Trees/MP/SM_Tree_Rowan_01_F",
+   "h_cm": 553.0361938476562,
+   "w_cm": 291.228759765625,
+   "min_z_cm": -1.737060546875,
+   "src": "mpv",
+   "nanite_tris": 0,
+   "assembly_nodes": 166
+  },
+  {
+   "path": "/Game/Foliage/tree_small_02/tree_small_02_1k/StaticMeshes/tree_small_02_1k",
+   "h_cm": 461.5697937011719,
+   "w_cm": 480.39642333984375,
+   "min_z_cm": -3.31024169921875,
+   "src": "fol",
+   "nanite_tris": 413541,
+   "assembly_nodes": 0
+  }
+ ],
+ "BEECH": [
+  {
+   "path": "/Game/Vegetation/Trees/MP/SM_Tree_Rowan_01_C",
+   "h_cm": 777.7101440429688,
+   "w_cm": 658.8089599609375,
+   "min_z_cm": -3.6214599609375,
+   "src": "mpv",
+   "nanite_tris": 0,
+   "assembly_nodes": 1464
+  },
+  {
+   "path": "/Game/Vegetation/Trees/MP/SM_Tree_Rowan_01_D",
+   "h_cm": 642.3146362304688,
+   "w_cm": 522.2213745117188,
+   "min_z_cm": -2.049072265625,
+   "src": "mpv",
+   "nanite_tris": 0,
+   "assembly_nodes": 351
+  }
+ ],
+ "CABBAGE": [
+  {
+   "path": "/Game/Vegetation/Meshes/SM_VG_Cabbage_A",
+   "h_cm": 640.6580200195312,
+   "w_cm": 324.96800231933594,
+   "min_z_cm": -20.0,
+   "src": "proc",
+   "nanite_tris": 6240,
+   "assembly_nodes": 0
+  },
+  {
+   "path": "/Game/Vegetation/Meshes/SM_VG_Cabbage_B",
+   "h_cm": 562.531005859375,
+   "w_cm": 174.77299690246582,
+   "min_z_cm": -20.0,
+   "src": "proc",
+   "nanite_tris": 2144,
+   "assembly_nodes": 0
+  }
+ ],
+ "FLAX": [
+  {
+   "path": "/Game/Vegetation/Meshes/SM_VG_Flax_A",
+   "h_cm": 249.63800048828125,
+   "w_cm": 209.45399475097656,
+   "min_z_cm": -4.0,
+   "src": "proc",
+   "nanite_tris": 600,
+   "assembly_nodes": 0
+  },
+  {
+   "path": "/Game/Vegetation/Meshes/SM_VG_Flax_B",
+   "h_cm": 203.32699584960938,
+   "w_cm": 126.29700088500977,
+   "min_z_cm": -4.0,
+   "src": "proc",
+   "nanite_tris": 472,
+   "assembly_nodes": 0
+  }
+ ],
+ "SHRUB_GREEN": [
+  {
+   "path": "/Game/Vegetation/Meshes/SM_VG_Shrub_Broom_A",
+   "h_cm": 148.99717712402344,
+   "w_cm": 199.81033325195312,
+   "min_z_cm": -1.389007568359375,
+   "src": "proc",
+   "nanite_tris": 1784086,
+   "assembly_nodes": 120
+  },
+  {
+   "path": "/Game/Vegetation/Meshes/SM_VG_Shrub_Broom_B",
+   "h_cm": 144.26266479492188,
+   "w_cm": 183.295166015625,
+   "min_z_cm": -1.389007568359375,
+   "src": "proc",
+   "nanite_tris": 1347690,
+   "assembly_nodes": 90
+  },
+  {
+   "path": "/Game/Vegetation/Meshes/SM_VG_Shrub_Garden_A",
+   "h_cm": 131.7711639404297,
+   "w_cm": 185.40451049804688,
+   "min_z_cm": -1.389007568359375,
+   "src": "proc",
+   "nanite_tris": 1167847,
+   "assembly_nodes": 40
+  },
+  {
+   "path": "/Game/Vegetation/Trees/MP/SM_Tree_Rowan_01_E",
+   "h_cm": 268.39288330078125,
+   "w_cm": 123.28506469726562,
+   "min_z_cm": -0.185577392578125,
+   "src": "mpv",
+   "nanite_tris": 0,
+   "assembly_nodes": 66
+  },
+  {
+   "path": "/Game/Vegetation/Trees/MP/SM_Tree_Rowan_01_G",
+   "h_cm": 195.84091186523438,
+   "w_cm": 84.40060424804688,
+   "min_z_cm": -0.4010162353515625,
+   "src": "mpv",
+   "nanite_tris": 0,
+   "assembly_nodes": 77
+  }
+ ],
+ "SHRUB_GREY": [
+  {
+   "path": "/Game/Vegetation/Meshes/SM_VG_Shrub_Matagouri_A",
+   "h_cm": 135.5098419189453,
+   "w_cm": 188.72543334960938,
+   "min_z_cm": -1.389007568359375,
+   "src": "proc",
+   "nanite_tris": 1338953,
+   "assembly_nodes": 110
+  },
+  {
+   "path": "/Game/Vegetation/Meshes/SM_VG_Shrub_Matagouri_B",
+   "h_cm": 134.0214385986328,
+   "w_cm": 188.40121459960938,
+   "min_z_cm": -1.389007568359375,
+   "src": "proc",
+   "nanite_tris": 1032612,
+   "assembly_nodes": 90
+  },
+  {
+   "path": "/Game/Foliage/wild_rooibos_bush/wild_rooibos_bush_1k/StaticMeshes/wild_rooibos_bush_a",
+   "h_cm": 53.94943310320377,
+   "w_cm": 84.3429946899414,
+   "min_z_cm": -0.20769955217838287,
+   "src": "fol",
+   "nanite_tris": 0,
+   "assembly_nodes": 0
+  },
+  {
+   "path": "/Game/Foliage/wild_rooibos_bush/wild_rooibos_bush_1k/StaticMeshes/wild_rooibos_bush_b",
+   "h_cm": 54.12663069367409,
+   "w_cm": 52.431907653808594,
+   "min_z_cm": -0.23583021759986877,
+   "src": "fol",
+   "nanite_tris": 0,
+   "assembly_nodes": 0
+  },
+  {
+   "path": "/Game/Foliage/wild_rooibos_bush/wild_rooibos_bush_1k/StaticMeshes/wild_rooibos_bush_c",
+   "h_cm": 44.835135355591774,
+   "w_cm": 47.21089553833008,
+   "min_z_cm": -0.19698990881443024,
+   "src": "fol",
+   "nanite_tris": 0,
+   "assembly_nodes": 0
+  },
+  {
+   "path": "/Game/Foliage/wild_rooibos_bush/wild_rooibos_bush_1k/StaticMeshes/wild_rooibos_bush_d",
+   "h_cm": 41.994304560124874,
+   "w_cm": 38.35501766204834,
+   "min_z_cm": -0.11827459186315536,
+   "src": "fol",
+   "nanite_tris": 0,
+   "assembly_nodes": 0
+  },
+  {
+   "path": "/Game/Foliage/wild_rooibos_bush/wild_rooibos_bush_1k/StaticMeshes/wild_rooibos_bush_e",
+   "h_cm": 30.61641889810562,
+   "w_cm": 27.761611461639404,
+   "min_z_cm": -0.0976906418800354,
+   "src": "fol",
+   "nanite_tris": 0,
+   "assembly_nodes": 0
+  }
+ ],
+ "FERN": [
+  {
+   "path": "/Game/Vegetation/Trees/MP/SM_Plant_Bracken_Fern_01_A",
+   "h_cm": 101.59497833251953,
+   "w_cm": 54.127071380615234,
+   "min_z_cm": -0.014251708984375,
+   "src": "mpv",
+   "nanite_tris": 0,
+   "assembly_nodes": 11
+  },
+  {
+   "path": "/Game/Vegetation/Trees/MP/SM_Plant_Bracken_Fern_01_B",
+   "h_cm": 94.75475311279297,
+   "w_cm": 41.050540924072266,
+   "min_z_cm": -0.0153656005859375,
+   "src": "mpv",
+   "nanite_tris": 0,
+   "assembly_nodes": 9
+  }
+ ],
+ "HEDGE_CLIPPED": [
+  {
+   "path": "/Game/Vegetation/Meshes/SM_VG_Hedge_Clipped",
+   "h_cm": 137.1940460205078,
+   "w_cm": 239.25283813476562,
+   "min_z_cm": -13.636409759521484,
+   "src": "proc",
+   "nanite_tris": 4884797,
+   "assembly_nodes": 99
+  },
+  {
+   "path": "/Game/Vegetation/Meshes/SM_VG_HedgeCore",
+   "h_cm": 107.9980036020279,
+   "w_cm": 214.18399810791016,
+   "min_z_cm": -0.6990000009536743,
+   "src": "proc",
+   "nanite_tris": 2304,
+   "assembly_nodes": 0
+  }
+ ],
+ "HEDGE_NATURAL": [
+  {
+   "path": "/Game/Vegetation/Meshes/SM_VG_Hedge_Natural",
+   "h_cm": 151.56077575683594,
+   "w_cm": 337.333740234375,
+   "min_z_cm": -1.134857177734375,
+   "src": "proc",
+   "nanite_tris": 2956201,
+   "assembly_nodes": 104
+  },
+  {
+   "path": "/Game/Vegetation/Meshes/SM_VG_HedgeCore",
+   "h_cm": 107.9980036020279,
+   "w_cm": 214.18399810791016,
+   "min_z_cm": -0.6990000009536743,
+   "src": "proc",
+   "nanite_tris": 2304,
+   "assembly_nodes": 0
+  }
+ ]
+}

@@ -1,0 +1,2208 @@
+{
+ "version": 1,
+ "seal_mesh": "SM_NZBridgeSeal",
+ "seal_mesh_half_cm": 400.0,
+ "bridges": [
+  {
+   "key": "KawarauFalls",
+   "road_id": 202089336,
+   "name": "Kawarau Falls Bridge",
+   "type": "steel_girder",
+   "mesh": "SM_NZBridge_KawarauFalls",
+   "meshes": [
+    "SM_NZBridge_KawarauFalls_P0",
+    "SM_NZBridge_KawarauFalls_P1"
+   ],
+   "origin_cm": [
+    -300820.8,
+    388935.8,
+    32038.7
+   ],
+   "seal_half_cm": 500,
+   "one_lane": false,
+   "length_m": 253.2,
+   "spans_m": [
+    36,
+    45,
+    45,
+    45,
+    45,
+    36
+   ],
+   "piers": [
+    {
+     "x": -301949.8,
+     "y": 392371.9,
+     "top": 31745.3,
+     "yaw": 108.21,
+     "type": "column_hammer",
+     "width": 1216.0
+    },
+    {
+     "x": -303356.2,
+     "y": 396668.5,
+     "top": 31687.3,
+     "yaw": 106.09,
+     "type": "column_hammer",
+     "width": 1216.0
+    },
+    {
+     "x": -304249.0,
+     "y": 401090.2,
+     "top": 31629.3,
+     "yaw": 93.72,
+     "type": "column_hammer",
+     "width": 1216.0
+    },
+    {
+     "x": -303918.4,
+     "y": 405584.4,
+     "top": 31571.3,
+     "yaw": 78.25,
+     "type": "column_hammer",
+     "width": 1216.0
+    },
+    {
+     "x": -302384.4,
+     "y": 409820.7,
+     "top": 31513.3,
+     "yaw": 62.32,
+     "type": "column_hammer",
+     "width": 1216.0
+    }
+   ],
+   "evidence": "2018 NZTA/McConnell Dowell: 4 weathering-steel plate girders, single-column piers, 252 m, 14 m, shared path downstream (S); barrier forms inferred",
+   "tris": 54688,
+   "real_deck_m": 318.79,
+   "real_clearance_m": 15.5,
+   "game_minus_real_deck_m": 1.95,
+   "built_road": true
+  },
+  {
+   "key": "ShotoverSH6",
+   "road_id": 93908701,
+   "name": "Frankton Ladies Mile Highway",
+   "type": "psc_girder",
+   "mesh": "SM_NZBridge_ShotoverSH6",
+   "meshes": [
+    "SM_NZBridge_ShotoverSH6_P0",
+    "SM_NZBridge_ShotoverSH6_P1"
+   ],
+   "origin_cm": [
+    -124115.3,
+    98334.1,
+    32192.3
+   ],
+   "seal_half_cm": 440,
+   "one_lane": false,
+   "length_m": 322.7,
+   "spans_m": [
+    32.3,
+    32.3,
+    32.3,
+    32.3,
+    32.3,
+    32.3,
+    32.3,
+    32.3,
+    32.3,
+    32.3
+   ],
+   "piers": [
+    {
+     "x": -121203.5,
+     "y": 96942.0,
+     "top": 32038.9,
+     "yaw": -24.85,
+     "type": "twin_column",
+     "width": 952.0
+    },
+    {
+     "x": -118246.4,
+     "y": 95649.4,
+     "top": 32066.9,
+     "yaw": -22.73,
+     "type": "twin_column",
+     "width": 952.0
+    },
+    {
+     "x": -115243.1,
+     "y": 94468.1,
+     "top": 32094.7,
+     "yaw": -20.68,
+     "type": "twin_column",
+     "width": 952.0
+    },
+    {
+     "x": -112202.2,
+     "y": 93387.5,
+     "top": 32122.6,
+     "yaw": -18.33,
+     "type": "twin_column",
+     "width": 952.0
+    },
+    {
+     "x": -109119.3,
+     "y": 92433.1,
+     "top": 32150.6,
+     "yaw": -16.32,
+     "type": "twin_column",
+     "width": 952.0
+    },
+    {
+     "x": -106007.7,
+     "y": 91576.8,
+     "top": 32178.4,
+     "yaw": -14.27,
+     "type": "twin_column",
+     "width": 952.0
+    },
+    {
+     "x": -102861.7,
+     "y": 90857.3,
+     "top": 32206.2,
+     "yaw": -11.93,
+     "type": "twin_column",
+     "width": 952.0
+    },
+    {
+     "x": -99694.0,
+     "y": 90239.9,
+     "top": 32234.2,
+     "yaw": -9.97,
+     "type": "twin_column",
+     "width": 952.0
+    },
+    {
+     "x": -96502.8,
+     "y": 89758.9,
+     "top": 32262.0,
+     "yaw": -7.63,
+     "type": "twin_column",
+     "width": 952.0
+    }
+   ],
+   "evidence": "1975 MWD prestressed concrete, 322 m (S); span count, beams and piers inferred (10 x 32 m precast I-beams, twin columns)",
+   "tris": 32080,
+   "real_deck_m": 323.22,
+   "real_clearance_m": 11.03,
+   "game_minus_real_deck_m": -1.0,
+   "built_road": true
+  },
+  {
+   "key": "ArrowSH6",
+   "road_id": 188250057,
+   "name": "Gibbston Highway",
+   "type": "psc_girder",
+   "mesh": "SM_NZBridge_ArrowSH6",
+   "meshes": [
+    "SM_NZBridge_ArrowSH6"
+   ],
+   "origin_cm": [
+    625123.6,
+    -174771.6,
+    36939.1
+   ],
+   "seal_half_cm": 440,
+   "one_lane": false,
+   "length_m": 40.7,
+   "spans_m": [
+    20.3,
+    20.3
+   ],
+   "piers": [
+    {
+     "x": 627103.9,
+     "y": -174306.8,
+     "top": 36798.4,
+     "yaw": 13.21,
+     "type": "wall",
+     "width": 952.0
+    }
+   ],
+   "evidence": "SH6 Arrow River, 41 m, 10 m wide (OSM); type not found: two-span precast concrete on a wall pier (inferred)",
+   "tris": 4384,
+   "real_deck_m": 369.23,
+   "real_clearance_m": 15.14,
+   "game_minus_real_deck_m": -7.07,
+   "built_road": true
+  },
+  {
+   "key": "EdithCavell",
+   "road_id": 24869147,
+   "name": "Arthurs Point Road",
+   "type": "arch",
+   "mesh": "SM_NZBridge_EdithCavell",
+   "meshes": [
+    "SM_NZBridge_EdithCavell"
+   ],
+   "origin_cm": [
+    -789240.3,
+    -51421.8,
+    37462.6
+   ],
+   "seal_half_cm": 195,
+   "one_lane": true,
+   "length_m": 33.1,
+   "spans_m": [
+    33.0
+   ],
+   "piers": [],
+   "evidence": "1917-19 F.W. Furkert, two separate concrete parabolic arch ribs, spandrel struts, stone abutments, one lane, deck 27.4 m above river (S Heritage NZ 4371); span/rise/railing inferred",
+   "tris": 3224,
+   "real_deck_m": 374.64,
+   "real_clearance_m": 30.2,
+   "game_minus_real_deck_m": -11.85,
+   "built_road": true
+  },
+  {
+   "key": "McChesney",
+   "road_id": 191207834,
+   "name": "Gorge Road",
+   "type": "slab",
+   "mesh": "SM_NZBridge_McChesney",
+   "meshes": [
+    "SM_NZBridge_McChesney"
+   ],
+   "origin_cm": [
+    -781932.2,
+    10416.2,
+    39085.9
+   ],
+   "seal_half_cm": 360,
+   "one_lane": false,
+   "length_m": 23.8,
+   "spans_m": [
+    12.0,
+    11.8
+   ],
+   "piers": [
+    {
+     "x": -782161.9,
+     "y": 9243.1,
+     "top": 39000.8,
+     "yaw": -93.06,
+     "type": "wall",
+     "width": 840.0
+    }
+   ],
+   "evidence": "Gorge Road McChesney Creek, 24 m; OSM 2 lanes (widening project ~2011); concrete slab inferred",
+   "tris": 1216,
+   "real_deck_m": 390.69,
+   "real_clearance_m": 6.34,
+   "game_minus_real_deck_m": -1.47,
+   "built_road": true
+  },
+  {
+   "key": "MillCreek",
+   "road_id": 1393511381,
+   "name": "Speargrass Flat Road",
+   "type": "slab",
+   "mesh": "SM_NZBridge_MillCreek",
+   "meshes": [
+    "SM_NZBridge_MillCreek"
+   ],
+   "origin_cm": [
+    312291.0,
+    -355412.0,
+    34124.7
+   ],
+   "seal_half_cm": 185,
+   "one_lane": true,
+   "length_m": 8.4,
+   "spans_m": [
+    8.4
+   ],
+   "piers": [],
+   "evidence": "Speargrass Flat Rd Mill Creek, 8.4 m one lane (OSM + RAMM one-lane signs); single-span slab inferred",
+   "tris": 600,
+   "real_deck_m": 341.29,
+   "real_clearance_m": 2.68,
+   "game_minus_real_deck_m": -0.95,
+   "built_road": true
+  },
+  {
+   "key": "BallaratSt",
+   "road_id": 30488456,
+   "name": "Ballarat Street",
+   "type": "stone_arch",
+   "mesh": "SM_NZBridge_BallaratSt",
+   "meshes": [
+    "SM_NZBridge_BallaratSt"
+   ],
+   "origin_cm": [
+    -865406.1,
+    428738.1,
+    31565.2
+   ],
+   "seal_half_cm": 300,
+   "one_lane": false,
+   "length_m": 10.5,
+   "spans_m": [
+    10.5
+   ],
+   "piers": [],
+   "evidence": "1882 schist voussoir arch, solid stone parapet with coping (S Heritage NZ 7097)",
+   "tris": 792,
+   "real_deck_m": 316.68,
+   "real_clearance_m": 2.5,
+   "game_minus_real_deck_m": -1.21,
+   "built_road": false
+  },
+  {
+   "key": "StanleySt",
+   "road_id": 792425885,
+   "name": "Stanley Street",
+   "type": "slab",
+   "mesh": "SM_NZBridge_StanleySt",
+   "meshes": [
+    "SM_NZBridge_StanleySt"
+   ],
+   "origin_cm": [
+    -873784.0,
+    410056.5,
+    31981.1
+   ],
+   "seal_half_cm": 360,
+   "one_lane": false,
+   "length_m": 15.9,
+   "spans_m": [
+    16.0
+   ],
+   "piers": [],
+   "evidence": "Horne Creek, 16 m; urban concrete slab with footpaths inferred",
+   "tris": 4032,
+   "real_deck_m": 320.24,
+   "real_clearance_m": 2.76,
+   "game_minus_real_deck_m": -2.56,
+   "built_road": true
+  },
+  {
+   "key": "TempletonWay",
+   "road_id": 792425887,
+   "name": "Templeton Way",
+   "type": "slab",
+   "mesh": "SM_NZBridge_TempletonWay",
+   "meshes": [
+    "SM_NZBridge_TempletonWay"
+   ],
+   "origin_cm": [
+    -871578.9,
+    399750.5,
+    31937.5
+   ],
+   "seal_half_cm": 300,
+   "one_lane": true,
+   "length_m": 9.8,
+   "spans_m": [
+    9.8
+   ],
+   "piers": [],
+   "evidence": "Horne Creek, 9.8 m one-way; slab inferred",
+   "tris": 2544,
+   "real_deck_m": 318.83,
+   "real_clearance_m": 2.27,
+   "game_minus_real_deck_m": 0.49,
+   "built_road": false
+  },
+  {
+   "key": "RobinsRd",
+   "road_id": 1022376468,
+   "name": "Robins Road",
+   "type": "slab",
+   "mesh": "SM_NZBridge_RobinsRd",
+   "meshes": [
+    "SM_NZBridge_RobinsRd"
+   ],
+   "origin_cm": [
+    -874613.8,
+    366043.0,
+    32008.7
+   ],
+   "seal_half_cm": 300,
+   "one_lane": false,
+   "length_m": 10.8,
+   "spans_m": [
+    10.8
+   ],
+   "piers": [],
+   "evidence": "Horne Creek 'ROBINS RD BRIDGE' (RAMM name plate), 10.8 m, footpaths both sides (OSM); slab inferred",
+   "tris": 2824,
+   "real_deck_m": 322.72,
+   "real_clearance_m": 2.93,
+   "game_minus_real_deck_m": -2.5,
+   "built_road": false
+  },
+  {
+   "key": "TarameaLn",
+   "road_id": 386279719,
+   "name": "Taramea Lane",
+   "type": "slab",
+   "mesh": "SM_NZBridge_TarameaLn",
+   "meshes": [
+    "SM_NZBridge_TarameaLn"
+   ],
+   "origin_cm": [
+    241871.2,
+    -505303.7,
+    42029.5
+   ],
+   "seal_half_cm": 300,
+   "one_lane": false,
+   "length_m": 13.1,
+   "spans_m": [
+    13.1
+   ],
+   "piers": [],
+   "evidence": "residential 13 m; slab inferred",
+   "tris": 776,
+   "real_deck_m": null,
+   "real_clearance_m": null,
+   "game_minus_real_deck_m": null,
+   "built_road": false
+  },
+  {
+   "key": "StreamsideLn",
+   "road_id": 695029644,
+   "name": "Streamside Lane",
+   "type": "slab",
+   "mesh": "SM_NZBridge_StreamsideLn",
+   "meshes": [
+    "SM_NZBridge_StreamsideLn"
+   ],
+   "origin_cm": [
+    272892.6,
+    -522690.7,
+    41049.4
+   ],
+   "seal_half_cm": 300,
+   "one_lane": false,
+   "length_m": 13.9,
+   "spans_m": [
+    13.9
+   ],
+   "piers": [],
+   "evidence": "residential 14 m; slab inferred",
+   "tris": 776,
+   "real_deck_m": null,
+   "real_clearance_m": null,
+   "game_minus_real_deck_m": null,
+   "built_road": false
+  },
+  {
+   "key": "AyrAve1",
+   "road_id": 1303849605,
+   "name": "Ayr Avenue",
+   "type": "slab",
+   "mesh": "SM_NZBridge_AyrAve1",
+   "meshes": [
+    "SM_NZBridge_AyrAve1"
+   ],
+   "origin_cm": [
+    315128.2,
+    -389001.5,
+    34813.0
+   ],
+   "seal_half_cm": 300,
+   "one_lane": false,
+   "length_m": 18.6,
+   "spans_m": [
+    18.5
+   ],
+   "piers": [],
+   "evidence": "residential 18.5 m; slab inferred",
+   "tris": 1040,
+   "real_deck_m": null,
+   "real_clearance_m": null,
+   "game_minus_real_deck_m": null,
+   "built_road": false
+  },
+  {
+   "key": "AyrAve2",
+   "road_id": 1536068650,
+   "name": "Ayr Avenue",
+   "type": "slab",
+   "mesh": "SM_NZBridge_AyrAve2",
+   "meshes": [
+    "SM_NZBridge_AyrAve2"
+   ],
+   "origin_cm": [
+    324886.1,
+    -426977.1,
+    35985.1
+   ],
+   "seal_half_cm": 300,
+   "one_lane": false,
+   "length_m": 15.9,
+   "spans_m": [
+    15.9
+   ],
+   "piers": [],
+   "evidence": "residential 16 m; slab inferred",
+   "tris": 864,
+   "real_deck_m": null,
+   "real_clearance_m": null,
+   "game_minus_real_deck_m": null,
+   "built_road": false
+  },
+  {
+   "key": "OtagoRd",
+   "road_id": 660945137,
+   "name": "Otago Road",
+   "type": "slab",
+   "mesh": "SM_NZBridge_OtagoRd",
+   "meshes": [
+    "SM_NZBridge_OtagoRd"
+   ],
+   "origin_cm": [
+    -125881.9,
+    -253529.0,
+    38020.2
+   ],
+   "seal_half_cm": 280,
+   "one_lane": false,
+   "length_m": 6.2,
+   "spans_m": [
+    6.2
+   ],
+   "piers": [],
+   "evidence": "6 m; culvert-slab inferred",
+   "tris": 512,
+   "real_deck_m": null,
+   "real_clearance_m": null,
+   "game_minus_real_deck_m": null,
+   "built_road": false
+  },
+  {
+   "key": "BackcountryTrack",
+   "road_id": 810721077,
+   "name": "Backcountry Track",
+   "type": "slab",
+   "mesh": "SM_NZBridge_BackcountryTrack",
+   "meshes": [
+    "SM_NZBridge_BackcountryTrack"
+   ],
+   "origin_cm": [
+    -25712.2,
+    -415131.5,
+    44194.5
+   ],
+   "seal_half_cm": 260,
+   "one_lane": true,
+   "length_m": 6.1,
+   "spans_m": [
+    6.1
+   ],
+   "piers": [],
+   "evidence": "6 m unpaved; slab inferred",
+   "tris": 512,
+   "real_deck_m": null,
+   "real_clearance_m": null,
+   "game_minus_real_deck_m": null,
+   "built_road": false
+  },
+  {
+   "key": "EdithCavellApproachW",
+   "road_id": null,
+   "approach_of": 24869147,
+   "approach_way": 1419052222,
+   "chainage_cm": [
+    158.7,
+    3158.7
+   ],
+   "deck_z_cm": 37439.6,
+   "name": "Gorge Road",
+   "type": "approach",
+   "mesh": "SM_NZBridge_EdithCavellApproachW",
+   "meshes": [
+    "SM_NZBridge_EdithCavellApproachW"
+   ],
+   "origin_cm": [
+    -790493.2,
+    -49085.0,
+    37462.6
+   ],
+   "length_m": 27.1,
+   "piers": [
+    {
+     "x": -789998.7,
+     "y": -50496.4,
+     "top": 37323.8,
+     "yaw": -59.29,
+     "type": "trestle_bent",
+     "width": 440.0
+    },
+    {
+     "x": -789650.9,
+     "y": -50984.7,
+     "top": 37323.8,
+     "yaw": -49.6,
+     "type": "trestle_bent",
+     "width": 440.0
+    }
+   ],
+   "evidence": "Edith Cavell approach structure (roads agent LiDAR DSM vs DEM: 9-14 m of structure over the last ~30 m); deck on concrete frames, inferred",
+   "tris": 2176
+  },
+  {
+   "key": "EdithCavellApproachE",
+   "road_id": null,
+   "approach_of": 24869147,
+   "approach_way": 1419052223,
+   "chainage_cm": [
+    0.0,
+    3000.0
+   ],
+   "deck_z_cm": 37439.0,
+   "name": "Arthurs Point Road",
+   "type": "approach",
+   "mesh": "SM_NZBridge_EdithCavellApproachE",
+   "meshes": [
+    "SM_NZBridge_EdithCavellApproachE"
+   ],
+   "origin_cm": [
+    -786753.4,
+    -53613.7,
+    37462.0
+   ],
+   "length_m": 26.8,
+   "piers": [
+    {
+     "x": -786332.6,
+     "y": -53946.8,
+     "top": 37323.2,
+     "yaw": -37.22,
+     "type": "trestle_bent",
+     "width": 440.0
+    },
+    {
+     "x": -785899.3,
+     "y": -54263.5,
+     "top": 37323.2,
+     "yaw": -35.27,
+     "type": "trestle_bent",
+     "width": 440.0
+    },
+    {
+     "x": -785451.3,
+     "y": -54559.0,
+     "top": 37323.2,
+     "yaw": -31.44,
+     "type": "trestle_bent",
+     "width": 440.0
+    },
+    {
+     "x": -784987.5,
+     "y": -54828.9,
+     "top": 37323.2,
+     "yaw": -28.82,
+     "type": "trestle_bent",
+     "width": 440.0
+    },
+    {
+     "x": -784511.7,
+     "y": -55077.3,
+     "top": 37323.2,
+     "yaw": -27.01,
+     "type": "trestle_bent",
+     "width": 440.0
+    }
+   ],
+   "evidence": "Edith Cavell approach structure (roads agent LiDAR DSM vs DEM: 9-14 m of structure over the last ~30 m); deck on concrete frames, inferred",
+   "tris": 2248
+  },
+  {
+   "key": "KawarauHeritage",
+   "osm_way": 190016864,
+   "meshes": [
+    "SM_NZBridge_KawarauHeritage"
+   ],
+   "name": "Kawarau Falls Heritage Bridge",
+   "type": "dam_bridge",
+   "mesh": "SM_NZBridge_KawarauHeritage",
+   "origin_cm": [
+    -302259.9,
+    389784.1,
+    32050.2
+   ],
+   "length_m": 142.4,
+   "piers": [
+    {
+     "x": -302328.2,
+     "y": 389863.8,
+     "top": 31996.1,
+     "yaw": 130.58,
+     "type": "dam_pier",
+     "width": 1550.0
+    },
+    {
+     "x": -303240.7,
+     "y": 390929.0,
+     "top": 31873.7,
+     "yaw": 130.58,
+     "type": "dam_pier",
+     "width": 1550.0
+    },
+    {
+     "x": -304153.1,
+     "y": 391994.2,
+     "top": 31751.3,
+     "yaw": 130.58,
+     "type": "dam_pier",
+     "width": 1550.0
+    },
+    {
+     "x": -305065.6,
+     "y": 393059.4,
+     "top": 31629.0,
+     "yaw": 130.58,
+     "type": "dam_pier",
+     "width": 1550.0
+    },
+    {
+     "x": -305978.0,
+     "y": 394124.6,
+     "top": 31506.6,
+     "yaw": 130.58,
+     "type": "dam_pier",
+     "width": 1550.0
+    },
+    {
+     "x": -306890.5,
+     "y": 395189.8,
+     "top": 31384.3,
+     "yaw": 130.58,
+     "type": "dam_pier",
+     "width": 1550.0
+    },
+    {
+     "x": -307802.9,
+     "y": 396254.9,
+     "top": 31261.9,
+     "yaw": 130.58,
+     "type": "dam_pier",
+     "width": 1550.0
+    },
+    {
+     "x": -308715.4,
+     "y": 397320.1,
+     "top": 31139.6,
+     "yaw": 130.58,
+     "type": "dam_pier",
+     "width": 1550.0
+    },
+    {
+     "x": -309627.8,
+     "y": 398385.3,
+     "top": 31017.2,
+     "yaw": 130.58,
+     "type": "dam_pier",
+     "width": 1550.0
+    },
+    {
+     "x": -310540.3,
+     "y": 399450.5,
+     "top": 30894.8,
+     "yaw": 130.58,
+     "type": "dam_pier",
+     "width": 1550.0
+    },
+    {
+     "x": -311452.7,
+     "y": 400515.7,
+     "top": 30772.5,
+     "yaw": 130.58,
+     "type": "dam_pier",
+     "width": 1550.0
+    }
+   ],
+   "evidence": "1926 Kawarau Falls dam bridge: 11 concrete piers 2.1 x 15.5 m, 10 Stoney roller gate bays 12.2 m, gates 2.3 m high, single-lane deck now walk/cycle (S ENZ, Heritage NZ 7448)",
+   "tris": 40500
+  },
+  {
+   "key": "OldShotover",
+   "osm_way": 169542731,
+   "meshes": [
+    "SM_NZBridge_OldShotover"
+   ],
+   "name": "Historic Shotover Bridge",
+   "type": "deck_truss",
+   "mesh": "SM_NZBridge_OldShotover",
+   "origin_cm": [
+    -96609.8,
+    37954.4,
+    32509.1
+   ],
+   "length_m": 170.3,
+   "piers": [
+    {
+     "x": -100542.2,
+     "y": 38186.1,
+     "top": 32158.2,
+     "yaw": 176.63,
+     "type": "masonry_pier",
+     "width": 600.0
+    },
+    {
+     "x": -103586.9,
+     "y": 38365.6,
+     "top": 32207.1,
+     "yaw": 176.63,
+     "type": "masonry_pier",
+     "width": 600.0
+    },
+    {
+     "x": -106631.6,
+     "y": 38545.0,
+     "top": 32256.0,
+     "yaw": 176.63,
+     "type": "masonry_pier",
+     "width": 600.0
+    },
+    {
+     "x": -109676.3,
+     "y": 38724.5,
+     "top": 32304.9,
+     "yaw": 176.63,
+     "type": "masonry_pier",
+     "width": 600.0
+    },
+    {
+     "x": -97171.5,
+     "y": 37987.5,
+     "top": 32428.1,
+     "yaw": 176.63,
+     "type": "timber_trestle",
+     "width": 540.0
+    },
+    {
+     "x": -97733.3,
+     "y": 38020.6,
+     "top": 32437.1,
+     "yaw": 176.63,
+     "type": "timber_trestle",
+     "width": 540.0
+    },
+    {
+     "x": -98295.1,
+     "y": 38053.7,
+     "top": 32446.1,
+     "yaw": 176.63,
+     "type": "timber_trestle",
+     "width": 540.0
+    },
+    {
+     "x": -98856.9,
+     "y": 38086.8,
+     "top": 32455.2,
+     "yaw": 176.63,
+     "type": "timber_trestle",
+     "width": 540.0
+    },
+    {
+     "x": -99418.6,
+     "y": 38119.9,
+     "top": 32464.2,
+     "yaw": 176.63,
+     "type": "timber_trestle",
+     "width": 540.0
+    },
+    {
+     "x": -99980.4,
+     "y": 38153.0,
+     "top": 32473.2,
+     "yaw": 176.63,
+     "type": "timber_trestle",
+     "width": 540.0
+    },
+    {
+     "x": -110238.1,
+     "y": 38757.6,
+     "top": 32637.9,
+     "yaw": 176.63,
+     "type": "timber_trestle",
+     "width": 540.0
+    },
+    {
+     "x": -110799.9,
+     "y": 38790.7,
+     "top": 32646.9,
+     "yaw": 176.63,
+     "type": "timber_trestle",
+     "width": 540.0
+    },
+    {
+     "x": -111361.6,
+     "y": 38823.8,
+     "top": 32655.9,
+     "yaw": 176.63,
+     "type": "timber_trestle",
+     "width": 540.0
+    },
+    {
+     "x": -111923.4,
+     "y": 38856.9,
+     "top": 32665.0,
+     "yaw": 176.63,
+     "type": "timber_trestle",
+     "width": 540.0
+    },
+    {
+     "x": -112485.2,
+     "y": 38890.0,
+     "top": 32674.0,
+     "yaw": 176.63,
+     "type": "timber_trestle",
+     "width": 540.0
+    },
+    {
+     "x": -113047.0,
+     "y": 38923.1,
+     "top": 32683.0,
+     "yaw": 176.63,
+     "type": "timber_trestle",
+     "width": 540.0
+    }
+   ],
+   "evidence": "1915 Lower Shotover: 172.5 m, three 30.5 m Pratt deck trusses (timber top chords, steel bottom chords/rods), concrete piers, timber trestles east end, timber deck, one lane, 16.2 m above water (S ENZ)",
+   "tris": 11088
+  },
+  {
+   "key": "KimiAkau",
+   "osm_way": 1376046829,
+   "meshes": [
+    "SM_NZBridge_KimiAkau"
+   ],
+   "name": "Kimi-\u0101kau Bridge",
+   "type": "suspension",
+   "mesh": "SM_NZBridge_KimiAkau",
+   "origin_cm": [
+    -405991.9,
+    -31193.9,
+    34428.2
+   ],
+   "length_m": 89.6,
+   "piers": [],
+   "evidence": "Kimi-akau 90 m suspension footbridge over the Shotover (S trailhub); towers/cables inferred",
+   "tris": 22600
+  },
+  {
+   "key": "Edgar",
+   "osm_way": 188250033,
+   "meshes": [
+    "SM_NZBridge_Edgar"
+   ],
+   "name": "Edgar Bridge",
+   "type": "suspension",
+   "mesh": "SM_NZBridge_Edgar",
+   "origin_cm": [
+    797047.4,
+    95728.1,
+    33824.1
+   ],
+   "length_m": 79.8,
+   "piers": [],
+   "evidence": "Edgar Bridge 80 m suspension over the Arrow gorge (S Wikipedia)",
+   "tris": 20232
+  },
+  {
+   "key": "SouthernDiscoveries",
+   "osm_way": 188250049,
+   "meshes": [
+    "SM_NZBridge_SouthernDiscoveries"
+   ],
+   "name": "Southern Discoveries Bridge",
+   "type": "suspension",
+   "mesh": "SM_NZBridge_SouthernDiscoveries",
+   "origin_cm": [
+    659263.2,
+    -271384.7,
+    38045.1
+   ],
+   "length_m": 65.1,
+   "piers": [],
+   "evidence": "Southern Discoveries 65 m suspension over the Arrow (OSM bridge:structure)",
+   "tris": 16744
+  },
+  {
+   "key": "Foot52466024",
+   "osm_way": 52466024,
+   "meshes": [
+    "SM_NZBridge_Foot52466024"
+   ],
+   "name": null,
+   "type": "footbridge",
+   "mesh": "SM_NZBridge_Foot52466024",
+   "origin_cm": [
+    -861932.8,
+    460303.9,
+    31548.9
+   ],
+   "length_m": 14.9,
+   "piers": [],
+   "evidence": "OSM footway bridge : standard NZ trail footbridge (timber deck, timber rails), inferred",
+   "tris": 744
+  },
+  {
+   "key": "Foot144029180",
+   "osm_way": 144029180,
+   "meshes": [
+    "SM_NZBridge_Foot144029180"
+   ],
+   "name": null,
+   "type": "footbridge",
+   "mesh": "SM_NZBridge_Foot144029180",
+   "origin_cm": [
+    543314.0,
+    -580250.6,
+    40102.4
+   ],
+   "length_m": 27.0,
+   "piers": [],
+   "evidence": "OSM cycleway bridge : standard NZ trail footbridge (timber deck, timber rails), inferred",
+   "tris": 1224
+  },
+  {
+   "key": "Foot186516086",
+   "osm_way": 186516086,
+   "meshes": [
+    "SM_NZBridge_Foot186516086"
+   ],
+   "name": "Billie's Bridge",
+   "type": "footbridge",
+   "mesh": "SM_NZBridge_Foot186516086",
+   "origin_cm": [
+    242404.2,
+    120179.4,
+    32065.5
+   ],
+   "length_m": 20.0,
+   "piers": [],
+   "evidence": "OSM path bridge Billie's Bridge: standard NZ trail footbridge (timber deck, timber rails), inferred",
+   "tris": 984
+  },
+  {
+   "key": "Foot188253884",
+   "osm_way": 188253884,
+   "meshes": [
+    "SM_NZBridge_Foot188253884"
+   ],
+   "name": null,
+   "type": "footbridge",
+   "mesh": "SM_NZBridge_Foot188253884",
+   "origin_cm": [
+    603059.5,
+    -445168.9,
+    39674.5
+   ],
+   "length_m": 30.7,
+   "piers": [],
+   "evidence": "OSM cycleway bridge : standard NZ trail footbridge (timber deck, timber rails), inferred",
+   "tris": 1408
+  },
+  {
+   "key": "Foot248984874",
+   "osm_way": 248984874,
+   "meshes": [
+    "SM_NZBridge_Foot248984874"
+   ],
+   "name": "Knight Family Underbridge",
+   "type": "footbridge",
+   "mesh": "SM_NZBridge_Foot248984874",
+   "origin_cm": [
+    626131.2,
+    -174769.4,
+    36178.7
+   ],
+   "length_m": 23.0,
+   "piers": [],
+   "evidence": "OSM cycleway bridge Knight Family Underbridge: standard NZ trail footbridge (timber deck, timber rails), inferred",
+   "tris": 1064
+  },
+  {
+   "key": "Foot305574077",
+   "osm_way": 305574077,
+   "meshes": [
+    "SM_NZBridge_Foot305574077"
+   ],
+   "name": "Swain Bridge",
+   "type": "footbridge",
+   "mesh": "SM_NZBridge_Foot305574077",
+   "origin_cm": [
+    645620.2,
+    -319456.9,
+    38101.1
+   ],
+   "length_m": 20.6,
+   "piers": [],
+   "evidence": "OSM cycleway bridge Swain Bridge: standard NZ trail footbridge (timber deck, timber rails), inferred",
+   "tris": 984
+  },
+  {
+   "key": "Foot330509153",
+   "osm_way": 330509153,
+   "meshes": [
+    "SM_NZBridge_Foot330509153"
+   ],
+   "name": "Gorge Road Board Walk",
+   "type": "footbridge",
+   "mesh": "SM_NZBridge_Foot330509153",
+   "origin_cm": [
+    -846674.4,
+    254504.2,
+    34008.0
+   ],
+   "length_m": 151.2,
+   "piers": [],
+   "evidence": "OSM footway bridge Gorge Road Board Walk: standard NZ trail footbridge (timber deck, timber rails), inferred",
+   "tris": 6376
+  },
+  {
+   "key": "Foot340308246",
+   "osm_way": 340308246,
+   "meshes": [
+    "SM_NZBridge_Foot340308246"
+   ],
+   "name": null,
+   "type": "footbridge",
+   "mesh": "SM_NZBridge_Foot340308246",
+   "origin_cm": [
+    -866285.5,
+    428062.4,
+    31559.8
+   ],
+   "length_m": 6.1,
+   "piers": [],
+   "evidence": "OSM footway bridge : standard NZ trail footbridge (timber deck, timber rails), inferred",
+   "tris": 400
+  },
+  {
+   "key": "Foot384120335",
+   "osm_way": 384120335,
+   "meshes": [
+    "SM_NZBridge_Foot384120335"
+   ],
+   "name": null,
+   "type": "footbridge",
+   "mesh": "SM_NZBridge_Foot384120335",
+   "origin_cm": [
+    438862.5,
+    -470846.9,
+    40014.9
+   ],
+   "length_m": 7.2,
+   "piers": [],
+   "evidence": "OSM footway bridge : standard NZ trail footbridge (timber deck, timber rails), inferred",
+   "tris": 424
+  },
+  {
+   "key": "Foot384120336",
+   "osm_way": 384120336,
+   "meshes": [
+    "SM_NZBridge_Foot384120336"
+   ],
+   "name": null,
+   "type": "footbridge",
+   "mesh": "SM_NZBridge_Foot384120336",
+   "origin_cm": [
+    505360.9,
+    -418510.1,
+    40404.0
+   ],
+   "length_m": 3.0,
+   "piers": [],
+   "evidence": "OSM footway bridge : standard NZ trail footbridge (timber deck, timber rails), inferred",
+   "tris": 240
+  },
+  {
+   "key": "Foot384120337",
+   "osm_way": 384120337,
+   "meshes": [
+    "SM_NZBridge_Foot384120337"
+   ],
+   "name": null,
+   "type": "footbridge",
+   "mesh": "SM_NZBridge_Foot384120337",
+   "origin_cm": [
+    510685.1,
+    -398613.9,
+    40820.6
+   ],
+   "length_m": 5.6,
+   "piers": [],
+   "evidence": "OSM footway bridge : standard NZ trail footbridge (timber deck, timber rails), inferred",
+   "tris": 344
+  },
+  {
+   "key": "Foot384120338",
+   "osm_way": 384120338,
+   "meshes": [
+    "SM_NZBridge_Foot384120338"
+   ],
+   "name": null,
+   "type": "footbridge",
+   "mesh": "SM_NZBridge_Foot384120338",
+   "origin_cm": [
+    510131.6,
+    -409779.3,
+    40542.8
+   ],
+   "length_m": 3.9,
+   "piers": [],
+   "evidence": "OSM footway bridge : standard NZ trail footbridge (timber deck, timber rails), inferred",
+   "tris": 264
+  },
+  {
+   "key": "Foot384120339",
+   "osm_way": 384120339,
+   "meshes": [
+    "SM_NZBridge_Foot384120339"
+   ],
+   "name": null,
+   "type": "footbridge",
+   "mesh": "SM_NZBridge_Foot384120339",
+   "origin_cm": [
+    417268.4,
+    -461950.3,
+    40139.6
+   ],
+   "length_m": 9.2,
+   "piers": [],
+   "evidence": "OSM footway bridge : standard NZ trail footbridge (timber deck, timber rails), inferred",
+   "tris": 504
+  },
+  {
+   "key": "Foot384120340",
+   "osm_way": 384120340,
+   "meshes": [
+    "SM_NZBridge_Foot384120340"
+   ],
+   "name": null,
+   "type": "footbridge",
+   "mesh": "SM_NZBridge_Foot384120340",
+   "origin_cm": [
+    445458.8,
+    -472600.2,
+    40024.1
+   ],
+   "length_m": 7.3,
+   "piers": [],
+   "evidence": "OSM footway bridge : standard NZ trail footbridge (timber deck, timber rails), inferred",
+   "tris": 424
+  },
+  {
+   "key": "Foot384120341",
+   "osm_way": 384120341,
+   "meshes": [
+    "SM_NZBridge_Foot384120341"
+   ],
+   "name": null,
+   "type": "footbridge",
+   "mesh": "SM_NZBridge_Foot384120341",
+   "origin_cm": [
+    430807.4,
+    -471745.3,
+    40045.3
+   ],
+   "length_m": 9.4,
+   "piers": [],
+   "evidence": "OSM footway bridge : standard NZ trail footbridge (timber deck, timber rails), inferred",
+   "tris": 504
+  },
+  {
+   "key": "Foot384120342",
+   "osm_way": 384120342,
+   "meshes": [
+    "SM_NZBridge_Foot384120342"
+   ],
+   "name": null,
+   "type": "footbridge",
+   "mesh": "SM_NZBridge_Foot384120342",
+   "origin_cm": [
+    403362.5,
+    -453437.7,
+    40277.2
+   ],
+   "length_m": 5.0,
+   "piers": [],
+   "evidence": "OSM footway bridge : standard NZ trail footbridge (timber deck, timber rails), inferred",
+   "tris": 320
+  },
+  {
+   "key": "Foot384122737",
+   "osm_way": 384122737,
+   "meshes": [
+    "SM_NZBridge_Foot384122737"
+   ],
+   "name": null,
+   "type": "footbridge",
+   "mesh": "SM_NZBridge_Foot384122737",
+   "origin_cm": [
+    279777.0,
+    -496659.7,
+    40914.6
+   ],
+   "length_m": 5.2,
+   "piers": [],
+   "evidence": "OSM footway bridge : standard NZ trail footbridge (timber deck, timber rails), inferred",
+   "tris": 320
+  },
+  {
+   "key": "Foot386265310",
+   "osm_way": 386265310,
+   "meshes": [
+    "SM_NZBridge_Foot386265310"
+   ],
+   "name": null,
+   "type": "footbridge",
+   "mesh": "SM_NZBridge_Foot386265310",
+   "origin_cm": [
+    319398.2,
+    -493911.2,
+    40030.8
+   ],
+   "length_m": 11.4,
+   "piers": [],
+   "evidence": "OSM footway bridge : standard NZ trail footbridge (timber deck, timber rails), inferred",
+   "tris": 584
+  },
+  {
+   "key": "Foot386265312",
+   "osm_way": 386265312,
+   "meshes": [
+    "SM_NZBridge_Foot386265312"
+   ],
+   "name": null,
+   "type": "footbridge",
+   "mesh": "SM_NZBridge_Foot386265312",
+   "origin_cm": [
+    318659.0,
+    -498928.4,
+    40031.2
+   ],
+   "length_m": 8.7,
+   "piers": [],
+   "evidence": "OSM footway bridge : standard NZ trail footbridge (timber deck, timber rails), inferred",
+   "tris": 480
+  },
+  {
+   "key": "Foot386265313",
+   "osm_way": 386265313,
+   "meshes": [
+    "SM_NZBridge_Foot386265313"
+   ],
+   "name": null,
+   "type": "footbridge",
+   "mesh": "SM_NZBridge_Foot386265313",
+   "origin_cm": [
+    270537.9,
+    -493794.3,
+    41359.0
+   ],
+   "length_m": 8.6,
+   "piers": [],
+   "evidence": "OSM footway bridge : standard NZ trail footbridge (timber deck, timber rails), inferred",
+   "tris": 480
+  },
+  {
+   "key": "Foot386265314",
+   "osm_way": 386265314,
+   "meshes": [
+    "SM_NZBridge_Foot386265314"
+   ],
+   "name": null,
+   "type": "footbridge",
+   "mesh": "SM_NZBridge_Foot386265314",
+   "origin_cm": [
+    319987.9,
+    -495071.2,
+    40029.8
+   ],
+   "length_m": 7.7,
+   "piers": [],
+   "evidence": "OSM footway bridge : standard NZ trail footbridge (timber deck, timber rails), inferred",
+   "tris": 424
+  },
+  {
+   "key": "Foot386266490",
+   "osm_way": 386266490,
+   "meshes": [
+    "SM_NZBridge_Foot386266490"
+   ],
+   "name": null,
+   "type": "footbridge",
+   "mesh": "SM_NZBridge_Foot386266490",
+   "origin_cm": [
+    311613.2,
+    -509828.8,
+    40036.2
+   ],
+   "length_m": 6.3,
+   "piers": [],
+   "evidence": "OSM footway bridge : standard NZ trail footbridge (timber deck, timber rails), inferred",
+   "tris": 400
+  },
+  {
+   "key": "Foot386266491",
+   "osm_way": 386266491,
+   "meshes": [
+    "SM_NZBridge_Foot386266491"
+   ],
+   "name": null,
+   "type": "footbridge",
+   "mesh": "SM_NZBridge_Foot386266491",
+   "origin_cm": [
+    314733.0,
+    -512106.4,
+    40103.6
+   ],
+   "length_m": 20.9,
+   "piers": [],
+   "evidence": "OSM footway bridge : standard NZ trail footbridge (timber deck, timber rails), inferred",
+   "tris": 984
+  },
+  {
+   "key": "Foot386278455",
+   "osm_way": 386278455,
+   "meshes": [
+    "SM_NZBridge_Foot386278455"
+   ],
+   "name": null,
+   "type": "footbridge",
+   "mesh": "SM_NZBridge_Foot386278455",
+   "origin_cm": [
+    235355.2,
+    -480427.1,
+    42036.9
+   ],
+   "length_m": 19.3,
+   "piers": [],
+   "evidence": "OSM footway bridge : standard NZ trail footbridge (timber deck, timber rails), inferred",
+   "tris": 904
+  },
+  {
+   "key": "Foot386279723",
+   "osm_way": 386279723,
+   "meshes": [
+    "SM_NZBridge_Foot386279723"
+   ],
+   "name": null,
+   "type": "footbridge",
+   "mesh": "SM_NZBridge_Foot386279723",
+   "origin_cm": [
+    236235.3,
+    -492585.4,
+    42023.8
+   ],
+   "length_m": 3.8,
+   "piers": [],
+   "evidence": "OSM footway bridge : standard NZ trail footbridge (timber deck, timber rails), inferred",
+   "tris": 264
+  },
+  {
+   "key": "Foot386279724",
+   "osm_way": 386279724,
+   "meshes": [
+    "SM_NZBridge_Foot386279724"
+   ],
+   "name": null,
+   "type": "footbridge",
+   "mesh": "SM_NZBridge_Foot386279724",
+   "origin_cm": [
+    201450.2,
+    -504206.0,
+    42031.9
+   ],
+   "length_m": 26.9,
+   "piers": [],
+   "evidence": "OSM footway bridge : standard NZ trail footbridge (timber deck, timber rails), inferred",
+   "tris": 1224
+  },
+  {
+   "key": "Foot386279726",
+   "osm_way": 386279726,
+   "meshes": [
+    "SM_NZBridge_Foot386279726"
+   ],
+   "name": null,
+   "type": "footbridge",
+   "mesh": "SM_NZBridge_Foot386279726",
+   "origin_cm": [
+    255455.1,
+    -490025.1,
+    41976.6
+   ],
+   "length_m": 10.1,
+   "piers": [],
+   "evidence": "OSM footway bridge : standard NZ trail footbridge (timber deck, timber rails), inferred",
+   "tris": 560
+  },
+  {
+   "key": "Foot386279727",
+   "osm_way": 386279727,
+   "meshes": [
+    "SM_NZBridge_Foot386279727"
+   ],
+   "name": null,
+   "type": "footbridge",
+   "mesh": "SM_NZBridge_Foot386279727",
+   "origin_cm": [
+    198784.6,
+    -496579.6,
+    42031.8
+   ],
+   "length_m": 5.1,
+   "piers": [],
+   "evidence": "OSM footway bridge : standard NZ trail footbridge (timber deck, timber rails), inferred",
+   "tris": 320
+  },
+  {
+   "key": "Foot386404522",
+   "osm_way": 386404522,
+   "meshes": [
+    "SM_NZBridge_Foot386404522"
+   ],
+   "name": null,
+   "type": "footbridge",
+   "mesh": "SM_NZBridge_Foot386404522",
+   "origin_cm": [
+    168634.7,
+    -503631.6,
+    42034.1
+   ],
+   "length_m": 8.1,
+   "piers": [],
+   "evidence": "OSM footway bridge : standard NZ trail footbridge (timber deck, timber rails), inferred",
+   "tris": 480
+  },
+  {
+   "key": "Foot386404525",
+   "osm_way": 386404525,
+   "meshes": [
+    "SM_NZBridge_Foot386404525"
+   ],
+   "name": null,
+   "type": "footbridge",
+   "mesh": "SM_NZBridge_Foot386404525",
+   "origin_cm": [
+    172955.1,
+    -510721.6,
+    42036.6
+   ],
+   "length_m": 9.6,
+   "piers": [],
+   "evidence": "OSM footway bridge : standard NZ trail footbridge (timber deck, timber rails), inferred",
+   "tris": 504
+  },
+  {
+   "key": "Foot386404528",
+   "osm_way": 386404528,
+   "meshes": [
+    "SM_NZBridge_Foot386404528"
+   ],
+   "name": null,
+   "type": "footbridge",
+   "mesh": "SM_NZBridge_Foot386404528",
+   "origin_cm": [
+    211371.0,
+    -503540.4,
+    42026.5
+   ],
+   "length_m": 8.8,
+   "piers": [],
+   "evidence": "OSM footway bridge : standard NZ trail footbridge (timber deck, timber rails), inferred",
+   "tris": 480
+  },
+  {
+   "key": "Foot386404529",
+   "osm_way": 386404529,
+   "meshes": [
+    "SM_NZBridge_Foot386404529"
+   ],
+   "name": null,
+   "type": "footbridge",
+   "mesh": "SM_NZBridge_Foot386404529",
+   "origin_cm": [
+    204785.0,
+    -507855.1,
+    42023.8
+   ],
+   "length_m": 20.5,
+   "piers": [],
+   "evidence": "OSM footway bridge : standard NZ trail footbridge (timber deck, timber rails), inferred",
+   "tris": 984
+  },
+  {
+   "key": "Foot386846899",
+   "osm_way": 386846899,
+   "meshes": [
+    "SM_NZBridge_Foot386846899"
+   ],
+   "name": null,
+   "type": "footbridge",
+   "mesh": "SM_NZBridge_Foot386846899",
+   "origin_cm": [
+    373925.1,
+    -502378.2,
+    40524.1
+   ],
+   "length_m": 6.5,
+   "piers": [],
+   "evidence": "OSM footway bridge : standard NZ trail footbridge (timber deck, timber rails), inferred",
+   "tris": 400
+  },
+  {
+   "key": "Foot422645455",
+   "osm_way": 422645455,
+   "meshes": [
+    "SM_NZBridge_Foot422645455"
+   ],
+   "name": null,
+   "type": "footbridge",
+   "mesh": "SM_NZBridge_Foot422645455",
+   "origin_cm": [
+    -850464.2,
+    301766.0,
+    34000.2
+   ],
+   "length_m": 7.3,
+   "piers": [],
+   "evidence": "OSM path bridge : standard NZ trail footbridge (timber deck, timber rails), inferred",
+   "tris": 424
+  },
+  {
+   "key": "Foot466873919",
+   "osm_way": 466873919,
+   "meshes": [
+    "SM_NZBridge_Foot466873919"
+   ],
+   "name": null,
+   "type": "footbridge",
+   "mesh": "SM_NZBridge_Foot466873919",
+   "origin_cm": [
+    156868.6,
+    -174287.4,
+    39657.9
+   ],
+   "length_m": 63.9,
+   "piers": [],
+   "evidence": "OSM footway bridge : standard NZ trail footbridge (timber deck, timber rails), inferred",
+   "tris": 2736
+  },
+  {
+   "key": "Foot789184920",
+   "osm_way": 789184920,
+   "meshes": [
+    "SM_NZBridge_Foot789184920"
+   ],
+   "name": null,
+   "type": "footbridge",
+   "mesh": "SM_NZBridge_Foot789184920",
+   "origin_cm": [
+    -867273.5,
+    483453.9,
+    31520.7
+   ],
+   "length_m": 11.5,
+   "piers": [],
+   "evidence": "OSM footway bridge : standard NZ trail footbridge (timber deck, timber rails), inferred",
+   "tris": 584
+  },
+  {
+   "key": "Foot789776868",
+   "osm_way": 789776868,
+   "meshes": [
+    "SM_NZBridge_Foot789776868"
+   ],
+   "name": null,
+   "type": "footbridge",
+   "mesh": "SM_NZBridge_Foot789776868",
+   "origin_cm": [
+    -862492.5,
+    462844.2,
+    31530.9
+   ],
+   "length_m": 6.7,
+   "piers": [],
+   "evidence": "OSM footway bridge : standard NZ trail footbridge (timber deck, timber rails), inferred",
+   "tris": 400
+  },
+  {
+   "key": "Foot790277670",
+   "osm_way": 790277670,
+   "meshes": [
+    "SM_NZBridge_Foot790277670"
+   ],
+   "name": null,
+   "type": "footbridge",
+   "mesh": "SM_NZBridge_Foot790277670",
+   "origin_cm": [
+    -882384.6,
+    495215.9,
+    32128.6
+   ],
+   "length_m": 6.0,
+   "piers": [],
+   "evidence": "OSM footway bridge : standard NZ trail footbridge (timber deck, timber rails), inferred",
+   "tris": 344
+  },
+  {
+   "key": "Foot792425912",
+   "osm_way": 792425912,
+   "meshes": [
+    "SM_NZBridge_Foot792425912"
+   ],
+   "name": "Hotops Rise",
+   "type": "footbridge",
+   "mesh": "SM_NZBridge_Foot792425912",
+   "origin_cm": [
+    -856800.8,
+    441520.9,
+    31771.5
+   ],
+   "length_m": 8.7,
+   "piers": [],
+   "evidence": "OSM footway bridge Hotops Rise: standard NZ trail footbridge (timber deck, timber rails), inferred",
+   "tris": 480
+  },
+  {
+   "key": "Foot793738886",
+   "osm_way": 793738886,
+   "meshes": [
+    "SM_NZBridge_Foot793738886"
+   ],
+   "name": null,
+   "type": "footbridge",
+   "mesh": "SM_NZBridge_Foot793738886",
+   "origin_cm": [
+    -662042.1,
+    402757.3,
+    32055.1
+   ],
+   "length_m": 20.3,
+   "piers": [],
+   "evidence": "OSM footway bridge : standard NZ trail footbridge (timber deck, timber rails), inferred",
+   "tris": 984
+  },
+  {
+   "key": "Foot854409154",
+   "osm_way": 854409154,
+   "meshes": [
+    "SM_NZBridge_Foot854409154"
+   ],
+   "name": null,
+   "type": "footbridge",
+   "mesh": "SM_NZBridge_Foot854409154",
+   "origin_cm": [
+    -876951.1,
+    389538.1,
+    31997.5
+   ],
+   "length_m": 9.6,
+   "piers": [],
+   "evidence": "OSM footway bridge : standard NZ trail footbridge (timber deck, timber rails), inferred",
+   "tris": 504
+  },
+  {
+   "key": "Foot1166269563",
+   "osm_way": 1166269563,
+   "meshes": [
+    "SM_NZBridge_Foot1166269563"
+   ],
+   "name": null,
+   "type": "footbridge",
+   "mesh": "SM_NZBridge_Foot1166269563",
+   "origin_cm": [
+    503086.6,
+    -397666.6,
+    41045.1
+   ],
+   "length_m": 3.9,
+   "piers": [],
+   "evidence": "OSM footway bridge : standard NZ trail footbridge (timber deck, timber rails), inferred",
+   "tris": 264
+  },
+  {
+   "key": "Foot1167242829",
+   "osm_way": 1167242829,
+   "meshes": [
+    "SM_NZBridge_Foot1167242829"
+   ],
+   "name": null,
+   "type": "footbridge",
+   "mesh": "SM_NZBridge_Foot1167242829",
+   "origin_cm": [
+    427212.8,
+    -420211.0,
+    40610.9
+   ],
+   "length_m": 3.5,
+   "piers": [],
+   "evidence": "OSM footway bridge : standard NZ trail footbridge (timber deck, timber rails), inferred",
+   "tris": 240
+  },
+  {
+   "key": "Foot1290623692",
+   "osm_way": 1290623692,
+   "meshes": [
+    "SM_NZBridge_Foot1290623692"
+   ],
+   "name": null,
+   "type": "footbridge",
+   "mesh": "SM_NZBridge_Foot1290623692",
+   "origin_cm": [
+    -802370.7,
+    212537.9,
+    34036.9
+   ],
+   "length_m": 6.5,
+   "piers": [],
+   "evidence": "OSM path bridge : standard NZ trail footbridge (timber deck, timber rails), inferred",
+   "tris": 400
+  },
+  {
+   "key": "Foot1290779402",
+   "osm_way": 1290779402,
+   "meshes": [
+    "SM_NZBridge_Foot1290779402"
+   ],
+   "name": null,
+   "type": "footbridge",
+   "mesh": "SM_NZBridge_Foot1290779402",
+   "origin_cm": [
+    -876211.8,
+    294997.8,
+    35644.6
+   ],
+   "length_m": 11.8,
+   "piers": [],
+   "evidence": "OSM footway bridge : standard NZ trail footbridge (timber deck, timber rails), inferred",
+   "tris": 584
+  },
+  {
+   "key": "Foot1299929230",
+   "osm_way": 1299929230,
+   "meshes": [
+    "SM_NZBridge_Foot1299929230_P0",
+    "SM_NZBridge_Foot1299929230_P1",
+    "SM_NZBridge_Foot1299929230_P2"
+   ],
+   "name": "Lake Hayes Trail",
+   "type": "footbridge",
+   "mesh": "SM_NZBridge_Foot1299929230",
+   "origin_cm": [
+    247838.5,
+    24155.2,
+    33276.3
+   ],
+   "length_m": 369.2,
+   "piers": [],
+   "evidence": "OSM path bridge Lake Hayes Trail: standard NZ trail footbridge (timber deck, timber rails), inferred",
+   "tris": 15384
+  },
+  {
+   "key": "Foot1303849609",
+   "osm_way": 1303849609,
+   "meshes": [
+    "SM_NZBridge_Foot1303849609"
+   ],
+   "name": null,
+   "type": "footbridge",
+   "mesh": "SM_NZBridge_Foot1303849609",
+   "origin_cm": [
+    309895.4,
+    -403415.2,
+    35576.0
+   ],
+   "length_m": 9.1,
+   "piers": [],
+   "evidence": "OSM path bridge : standard NZ trail footbridge (timber deck, timber rails), inferred",
+   "tris": 504
+  },
+  {
+   "key": "Foot1303849611",
+   "osm_way": 1303849611,
+   "meshes": [
+    "SM_NZBridge_Foot1303849611"
+   ],
+   "name": null,
+   "type": "footbridge",
+   "mesh": "SM_NZBridge_Foot1303849611",
+   "origin_cm": [
+    323234.4,
+    -410077.6,
+    35504.0
+   ],
+   "length_m": 6.2,
+   "piers": [],
+   "evidence": "OSM footway bridge : standard NZ trail footbridge (timber deck, timber rails), inferred",
+   "tris": 400
+  },
+  {
+   "key": "Foot1303860310",
+   "osm_way": 1303860310,
+   "meshes": [
+    "SM_NZBridge_Foot1303860310"
+   ],
+   "name": null,
+   "type": "footbridge",
+   "mesh": "SM_NZBridge_Foot1303860310",
+   "origin_cm": [
+    318629.1,
+    -501194.9,
+    40029.0
+   ],
+   "length_m": 7.2,
+   "piers": [],
+   "evidence": "OSM footway bridge : standard NZ trail footbridge (timber deck, timber rails), inferred",
+   "tris": 400
+  },
+  {
+   "key": "Foot1353117883",
+   "osm_way": 1353117883,
+   "meshes": [
+    "SM_NZBridge_Foot1353117883"
+   ],
+   "name": null,
+   "type": "footbridge",
+   "mesh": "SM_NZBridge_Foot1353117883",
+   "origin_cm": [
+    -861464.4,
+    434102.6,
+    31644.6
+   ],
+   "length_m": 4.9,
+   "piers": [],
+   "evidence": "OSM footway bridge : standard NZ trail footbridge (timber deck, timber rails), inferred",
+   "tris": 320
+  },
+  {
+   "key": "Foot1353118828",
+   "osm_way": 1353118828,
+   "meshes": [
+    "SM_NZBridge_Foot1353118828"
+   ],
+   "name": null,
+   "type": "footbridge",
+   "mesh": "SM_NZBridge_Foot1353118828",
+   "origin_cm": [
+    156922.1,
+    -172551.9,
+    39699.3
+   ],
+   "length_m": 4.5,
+   "piers": [],
+   "evidence": "OSM footway bridge : standard NZ trail footbridge (timber deck, timber rails), inferred",
+   "tris": 320
+  },
+  {
+   "key": "Foot1353899311",
+   "osm_way": 1353899311,
+   "meshes": [
+    "SM_NZBridge_Foot1353899311"
+   ],
+   "name": null,
+   "type": "footbridge",
+   "mesh": "SM_NZBridge_Foot1353899311",
+   "origin_cm": [
+    -857652.6,
+    439345.7,
+    31763.1
+   ],
+   "length_m": 4.3,
+   "piers": [],
+   "evidence": "OSM footway bridge : standard NZ trail footbridge (timber deck, timber rails), inferred",
+   "tris": 320
+  },
+  {
+   "key": "Foot1374550995",
+   "osm_way": 1374550995,
+   "meshes": [
+    "SM_NZBridge_Foot1374550995"
+   ],
+   "name": null,
+   "type": "footbridge",
+   "mesh": "SM_NZBridge_Foot1374550995",
+   "origin_cm": [
+    -783306.0,
+    11095.2,
+    39094.2
+   ],
+   "length_m": 13.1,
+   "piers": [],
+   "evidence": "OSM cycleway bridge : standard NZ trail footbridge (timber deck, timber rails), inferred",
+   "tris": 664
+  },
+  {
+   "key": "Foot1376046825",
+   "osm_way": 1376046825,
+   "meshes": [
+    "SM_NZBridge_Foot1376046825"
+   ],
+   "name": "Lower Shotover track",
+   "type": "footbridge",
+   "mesh": "SM_NZBridge_Foot1376046825",
+   "origin_cm": [
+    -503711.7,
+    -60444.3,
+    35734.6
+   ],
+   "length_m": 10.6,
+   "piers": [],
+   "evidence": "OSM cycleway bridge Lower Shotover track: standard NZ trail footbridge (timber deck, timber rails), inferred",
+   "tris": 560
+  },
+  {
+   "key": "Foot1376053328",
+   "osm_way": 1376053328,
+   "meshes": [
+    "SM_NZBridge_Foot1376053328"
+   ],
+   "name": "Wharehuanui Trail",
+   "type": "footbridge",
+   "mesh": "SM_NZBridge_Foot1376053328",
+   "origin_cm": [
+    65312.1,
+    -488800.5,
+    42099.2
+   ],
+   "length_m": 6.9,
+   "piers": [],
+   "evidence": "OSM cycleway bridge Wharehuanui Trail: standard NZ trail footbridge (timber deck, timber rails), inferred",
+   "tris": 400
+  },
+  {
+   "key": "Foot1376054010",
+   "osm_way": 1376054010,
+   "meshes": [
+    "SM_NZBridge_Foot1376054010"
+   ],
+   "name": "Wharehuanui trail",
+   "type": "footbridge",
+   "mesh": "SM_NZBridge_Foot1376054010",
+   "origin_cm": [
+    -700025.9,
+    -129985.5,
+    44120.5
+   ],
+   "length_m": 35.0,
+   "piers": [],
+   "evidence": "OSM cycleway bridge Wharehuanui trail: standard NZ trail footbridge (timber deck, timber rails), inferred",
+   "tris": 1568
+  },
+  {
+   "key": "Foot1393511383",
+   "osm_way": 1393511383,
+   "meshes": [
+    "SM_NZBridge_Foot1393511383"
+   ],
+   "name": "Lake Hayes Trail",
+   "type": "footbridge",
+   "mesh": "SM_NZBridge_Foot1393511383",
+   "origin_cm": [
+    319991.0,
+    -280635.3,
+    33139.5
+   ],
+   "length_m": 9.1,
+   "piers": [],
+   "evidence": "OSM cycleway bridge Lake Hayes Trail: standard NZ trail footbridge (timber deck, timber rails), inferred",
+   "tris": 504
+  },
+  {
+   "key": "Foot1393511391",
+   "osm_way": 1393511391,
+   "meshes": [
+    "SM_NZBridge_Foot1393511391"
+   ],
+   "name": null,
+   "type": "footbridge",
+   "mesh": "SM_NZBridge_Foot1393511391",
+   "origin_cm": [
+    314306.3,
+    -388634.2,
+    34842.1
+   ],
+   "length_m": 6.2,
+   "piers": [],
+   "evidence": "OSM cycleway bridge : standard NZ trail footbridge (timber deck, timber rails), inferred",
+   "tris": 400
+  },
+  {
+   "key": "Foot1487545890",
+   "osm_way": 1487545890,
+   "meshes": [
+    "SM_NZBridge_Foot1487545890"
+   ],
+   "name": null,
+   "type": "footbridge",
+   "mesh": "SM_NZBridge_Foot1487545890",
+   "origin_cm": [
+    -864972.4,
+    429811.2,
+    31566.3
+   ],
+   "length_m": 4.9,
+   "piers": [],
+   "evidence": "OSM footway bridge : standard NZ trail footbridge (timber deck, timber rails), inferred",
+   "tris": 320
+  },
+  {
+   "key": "Foot1487585647",
+   "osm_way": 1487585647,
+   "meshes": [
+    "SM_NZBridge_Foot1487585647"
+   ],
+   "name": null,
+   "type": "footbridge",
+   "mesh": "SM_NZBridge_Foot1487585647",
+   "origin_cm": [
+    -862849.2,
+    431162.7,
+    31620.0
+   ],
+   "length_m": 4.9,
+   "piers": [],
+   "evidence": "OSM footway bridge : standard NZ trail footbridge (timber deck, timber rails), inferred",
+   "tris": 320
+  },
+  {
+   "key": "Foot1534554087",
+   "osm_way": 1534554087,
+   "meshes": [
+    "SM_NZBridge_Foot1534554087"
+   ],
+   "name": null,
+   "type": "footbridge",
+   "mesh": "SM_NZBridge_Foot1534554087",
+   "origin_cm": [
+    -920573.8,
+    401758.7,
+    36576.4
+   ],
+   "length_m": 10.2,
+   "piers": [],
+   "evidence": "OSM footway bridge : standard NZ trail footbridge (timber deck, timber rails), inferred",
+   "tris": 560
+  },
+  {
+   "key": "Foot1554726558",
+   "osm_way": 1554726558,
+   "meshes": [
+    "SM_NZBridge_Foot1554726558"
+   ],
+   "name": "Lower Shotover Trail",
+   "type": "footbridge",
+   "mesh": "SM_NZBridge_Foot1554726558",
+   "origin_cm": [
+    -594250.2,
+    -183570.3,
+    39860.6
+   ],
+   "length_m": 12.8,
+   "piers": [],
+   "evidence": "OSM cycleway bridge Lower Shotover Trail: standard NZ trail footbridge (timber deck, timber rails), inferred",
+   "tris": 664
+  }
+ ]
+}

@@ -1,0 +1,53 @@
+{
+ "doc": "Placement of approved landmark models (nz_landmarks.py). Models are true-scale in their own frame; origin/yaw/z0 are in the game frame named in 'frame'.",
+ "landmarks": [
+  {
+   "key": "eichardts",
+   "name": "Eichardt's Private Hotel",
+   "glb": "data/work/landmarks/export/eichardts.glb",
+   "origin_ue_cm": [
+    -876373.7,
+    443514.6
+   ],
+   "z0_cm": 31139.0,
+   "yaw_deg": -0.00045,
+   "frame": "v1-spherical-eqc",
+   "replaces": [
+    "4726060"
+   ],
+   "approved": true
+  },
+  {
+   "key": "paknsave",
+   "name": "PAK'nSAVE Queenstown",
+   "glb": "data/work/landmarks/export/paknsave.glb",
+   "origin_ue_cm": [
+    -180439.2,
+    200559.8
+   ],
+   "z0_cm": 36022.0,
+   "yaw_deg": -0.00045,
+   "frame": "v1-spherical-eqc",
+   "replaces": [
+    "4679045"
+   ],
+   "approved": true
+  },
+  {
+   "key": "qt_shotover_camp",
+   "name": "Shotover St / Camp St corner blocks",
+   "glb": "data/work/landmarks/export/qt_shotover_camp.glb",
+   "origin_ue_cm": [
+    -877448.8,
+    420055.0
+   ],
+   "z0_cm": 31519.0,
+   "yaw_deg": -0.00045,
+   "frame": "v1-spherical-eqc",
+   "replaces": [
+    "4735622"
+   ],
+   "approved": true
+  }
+ ]
+}
