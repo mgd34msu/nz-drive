@@ -26,5 +26,11 @@ public class NZDrive : ModuleRules
 			"SlateCore",
 			"AudioMixer"
 		});
+
+		// world streaming (NZStreamingLibrary): HLOD layer asset creation
+		PrivateDependencyModuleNames.Add("AssetRegistry");
+
+		// vegetation (NZVegetationLibrary): static Nanite assemblies from Megaplants, grass types
+		PrivateDependencyModuleNames.AddRange(new string[] { "MeshDescription", "StaticMeshDescription" });
 	}
 }

@@ -1272,6 +1272,11 @@ def build_road_marking_material(mat_name, tex_diff, tex_alpha):
     s_c = mel.create_material_expression(mat, unreal.MaterialExpressionConstant, -180, 220)
     s_c.set_editor_property("r", 0.32)
     mel.connect_material_property(s_c, "", unreal.MaterialProperty.MP_SPECULAR)
+    try:   # roads agent: same switchable distant-road LOD bias as the road surface (off by default)
+        import nz_roads
+        nz_roads._add_lod_bias(mat)
+    except Exception as _e:
+        unreal.log_warning(f"marking LOD bias: {_e}")
     save_material_safe(mat)
     return mat
 
@@ -1646,8 +1651,8 @@ def build_alpine_landscape_material(
     lc_shared = None
     s_rmask_shared = None
     if tex_road_mask is not None:
-        lc_shared = mel.create_material_expression(mat, unreal.MaterialExpressionLandscapeLayerCoords, 520, 640)
-        lc_shared.set_editor_property("mapping_scale", 2016.0)
+        import nz_geography  # geography (v55): world-position [0..1] map UV (same as MappingScale 2016 on v54, right on any grid)
+        lc_shared = nz_geography.landscape_uv01(mat, mel, 520, 640)
         s_rmask_shared = make_shared_sample(mat, mel, tex_road_mask, lc_shared, 720, 640, unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR)
     meadow_verged = meadow_shored
 
@@ -1660,7 +1665,8 @@ def build_alpine_landscape_material(
     mel.connect_material_expressions(lerp_gr, "", lerp_final, "A")
     mel.connect_material_expressions(snow_crisp, "", lerp_final, "B")
     mel.connect_material_expressions(clamp_snow, "", lerp_final, "Alpha")
-    mel.connect_material_property(lerp_final, "", unreal.MaterialProperty.MP_BASE_COLOR)
+    import nz_geography  # interim ground tint (geography, until the vegetation agent's landscape material lands)
+    mel.connect_material_property(nz_geography.interim_ground_tint(mat, mel, lerp_final, clamp_rock, clamp_snow), "", unreal.MaterialProperty.MP_BASE_COLOR)
 
     # 4. Crisp Near (2.2x turf/soil relief) + MACRO CRAG Distant Mountain Normals!
     sn_g_raw = make_shared_sample(mat, mel, tex_grass_n, uv_g_a, -620, -1680, unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL)
@@ -1693,7 +1699,8 @@ def build_alpine_landscape_material(
     mel.connect_material_expressions(sn_gr, "", sn_all, "A")
     mel.connect_material_expressions(sn_s, "", sn_all, "B")
     mel.connect_material_expressions(clamp_snow, "", sn_all, "Alpha")
-    mel.connect_material_property(sn_all, "", unreal.MaterialProperty.MP_NORMAL)
+    import nz_geography  # interim: fade tiled detail normals with distance (moire on the 2 m terrain), geography
+    mel.connect_material_property(nz_geography.interim_normal_fade(mat, mel, sn_all), "", unreal.MaterialProperty.MP_NORMAL)
 
     # 5. Analytic PBR Roughness (zero extra 4K roughness textures -> saves 120MB VRAM & +4 FPS!):
     # Matte velvety grass (0.88) <-> Rugged Otago schist (0.82) <-> Glistening alpine snow (0.42) <-> Wet shoreline pebbles (0.18)!
@@ -1808,9 +1815,9 @@ def build_lake_water_material(tex_ripple_nor):
 
     # Crystal aquamarine glacial shallows <-> Deep Lake Wakatipu sapphire-navy + frothy lakeside shoreline foam!
     col_shallow = mel.create_material_expression(mat, unreal.MaterialExpressionConstant3Vector, -580, -240)
-    col_shallow.set_editor_property("constant", unreal.LinearColor(0.014, 0.235, 0.245, 1.0))
+    col_shallow.set_editor_property("constant", unreal.LinearColor(0.030, 0.180, 0.220, 1.0))  # geography v55: glacial turquoise shallows
     col_deep = mel.create_material_expression(mat, unreal.MaterialExpressionConstant3Vector, -580, -120)
-    col_deep.set_editor_property("constant", unreal.LinearColor(0.001, 0.015, 0.042, 1.0))
+    col_deep.set_editor_property("constant", unreal.LinearColor(0.020, 0.062, 0.160, 1.0))  # geography v55: Wakatipu deep blue, ref sRGB (60,108,159)
     water_col = mel.create_material_expression(mat, unreal.MaterialExpressionLinearInterpolate, -280, -200)
     mel.connect_material_expressions(col_shallow, "", water_col, "A")
     mel.connect_material_expressions(col_deep, "", water_col, "B")
@@ -1945,6 +1952,49 @@ def main():
 
     aaa_tex_dir = os.path.join(ASSETS_AAA_DIR, "textures")
     aaa_mesh_dir = os.path.join(ASSETS_AAA_DIR, "meshes")
+
+    # === PHASE nzbuildings (v55): real building materials + district tile meshes (nz_buildings.py) ===
+    if phase == "nzbuildings" or (phase == "all" and os.environ.get("NZ_BLD") == "1"):
+        import sys as _sys
+        _here = os.path.dirname(os.path.abspath(__file__))
+        if _here not in _sys.path:
+            _sys.path.insert(0, _here)
+        import nz_buildings
+        nz_buildings.build_assets()
+        if phase == "nzbuildings":
+            return
+
+    # === PHASE roads (v55): shared road surface / kerb / footpath / bridge materials and meshes (nz_roads.py) ===
+    if phase in ("all", "roads"):
+        import sys as _sys
+        _here = os.path.dirname(os.path.abspath(__file__))
+        if _here not in _sys.path:
+            _sys.path.insert(0, _here)
+        import nz_roads
+        nz_roads.build_assets()
+        if phase == "roads":
+            return
+
+    # === PHASE civil (v55): signs, roadside hardware, street lights, poles, bridge structures (nz_civil.py) ===
+    if phase == "civil" or (phase == "all" and os.environ.get("NZ_CIVIL", "0") == "1"):
+        import sys as _sys
+        _here = os.path.dirname(os.path.abspath(__file__))
+        if _here not in _sys.path:
+            _sys.path.insert(0, _here)
+        import nz_civil
+        nz_civil.build_assets()
+        if phase == "civil":
+            return
+
+    # === PHASE lots (lots agent): fence/wall/gate/letterbox/slab meshes, parked cars, materials (nz_lots.py); own phase only ===
+    if phase == "lots":
+        import sys as _sys
+        _here = os.path.dirname(os.path.abspath(__file__))
+        if _here not in _sys.path:
+            _sys.path.insert(0, _here)
+        import nz_lots
+        nz_lots.build_assets()
+        return
 
     # === ATOMIC PHASE 1: props (feathered grass patches, full-skirted alpine conifers, beveled road, NZ signs & fences) ===
     if phase in ("all", "props"):
@@ -2241,352 +2291,14 @@ def main():
                 cm.set_material(0, mat_sign_post)
             unreal.EditorAssetLibrary.save_loaded_asset(cm)
 
-        # Real 287K-tri 2011 Ferrari 458 Spider (True Rosso Corsa MSM_CLEAR_COAT + Ruby-Red LEDs + Contact Shadow + 458 NZ Plate!)
         veh_dir = os.path.join(ASSETS_AAA_DIR, "vehicles")
-        if os.path.exists(os.path.join(veh_dir, "SM_Ferrari458_Body.obj")):
-            def make_ferrari_clearcoat():
-                mat = create_material("/Game/Vehicles/Ferrari458", "M_NZ_FerrariPaint")
-                # Authentic dual-layer automotive clearcoat + TwoSided=True on clean single-shell mesh (ZERO door holes, ZERO mirror Z-fight stipple!)
-                mat.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_CLEAR_COAT)
-                mat.set_editor_property("two_sided", True)
-                mel = unreal.MaterialEditingLibrary
-                mel.delete_all_material_expressions(mat)
-                pcol = mel.create_material_expression(mat, unreal.MaterialExpressionVectorParameter, -620, -180)
-                pcol.set_editor_property("parameter_name", "PaintColor")
-                pcol.set_editor_property("default_value", unreal.LinearColor(0.76, 0.006, 0.004, 1.0))
-
-                # Automotive Fresnel basecoat darkening (deepens red at grazing angles instead of washing out to chalky grey!)
-                fres = mel.create_material_expression(mat, unreal.MaterialExpressionFresnel, -620, 40)
-                fres.set_editor_property("exponent", 2.4)
-                fres.set_editor_property("base_reflect_fraction", 0.02)
-                deep_mul = mel.create_material_expression(mat, unreal.MaterialExpressionMultiply, -400, -80)
-                deep_mul.set_editor_property("const_b", 0.24)
-                mel.connect_material_expressions(pcol, "", deep_mul, "A")
-                col_lerp = mel.create_material_expression(mat, unreal.MaterialExpressionLinearInterpolate, -200, -140)
-                mel.connect_material_expressions(pcol, "", col_lerp, "A")
-                mel.connect_material_expressions(deep_mul, "", col_lerp, "B")
-                mel.connect_material_expressions(fres, "", col_lerp, "Alpha")
-
-                # TwoSidedSign backface mask: inner wheel-arch/fender backsides render dark carbon-black (kills bright red wheel-arch lip!)
-                tss = mel.create_material_expression(mat, unreal.MaterialExpressionTwoSidedSign, -400, -320)
-                tss_cl = mel.create_material_expression(mat, unreal.MaterialExpressionClamp, -240, -320)
-                mel.connect_material_expressions(tss, "", tss_cl, "")
-                back_col = mel.create_material_expression(mat, unreal.MaterialExpressionConstant3Vector, -240, -240)
-                back_col.set_editor_property("constant", unreal.LinearColor(0.015, 0.015, 0.018, 1.0))
-                final_paint = mel.create_material_expression(mat, unreal.MaterialExpressionLinearInterpolate, -40, -180)
-                mel.connect_material_expressions(back_col, "", final_paint, "A")
-                mel.connect_material_expressions(col_lerp, "", final_paint, "B")
-                mel.connect_material_expressions(tss_cl, "", final_paint, "Alpha")
-
-                ok = mel.connect_material_property(final_paint, "", unreal.MaterialProperty.MP_BASE_COLOR)
-                unreal.log(f"[NZDrive] M_NZ_FerrariPaint BaseColor connected={ok} (Dual-Layer MSM_CLEAR_COAT + Dark Carbon Backface!)")
-                for prop, val, y in (
-                    (unreal.MaterialProperty.MP_METALLIC, 0.22, 60),
-                    (unreal.MaterialProperty.MP_ROUGHNESS, 0.05, 130),
-                    (unreal.MaterialProperty.MP_SPECULAR, 0.65, 200),
-                    (unreal.MaterialProperty.MP_CUSTOM_DATA0, 1.00, 270),   # Full automotive clearcoat
-                    (unreal.MaterialProperty.MP_CUSTOM_DATA1, 0.015, 340),  # Mirror-sharp clearcoat for Lumen Reflections!
-                ):
-                    c = mel.create_material_expression(mat, unreal.MaterialExpressionConstant, -220, y)
-                    c.set_editor_property("r", float(val))
-                    mel.connect_material_property(c, "", prop)
-                save_material_safe(mat)
-                return mat
-
-            def make_car_shadow_mat(alpha_tex):
-                mat = create_material("/Game/Vehicles/Ferrari458", "M_NZ_CarShadow")
-                mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
-                mat.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
-                mel = unreal.MaterialEditingLibrary
-                mel.delete_all_material_expressions(mat)
-                blk = mel.create_material_expression(mat, unreal.MaterialExpressionConstant3Vector, -280, -120)
-                blk.set_editor_property("constant", unreal.LinearColor(0.0, 0.0, 0.0, 1.0))
-                mel.connect_material_property(blk, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
-                if alpha_tex:
-                    tc = mel.create_material_expression(mat, unreal.MaterialExpressionTextureCoordinate, -580, 120)
-                    sa = mel.create_material_expression(mat, unreal.MaterialExpressionTextureSample, -380, 120)
-                    sa.texture = alpha_tex
-                    sa.set_editor_property("sampler_type", unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR)
-                    mel.connect_material_expressions(tc, "", sa, "UVs")
-                    mul = mel.create_material_expression(mat, unreal.MaterialExpressionMultiply, -140, 120)
-                    mul.set_editor_property("const_b", 0.86)
-                    mel.connect_material_expressions(sa, "R", mul, "A")
-                    mel.connect_material_property(mul, "", unreal.MaterialProperty.MP_OPACITY)
-                save_material_safe(mat)
-                return mat
-
-            def make_ferrari_solid(mname, rgb, rough=0.35, metal=0.0, spec=0.5, emissive=None, two_sided=True):
-                mat = create_material("/Game/Vehicles/Ferrari458", mname)
-                mat.set_editor_property("two_sided", bool(two_sided))
-                mel = unreal.MaterialEditingLibrary
-                mel.delete_all_material_expressions(mat)
-                c3 = mel.create_material_expression(mat, unreal.MaterialExpressionConstant3Vector, -280, -120)
-                c3.set_editor_property("constant", unreal.LinearColor(rgb[0], rgb[1], rgb[2], 1.0))
-                mel.connect_material_property(c3, "", unreal.MaterialProperty.MP_BASE_COLOR)
-                for prop, val, y in (
-                    (unreal.MaterialProperty.MP_ROUGHNESS, rough, 40),
-                    (unreal.MaterialProperty.MP_METALLIC, metal, 120),
-                    (unreal.MaterialProperty.MP_SPECULAR, spec, 200),
-                ):
-                    c = mel.create_material_expression(mat, unreal.MaterialExpressionConstant, -260, y)
-                    c.set_editor_property("r", float(val))
-                    mel.connect_material_property(c, "", prop)
-                if emissive is not None:
-                    ec = mel.create_material_expression(mat, unreal.MaterialExpressionConstant3Vector, -460, 300)
-                    ec.set_editor_property("constant", unreal.LinearColor(emissive[0], emissive[1], emissive[2], 1.0))
-                    # Dynamic dusk/night EmissiveBoost parameter (0 in daylight, 18 when headlights turn on!)
-                    eb = mel.create_material_expression(mat, unreal.MaterialExpressionScalarParameter, -460, 420)
-                    eb.set_editor_property("parameter_name", "EmissiveBoost")
-                    eb.set_editor_property("default_value", 0.0)
-                    eb_add = mel.create_material_expression(mat, unreal.MaterialExpressionAdd, -280, 400)
-                    eb_add.set_editor_property("const_b", 1.0)
-                    mel.connect_material_expressions(eb, "", eb_add, "A")
-                    em_mul = mel.create_material_expression(mat, unreal.MaterialExpressionMultiply, -120, 340)
-                    mel.connect_material_expressions(ec, "", em_mul, "A")
-                    mel.connect_material_expressions(eb_add, "", em_mul, "B")
-                    mel.connect_material_property(em_mul, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
-                save_material_safe(mat)
-                return mat
-
-            def make_ferrari_pbr(mname, tex_d, tex_n, tex_r, metal=0.1, spec=0.45, albedo_boost=1.0):
-                mat = create_material("/Game/Vehicles/Ferrari458", mname)
-                mel = unreal.MaterialEditingLibrary
-                mel.delete_all_material_expressions(mat)
-                tc = mel.create_material_expression(mat, unreal.MaterialExpressionTextureCoordinate, -640, 0)
-                if tex_d:
-                    sd = make_shared_sample(mat, mel, tex_d, tc, -380, -180)
-                    if abs(albedo_boost - 1.0) > 0.01:
-                        bm = mel.create_material_expression(mat, unreal.MaterialExpressionMultiply, -180, -180)
-                        bm.set_editor_property("const_b", float(albedo_boost))
-                        mel.connect_material_expressions(sd, "", bm, "A")
-                        mel.connect_material_property(bm, "", unreal.MaterialProperty.MP_BASE_COLOR)
-                    else:
-                        mel.connect_material_property(sd, "", unreal.MaterialProperty.MP_BASE_COLOR)
-                if tex_n:
-                    sn = make_shared_sample(mat, mel, tex_n, tc, -380, 40, unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL)
-                    mel.connect_material_property(sn, "", unreal.MaterialProperty.MP_NORMAL)
-                if tex_r:
-                    sr = make_shared_sample(mat, mel, tex_r, tc, -380, 260, unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR)
-                    mel.connect_material_property(sr, "R", unreal.MaterialProperty.MP_ROUGHNESS)
-                for prop, val, y in ((unreal.MaterialProperty.MP_METALLIC, metal, 440), (unreal.MaterialProperty.MP_SPECULAR, spec, 520)):
-                    c = mel.create_material_expression(mat, unreal.MaterialExpressionConstant, -220, y)
-                    c.set_editor_property("r", float(val))
-                    mel.connect_material_property(c, "", prop)
-                save_material_safe(mat)
-                return mat
-
-            plate_v3 = os.path.join(veh_dir, "NZ_Plate_458NZ_V3.png")
-            plate_src = plate_v3 if os.path.exists(plate_v3) else os.path.join(veh_dir, "NZ_Plate_458NZ.png")
-            plate_tex = import_texture(plate_src, "/Game/Vehicles/Ferrari458", "T_NZ_Plate458_V3")
-            plate_nor_fp = os.path.join(aaa_tex_dir, "NZ_Plate_458NZ_nor.png")
-            plate_nor = import_texture(plate_nor_fp, "/Game/Vehicles/Ferrari458", "T_NZ_Plate458_N", is_normal=True) if os.path.exists(plate_nor_fp) else None
-            shadow_tex = import_texture(os.path.join(veh_dir, "NZ_CarShadow_Alpha.png"), "/Game/Vehicles/Ferrari458", "T_NZ_CarShadow_Alpha", is_linear=True)
-            grille_d = import_texture(os.path.join(aaa_tex_dir, "NZ_FerrariGrille_diff_1k.png"), "/Game/Vehicles/Ferrari458", "T_NZ_FerrariGrille_D")
-            grille_n = import_texture(os.path.join(aaa_tex_dir, "NZ_FerrariGrille_nor_1k.png"), "/Game/Vehicles/Ferrari458", "T_NZ_FerrariGrille_N", is_normal=True)
-            grille_r = import_texture(os.path.join(aaa_tex_dir, "NZ_FerrariGrille_rough_1k.png"), "/Game/Vehicles/Ferrari458", "T_NZ_FerrariGrille_R", is_linear=True)
-            tire_d = import_texture(os.path.join(aaa_tex_dir, "NZ_TireTread_diff_1k.png"), "/Game/Vehicles/Ferrari458", "T_NZ_TireTread_D")
-            tire_n = import_texture(os.path.join(aaa_tex_dir, "NZ_TireTread_nor_1k.png"), "/Game/Vehicles/Ferrari458", "T_NZ_TireTread_N", is_normal=True)
-            tire_r = import_texture(os.path.join(aaa_tex_dir, "NZ_TireTread_rough_1k.png"), "/Game/Vehicles/Ferrari458", "T_NZ_TireTread_R", is_linear=True)
-
-            # Translucent sky-reflecting tinted automotive windscreen glass (crisp sky/cloud sheen -> NEVER invisible!)
-            def make_ferrari_windscreen():
-                mat = create_material("/Game/Vehicles/Ferrari458", "M_NZ_FerrariGlass")
-                mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
-                mat.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_DEFAULT_LIT)
-                mat.set_editor_property("translucency_lighting_mode", unreal.TranslucencyLightingMode.TLM_SURFACE_PER_PIXEL_LIGHTING)
-                mat.set_editor_property("two_sided", True)
-                for ssr_prop in ("screen_space_reflections", "b_screen_space_reflections"):
-                    try:
-                        mat.set_editor_property(ssr_prop, True)
-                        break
-                    except Exception:
-                        pass
-                mel = unreal.MaterialEditingLibrary
-                mel.delete_all_material_expressions(mat)
-                c3 = mel.create_material_expression(mat, unreal.MaterialExpressionConstant3Vector, -280, -120)
-                c3.set_editor_property("constant", unreal.LinearColor(0.045, 0.072, 0.095, 1.0))
-                mel.connect_material_property(c3, "", unreal.MaterialProperty.MP_BASE_COLOR)
-                for prop, val, y in (
-                    (unreal.MaterialProperty.MP_ROUGHNESS, 0.015, 40),
-                    (unreal.MaterialProperty.MP_METALLIC, 0.24, 110),
-                    (unreal.MaterialProperty.MP_SPECULAR, 1.0, 180),
-                    (unreal.MaterialProperty.MP_OPACITY, 0.42, 250),
-                ):
-                    c = mel.create_material_expression(mat, unreal.MaterialExpressionConstant, -260, y)
-                    c.set_editor_property("r", float(val))
-                    mel.connect_material_property(c, "", prop)
-                save_material_safe(mat)
-                return mat
-
-            m_plate = build_textured_prop_material("M_NZ_Plate458", plate_tex, tex_nor=plate_nor, roughness=0.20, metallic=0.34)
-            m_cshadow = make_car_shadow_mat(shadow_tex)
-            m_grille = make_ferrari_pbr("M_NZ_FerrariGrille", grille_d, grille_n, grille_r, metal=0.68, spec=0.72, albedo_boost=2.4)
-            # Authentic dark vulcanized charcoal rubber tires (NOT pale tan-grey!)
-            m_tire = make_ferrari_pbr("M_NZ_FerrariTirePBR", tire_d, tire_n, tire_r, metal=0.02, spec=0.34, albedo_boost=1.18)
-            gauges_fp = os.path.join(aaa_tex_dir, "NZ_FerrariGauges_1k.png")
-            gauges_tex = import_texture(gauges_fp, "/Game/Vehicles/Ferrari458", "T_NZ_FerrariGauges") if os.path.exists(gauges_fp) else None
-            badge_fp = os.path.join(aaa_tex_dir, "NZ_FerrariBadge_512.png")
-            badge_tex = import_texture(badge_fp, "/Game/Vehicles/Ferrari458", "T_NZ_FerrariBadge") if os.path.exists(badge_fp) else None
-
-            def make_ferrari_gauges_mat(gtex):
-                mat = create_material("/Game/Vehicles/Ferrari458", "M_NZ_FerrariGauges")
-                mat.set_editor_property("two_sided", True)
-                mel = unreal.MaterialEditingLibrary
-                mel.delete_all_material_expressions(mat)
-                if gtex:
-                    tc = mel.create_material_expression(mat, unreal.MaterialExpressionTextureCoordinate, -640, 0)
-                    sd = make_shared_sample(mat, mel, gtex, tc, -420, -80)
-                    mel.connect_material_property(sd, "", unreal.MaterialProperty.MP_BASE_COLOR)
-                    eb = mel.create_material_expression(mat, unreal.MaterialExpressionScalarParameter, -420, 180)
-                    eb.set_editor_property("parameter_name", "EmissiveBoost")
-                    eb.set_editor_property("default_value", 0.0)
-                    eb_m = mel.create_material_expression(mat, unreal.MaterialExpressionMultiply, -240, 180)
-                    eb_m.set_editor_property("const_b", 0.12)
-                    mel.connect_material_expressions(eb, "", eb_m, "A")
-                    eb_a = mel.create_material_expression(mat, unreal.MaterialExpressionAdd, -100, 160)
-                    eb_a.set_editor_property("const_b", 0.35)
-                    mel.connect_material_expressions(eb_m, "", eb_a, "A")
-                    em = mel.create_material_expression(mat, unreal.MaterialExpressionMultiply, 60, 80)
-                    mel.connect_material_expressions(sd, "", em, "A")
-                    mel.connect_material_expressions(eb_a, "", em, "B")
-                    mel.connect_material_property(em, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
-                rc = mel.create_material_expression(mat, unreal.MaterialExpressionConstant, -180, -200)
-                rc.set_editor_property("r", 0.14)
-                mel.connect_material_property(rc, "", unreal.MaterialProperty.MP_ROUGHNESS)
-                save_material_safe(mat)
-                return mat
-
-            m_gauges = make_ferrari_gauges_mat(gauges_tex)
-            m_badge = build_textured_prop_material("M_NZ_FerrariBadge", badge_tex, roughness=0.16, metallic=0.45) if badge_tex else make_ferrari_solid("M_NZ_FerrariCaliper", (0.92, 0.68, 0.02), rough=0.18, metal=0.35, spec=0.8)
-            f_mats = {
-                "Body_Color":           make_ferrari_clearcoat(),
-                "Ferrari_Grille":       m_grille,
-                "Mirror_Glass":         make_ferrari_solid("M_NZ_FerrariMirror",       (0.84, 0.87, 0.90), rough=0.02, metal=0.98, spec=1.0),
-                "Ferrari_BrakeCaliper": make_ferrari_solid("M_NZ_FerrariBrembo",       (0.68, 0.015, 0.012), rough=0.18, metal=0.25, spec=0.75),
-                # Multi-layered deep ruby taillight lens (subtle in daylight, vivid glowing ruby LED rings at dusk via EmissiveBoost!)
-                "Taillight_Glass":      make_ferrari_solid("M_NZ_FerrariTaillight",    (0.42, 0.004, 0.004), rough=0.04, metal=0.05, spec=0.85, emissive=(0.14, 0.003, 0.002)),
-                "Turn_Signal_LED":      make_ferrari_solid("M_NZ_FerrariLED",          (0.32, 0.006, 0.004), rough=0.08, metal=0.04, spec=0.60, emissive=(0.18, 0.004, 0.002)),
-                "Glass_Gray":           make_ferrari_windscreen(),
-                "Projector_Glass":      make_ferrari_solid("M_NZ_FerrariHeadlight",    (0.75, 0.82, 0.90), rough=0.04, metal=0.2, spec=1.0, emissive=(2.2, 2.4, 2.8)),
-                "metal_chrome":         make_ferrari_solid("M_NZ_FerrariChrome",       (0.84, 0.86, 0.88), rough=0.08, metal=0.96, spec=0.95),
-                "metal_gray":           make_ferrari_solid("M_NZ_FerrariAlloy",        (0.36, 0.38, 0.41), rough=0.22, metal=0.88, spec=0.82),
-                "Carbon_Fiber":         make_ferrari_solid("M_NZ_FerrariCarbon",       (0.13, 0.136, 0.148), rough=0.26, metal=0.30, spec=0.72),
-                "Tires":                m_tire,
-                "plastic_gray":         make_ferrari_solid("M_NZ_FerrariTrim",         (0.036, 0.038, 0.042), rough=0.46, metal=0.08, spec=0.38),
-                "Interior_dark":        make_ferrari_solid("M_NZ_FerrariIntDark",      (0.032, 0.032, 0.035), rough=0.68, metal=0.0, spec=0.25),
-                "Interior_light":       make_ferrari_solid("M_NZ_FerrariIntLight",     (0.055, 0.052, 0.050), rough=0.68, metal=0.0, spec=0.25),
-                "Leather":              make_ferrari_solid("M_NZ_FerrariLeather",      (0.11, 0.082, 0.062), rough=0.50, metal=0.0, spec=0.35),
-                "Leather_red":          make_ferrari_solid("M_NZ_FerrariLeathRed",     (0.38, 0.03, 0.03), rough=0.48, metal=0.0, spec=0.35),
-                "Carpet":               make_ferrari_solid("M_NZ_FerrariCarpet",       (0.03, 0.03, 0.032), rough=0.92, metal=0.0, spec=0.1),
-                "Ferrari_Yellow":       m_badge,
-                "_0098_DodgerBlue":     make_ferrari_solid("M_NZ_FerrariBlue",         (0.04, 0.16, 0.55), rough=0.25, metal=0.2, spec=0.6),
-                "NZ_LicensePlate":      m_plate,
-                "NZ_FerrariGauges":     m_gauges,
-                "NZ_CarShadow":         m_cshadow,
-                # Natural open-top road driver (dark chestnut hair, classic sunglasses, matte charcoal leather driving jacket & off-white collar!)
-                "Driver_Jacket":        make_ferrari_solid("M_NZ_DriverJacket",        (0.085, 0.095, 0.115), rough=0.64, metal=0.02, spec=0.28),
-                "Driver_Shirt":         make_ferrari_solid("M_NZ_DriverShirt",         (0.68, 0.66, 0.62), rough=0.82, metal=0.0, spec=0.15),
-                "Driver_Skin":          make_ferrari_solid("M_NZ_DriverSkin",          (0.42, 0.28, 0.21), rough=0.62, metal=0.0, spec=0.28),
-                "Driver_Hair":          make_ferrari_solid("M_NZ_DriverHair",          (0.055, 0.036, 0.024), rough=0.72, metal=0.0, spec=0.22),
-                "Driver_Shades":        make_ferrari_solid("M_NZ_DriverShades",        (0.015, 0.018, 0.022), rough=0.06, metal=0.40, spec=0.88),
-                "Driver_Gloves":        make_ferrari_solid("M_NZ_DriverGloves",        (0.055, 0.050, 0.048), rough=0.62, metal=0.02, spec=0.26),
-            }
-            for fmesh_name in ("SM_Ferrari458_Body", "SM_Ferrari458_Wheel", "SM_NZ_Driver"):
-                obj_fp = os.path.join(veh_dir, f"{fmesh_name}.obj")
-                if not os.path.exists(obj_fp):
-                    continue
-                fsm = import_obj_mesh(
-                    obj_fp,
-                    "/Game/Vehicles/Ferrari458",
-                    fmesh_name,
-                    disable_nanite=True,
-                    gen_collision=False,
-                )
-                if fsm:
-                    for si, smat in enumerate(fsm.get_editor_property("static_materials")):
-                        sn = str(smat.material_slot_name)
-                        matched = f_mats.get(sn)
-                        if not matched:
-                            snl = sn.lower()
-                            for k, v in f_mats.items():
-                                if k.lower() in snl:
-                                    matched = v
-                                    break
-                        if matched:
-                            fsm.set_material(si, matched)
-                    unreal.EditorAssetLibrary.save_loaded_asset(fsm)
-            unreal.log("[NZDrive] Imported 2011 Ferrari 458 Spider (Dark Carbon Backface Paint + Ruby Taillights + Open-Top Touring Driver)!")
-
-            # Import 2nd Real Garage Supercar: 2012 Lamborghini Aventador LP700-4 (112K Body + 26K Wheel with Brembo calipers & cockpit!)
-            if os.path.exists(os.path.join(veh_dir, "SM_Aventador_Body.obj")):
-                def make_aventador_paint():
-                    mat = create_material("/Game/Vehicles/Aventador", "M_NZ_AventadorPaint")
-                    mat.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_CLEAR_COAT)
-                    mat.set_editor_property("two_sided", True)
-                    mel = unreal.MaterialEditingLibrary
-                    mel.delete_all_material_expressions(mat)
-                    pcol = mel.create_material_expression(mat, unreal.MaterialExpressionVectorParameter, -560, -140)
-                    pcol.set_editor_property("parameter_name", "PaintColor")
-                    pcol.set_editor_property("default_value", unreal.LinearColor(0.88, 0.14, 0.012, 1.0))  # Arancio Argos Metallic Orange!
-                    fres = mel.create_material_expression(mat, unreal.MaterialExpressionFresnel, -560, 60)
-                    fres.set_editor_property("exponent", 2.2)
-                    deep = mel.create_material_expression(mat, unreal.MaterialExpressionMultiply, -340, -60)
-                    deep.set_editor_property("const_b", 0.30)
-                    mel.connect_material_expressions(pcol, "", deep, "A")
-                    lerp_p = mel.create_material_expression(mat, unreal.MaterialExpressionLinearInterpolate, -140, -120)
-                    mel.connect_material_expressions(pcol, "", lerp_p, "A")
-                    mel.connect_material_expressions(deep, "", lerp_p, "B")
-                    mel.connect_material_expressions(fres, "", lerp_p, "Alpha")
-                    mel.connect_material_property(lerp_p, "", unreal.MaterialProperty.MP_BASE_COLOR)
-                    for prop, val, y in (
-                        (unreal.MaterialProperty.MP_METALLIC, 0.25, 60),
-                        (unreal.MaterialProperty.MP_ROUGHNESS, 0.12, 130),
-                        (unreal.MaterialProperty.MP_SPECULAR, 0.58, 200),
-                        (unreal.MaterialProperty.MP_CUSTOM_DATA0, 0.96, 270),
-                        (unreal.MaterialProperty.MP_CUSTOM_DATA1, 0.025, 340),
-                    ):
-                        c = mel.create_material_expression(mat, unreal.MaterialExpressionConstant, -180, y)
-                        c.set_editor_property("r", float(val))
-                        mel.connect_material_property(c, "", prop)
-                    save_material_safe(mat)
-                    return mat
-
-                av_paint = make_aventador_paint()
-                av_mats = {
-                    "Mt_Body":              av_paint,
-                    "Mt_MirrorCover":       av_paint,
-                    "Mt_ABS_Black_Mat":     m_grille,
-                    "Mt_Abs_Black_Gloss":   f_mats["Carbon_Fiber"],
-                    "Mt_Interior_Black":    f_mats["Leather"],
-                    "Mt_Metal_Black_Glossy":f_mats["Carbon_Fiber"],
-                    "Mt_Metal_Brushed":     f_mats["metal_gray"],
-                    "Mt_Chrome":            f_mats["metal_chrome"],
-                    "Mt_Mirror":            f_mats["Mirror_Glass"],
-                    "Mt_Glass_Translucent": f_mats["Glass_Gray"],
-                    "Mt_WindScreens":       f_mats["Glass_Gray"],
-                    "Mt_Light_Emissive":    f_mats["Projector_Glass"],
-                    "Mt_TurnLights":        f_mats["Turn_Signal_LED"],
-                    "Mt_Reflector_BL":      f_mats["Taillight_Glass"],
-                    "Mt_Reflector_TL":      f_mats["Taillight_Glass"],
-                    "Mt_Reflector_RL":      f_mats["Taillight_Glass"],
-                    "Mt_BrakeCaliper":      make_ferrari_solid("M_NZ_AventadorCaliper", (0.92, 0.68, 0.02), rough=0.18, metal=0.35, spec=0.8),
-                    "Mt_AlloyWheels":       make_ferrari_solid("M_NZ_AventadorRim", (0.09, 0.095, 0.105), rough=0.18, metal=0.92, spec=0.88),
-                    "Mt_Tyres":             f_mats["Tires"],
-                    "Mt_AventadorAtlas":    f_mats["Interior_dark"],
-                }
-                for amesh_name in ("SM_Aventador_Body", "SM_Aventador_Wheel"):
-                    a_fp = os.path.join(veh_dir, f"{amesh_name}.obj")
-                    if not os.path.exists(a_fp):
-                        continue
-                    asm = import_obj_mesh(a_fp, "/Game/Vehicles/Aventador", amesh_name, disable_nanite=True, gen_collision=False)
-                    if asm:
-                        for si, smat in enumerate(asm.get_editor_property("static_materials")):
-                            sn = str(smat.material_slot_name)
-                            matched = av_mats.get(sn)
-                            if matched:
-                                asm.set_material(si, matched)
-                        unreal.EditorAssetLibrary.save_loaded_asset(asm)
-                unreal.log("[NZDrive] Imported 2012 Lamborghini Aventador LP700-4 Body + Forged Wheels!")
+        # Garage cars: generic data-driven pipeline. scripts/import_vehicle.py turns each car's model + JSON into
+        # data/assets/vehicles_build/<id>/, nz_vehicle_import.py builds the Unreal assets with shared role materials.
+        try:
+            import nz_vehicle_import
+            nz_vehicle_import.import_all()
+        except Exception as ex:
+            unreal.log_warning(f"[NZDrive] Garage vehicle import failed: {ex}")
 
         # Complete 4-Wheeled Everyday NZ Parked Vehicles (SM_NZ_ParkedSedan & SM_NZ_ParkedSUV with PerInstanceRandom multi-color automotive clearcoat!)
         if os.path.exists(os.path.join(veh_dir, "SM_NZ_ParkedSedan.obj")):
@@ -3219,11 +2931,25 @@ def main():
     if phase in ("all", "water"):
         tex_snow_n = import_texture(os.path.join(ASSETS_TEX4K_DIR, "snow_02_4k_nor.jpg"), "/Game/Textures/Terrain4K", is_normal=True)
         build_lake_water_material(tex_snow_n)
+        if os.environ.get("NZ_GEO") == "1":
+            import nz_geography  # geography (v55): flowing river water + far-terrain materials
+            nz_geography.build_river_water_material(import_texture, tex_snow_n)
+            nz_geography.build_far_terrain_material()
         unreal.log("[NZDrive] PHASE WATER SAVED CLEANLY!")
         if phase == "water":
             return
 
     # === ATOMIC PHASE 5: level (ZERO material compiles -> loads full-skirted conifers + beveled roads + saves .umap!) ===
+    # world streaming: the level phase runs hook by hook (nz_assembly.py; NZ_STREAMING.md sections 11-12).
+    # Each '# @nz-hook <name> <kinds> <owner>' line below starts a hook; scratch builds run only the kinds asked for.
+    import sys as _sys0
+    if os.path.dirname(os.path.abspath(__file__)) not in _sys0.path:
+        _sys0.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import nz_assembly
+    if nz_assembly.runner_active():
+        nz_assembly.run_level(globals(), manifest=manifest, phase=phase, aaa_tex_dir=aaa_tex_dir, aaa_mesh_dir=aaa_mesh_dir)
+        return
+    # @nz-hook assets global streaming
     mat_asphalt = unreal.EditorAssetLibrary.load_asset("/Game/Materials/M_NZ_Asphalt")
     mat_landscape = unreal.EditorAssetLibrary.load_asset("/Game/Materials/M_NZ_Landscape")
     mat_water = unreal.EditorAssetLibrary.load_asset("/Game/Materials/M_NZ_AlpineWater")
@@ -3272,11 +2998,22 @@ def main():
         + import_foliage_gltf("namaqualand_boulder_02")
     )
 
+    # @nz-hook level global streaming
     # 3. Create brand-new blank level and save cleanly to /Game/Maps/Queenstown_CrownRange!
     actor_sys = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
-    level_path = "/Game/Maps/Queenstown_CrownRange"
-    unreal.EditorLoadingAndSavingUtils.new_blank_map(False)
+    level_path = os.environ.get("NZ_LEVEL_PATH", "/Game/Maps/Queenstown_CrownRange")
+    # world streaming: World Partition level, grids and HLOD layers (nz_streaming.py, NZ_STREAMING.md)
+    import sys as _sys
+    if os.path.dirname(os.path.abspath(__file__)) not in _sys.path:
+        _sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import nz_streaming as _nzs
+    _nz_wp = _nzs.world_partition_enabled()
+    if _nz_wp:
+        _nzs.new_world(level_path)
+    else:
+        unreal.EditorLoadingAndSavingUtils.new_blank_map(False)
 
+    # @nz-hook lighting global streaming
     # 4. Forza Horizon Crisp Golden-Alpine Cross-Lighting (yaw=-145, pitch=-24 -> strong diagonal car/pole/fence shadows in ALL 9 shots!)
     # NOTE: UE5 Python Rotator is (roll, pitch, yaw) -> ALWAYS use explicit keywords!
     sun = actor_sys.spawn_actor_from_class(unreal.DirectionalLight, unreal.Vector(0, 0, 50000), unreal.Rotator(roll=0.0, pitch=-24.0, yaw=-145.0))
@@ -3396,6 +3133,7 @@ def main():
         pass
     ppv.set_editor_property("settings", pps)
 
+    # @nz-hook terrain terrain geography
     # 5. Import Exact 1:1 2017x2017 Queenstown-Remarkables Landscape!
     heightmap_full = os.path.join(NZDATA_DIR, manifest["heightmap_file"])
     world_ctx = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world()
@@ -3405,37 +3143,55 @@ def main():
         manifest["landscape_scale_y"],
         manifest["landscape_scale_z"],
     )
-    land = unreal.NZLandscapeBuilder.import_heightmap16_bit(
-        world_ctx, heightmap_full, ls_loc, ls_scale, mat_landscape
-    )
+    _geo = os.environ.get("NZ_GEO") == "1"  # geography (v55) hooks run only when NZ_GEO=1 (geography/integration runs)
+    if _geo:
+        import nz_geography  # LiDAR terrain, real water bodies, far-terrain proxy (places pre-built assets only)
+        land = nz_geography.import_landscape(world_ctx, manifest, mat_landscape)
+    else:
+        import nz_assembly as _asm  # world streaming: scratch levels import only the area under test (NZ_STREAMING.md section 11)
+        if _asm.scratch_name():
+            land = _asm.import_landscape_scratch(world_ctx, manifest, mat_landscape)
+        else:
+            land = unreal.NZLandscapeBuilder.import_heightmap16_bit(world_ctx, heightmap_full, ls_loc, ls_scale, mat_landscape)
     if land:
         org, ext = land.get_actor_bounds(False)
         unreal.log(f"[NZDrive] VERIFIED 1:1 LANDSCAPE SCALE={land.get_actor_scale3d()} EXT={ext}")
+    # @nz-hook water water geography
+    mat_river = (unreal.EditorAssetLibrary.load_asset("/Game/Geography/Water/M_NZ_RiverWater") if _geo else None) or mat_water
+    if not _geo or nz_geography.place_water(import_obj_mesh, mat_water, mat_river) == 0:
+        lake = actor_sys.spawn_actor_from_class(
+            unreal.StaticMeshActor,
+            unreal.Vector(-520000.0, 380000.0, manifest["lake_wakatipu_z_cm"]),
+        )
+        lake.set_actor_label("Lake_Wakatipu_Water")
+        lake.set_actor_scale3d(unreal.Vector(8400.0, 4400.0, 1.0))
+        lake.static_mesh_component.set_static_mesh(plane_mesh)
+        lake.static_mesh_component.set_material(0, mat_water)
+        lake.static_mesh_component.set_cast_shadow(False)
+        lake.static_mesh_component.set_collision_profile_name("NoCollision")
+        lake.static_mesh_component.set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION)
 
-    lake = actor_sys.spawn_actor_from_class(
-        unreal.StaticMeshActor,
-        unreal.Vector(-520000.0, 380000.0, manifest["lake_wakatipu_z_cm"]),
-    )
-    lake.set_actor_label("Lake_Wakatipu_Water")
-    lake.set_actor_scale3d(unreal.Vector(8400.0, 4400.0, 1.0))
-    lake.static_mesh_component.set_static_mesh(plane_mesh)
-    lake.static_mesh_component.set_material(0, mat_water)
-    lake.static_mesh_component.set_cast_shadow(False)
-    lake.static_mesh_component.set_collision_profile_name("NoCollision")
-    lake.static_mesh_component.set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION)
+        lake_hayes = actor_sys.spawn_actor_from_class(
+            unreal.StaticMeshActor,
+            unreal.Vector(305000.0, -110000.0, manifest.get("lake_hayes_z_cm", 33000.0)),
+        )
+        lake_hayes.set_actor_label("Lake_Hayes_Water")
+        lake_hayes.set_actor_scale3d(unreal.Vector(2200.0, 3600.0, 1.0))
+        lake_hayes.static_mesh_component.set_static_mesh(plane_mesh)
+        lake_hayes.static_mesh_component.set_material(0, mat_water)
+        lake_hayes.static_mesh_component.set_cast_shadow(False)
+        lake_hayes.static_mesh_component.set_collision_profile_name("NoCollision")
+        lake_hayes.static_mesh_component.set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION)
 
-    lake_hayes = actor_sys.spawn_actor_from_class(
-        unreal.StaticMeshActor,
-        unreal.Vector(305000.0, -110000.0, manifest.get("lake_hayes_z_cm", 33000.0)),
-    )
-    lake_hayes.set_actor_label("Lake_Hayes_Water")
-    lake_hayes.set_actor_scale3d(unreal.Vector(2200.0, 3600.0, 1.0))
-    lake_hayes.static_mesh_component.set_static_mesh(plane_mesh)
-    lake_hayes.static_mesh_component.set_material(0, mat_water)
-    lake_hayes.static_mesh_component.set_cast_shadow(False)
-    lake_hayes.static_mesh_component.set_collision_profile_name("NoCollision")
-    lake_hayes.static_mesh_component.set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION)
 
+    # @nz-hook far_terrain far geography
+    if _geo:
+        nz_geography.place_far_terrain(import_obj_mesh, mat_water)
+    # @nz-hook cliffs terrain geography
+    if _geo:
+        nz_geography.place_cliffs(import_obj_mesh, import_texture)
+
+    # @nz-hook road_assets global roads
     # 7. Spawn ALL Civil-Engineered Continuous NZ Highways, Closed Roundabouts, Real Bridges, Coplanar Aprons & Real-World 1:1 Signage!
     eng_path = os.path.join(NZDATA_DIR, "roads_engineered.json")
     road_cls = unreal.load_class(None, "/Script/NZDrive.NZRoadSplineActor")
@@ -3455,6 +3211,7 @@ def main():
     mi_rb_ring = unreal.EditorAssetLibrary.load_asset("/Game/Materials/MI_NZ_Roundabout_Ring") or mat_asphalt
     mi_junc_clean = unreal.EditorAssetLibrary.load_asset("/Game/Materials/MI_NZ_Junction_Clean") or mat_asphalt
 
+    # @nz-hook roads road roads
     road_excl_pts = []
     if road_cls and os.path.exists(eng_path):
         with open(eng_path, "r") as f:
@@ -3471,6 +3228,15 @@ def main():
             if len(pts) < 2:
                 continue
             hw = float(r.get("width_cm", 760.0)) * 0.5
+            try:  # roads: clearance uses the real seal half-width (nz_road_xsection)
+                import sys as _sys
+                _here = os.path.dirname(os.path.abspath(__file__))
+                if _here not in _sys.path:
+                    _sys.path.insert(0, _here)
+                import nz_road_xsection as _xs
+                hw = max(hw, float(_xs.cross_section(r)["seal_half_m"]) * 100.0)
+            except Exception:
+                pass
             n_p = len(pts)
             sc = n_p if r.get("closed_loop") else (n_p - 1)
             for k in range(sc):
@@ -3497,6 +3263,22 @@ def main():
             road_excl_pts.append(unreal.Vector(ap["x"], ap["y"], ap["z"]))
 
         unreal.NZRoadSplineActor.set_global_road_clearance_data(global_road_pts, global_road_hw, junc_centers)
+
+        # v55 roads: one surface material + cross-sections (nz_roads.py)
+        import sys as _sys
+        _here = os.path.dirname(os.path.abspath(__file__))
+        if _here not in _sys.path:
+            _sys.path.insert(0, _here)
+        import nz_roads
+        roads55 = nz_roads.load_assets()
+        if roads55.get("ok"):
+            nz_roads.register_grass_corridor(roads)
+        # road network tiles (build_road_network.py stages): one merged surface; spline decks inside are suppressed
+        net_boxes = nz_roads.roadnet_suppress_boxes()
+        _, net_markings = nz_roads.spawn_roadnet(actor_sys)
+        road_excl_pts.extend(nz_roads.network_exclusion_points())
+        if net_boxes:
+            aprons = [ap for ap in aprons if not any(b[0] <= ap["x"] <= b[2] and b[1] <= ap["y"] <= b[3] for b in net_boxes)]
 
         spawned_roads = 0
         spawned_bridges = 0
@@ -3535,6 +3317,9 @@ def main():
             road_actor.set_editor_property("MarkerPostMesh", marker_mesh)
             road_actor.set_editor_property("ChevronSignMesh", chevron_mesh)
             road_actor.set_editor_property("RuralFenceMesh", fence_mesh)
+            nz_roads.configure_road_actor(road_actor, r, roads55)
+            import nz_civil
+            nz_civil.override_road_actor(road_actor, r)
             road_actor.build_road_from_points(pts)
             spawned_roads += 1
             if r.get("bridge"):
@@ -3543,6 +3328,9 @@ def main():
                 spawned_rbs += 1
 
         # Spawn ALL seamless coplanar dark-asphalt Junction Aprons as ONE GPU-Instanced HISM (aligned at +15.8cm coplanar with ground roads!)
+        if roads55.get("ok") and roads55.get("apron"):
+            apron_mesh = roads55["apron"]
+            mi_junc_clean = roads55["surface"]
         if apron_mesh and aprons:
             apron_xforms = [
                 unreal.Transform(
@@ -3567,7 +3355,7 @@ def main():
             unreal.NZLandscapeBuilder.spawn_props_hism(world_ctx, island_mesh, -1, None, "NZ_RoundaboutIslands_HISM", isl_xforms, 180000.0, True, True)
 
         # Spawn ALL Waka Kotahi NZTA MOTSAM pavement markings via 5 GPU-Instanced HISMs (flush +19.2cm on +16cm road surface!)
-        markings = eng.get("pavement_markings", [])
+        markings = eng.get("pavement_markings", []) + net_markings
         marking_meshes = {
             "GIVE_WAY_BAR": unreal.EditorAssetLibrary.load_asset("/Game/Meshes/SM_NZMarking_GiveWay"),
             "STOP_BAR":     unreal.EditorAssetLibrary.load_asset("/Game/Meshes/SM_NZMarking_Stop"),
@@ -3593,9 +3381,15 @@ def main():
 
         unreal.log(f"[NZDrive] Spawned {spawned_roads} civil-engineered NZ highways ({spawned_rbs} roundabouts, {spawned_bridges} bridges, {len(aprons)} HISM aprons, {len(islands)} HISM islands, {spawned_marks} HISM markings)!")
 
+    # @nz-hook civil prop,structure civil
     # 7b. Spawn ALL Real-World OpenStreetMap Waka Kotahi NZ Road Signs via GPU-Instanced HISM (cuts ~1,200 CPU Actors -> +6 FPS!)
     signs_path = os.path.join(NZDATA_DIR, "signs_ue5.json")
-    if os.path.exists(signs_path):
+    import sys as _sys
+    if os.path.dirname(os.path.abspath(__file__)) not in _sys.path:
+        _sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import nz_civil
+    civil_done = nz_civil.spawn_all(world_ctx)   # v55 civil: replaces 7b signs and 7b2 lamps/chevron boards
+    if os.path.exists(signs_path) and not civil_done:
         with open(signs_path, "r") as f:
             signs = json.load(f)
         sign_assets = {
@@ -3633,7 +3427,7 @@ def main():
     # 7b2. Spawn GPU-Instanced OFFICIAL REAL-WORLD QLDC GIS Streetlamps & Clean Directional Roundabout Chevron Boards!
     sm_lamp = unreal.EditorAssetLibrary.load_asset("/Game/Meshes/SM_NZ_StreetLamp")
     sm_chev = unreal.EditorAssetLibrary.load_asset("/Game/Meshes/SM_NZ_ChevronBoard")
-    if sm_lamp or sm_chev:
+    if (sm_lamp or sm_chev) and not civil_done:
         with open(eng_path, "r") as f:
             eng_furn = json.load(f)
         lamp_xforms = []
@@ -3677,6 +3471,7 @@ def main():
             unreal.NZLandscapeBuilder.spawn_urban_buildings_hism(world_ctx, sm_chev, "NZ_Roundabout_ChevronBoards", chev_xforms, 85000.0)
         unreal.log(f"[NZDrive] Spawned {len(lamp_xforms)} OFFICIAL QLDC real-world GPS streetlamps & {len(chev_xforms)} Waka Kotahi roundabout chevron boards!")
 
+    # @nz-hook buildings building buildings
     # 7c. Spawn GPU-Instanced REAL AAA Fab Southern NZ Buildings STRICTLY at real-world OSM building footprints in the 7 populated towns!
     def find_first_sm(folder_path):
         if not unreal.EditorAssetLibrary.does_directory_exist(folder_path):
@@ -3700,6 +3495,21 @@ def main():
         for old_b in unreal.EditorAssetLibrary.list_assets("/Game/Buildings", recursive=True):
             unreal.EditorAssetLibrary.delete_asset(old_b)
     hism_manifest = os.path.join(NZDATA_DIR, "urban_buildings_hism.json")
+    # v55: real buildings on every real footprint (nz_buildings.py) replace the Fab/prefab placements and their lot dressing.
+    # Only in the buildings agent's own cycle (NZ_BLD=1) until integration is enabled; otherwise a no-op.
+    if os.environ.get("NZ_BLD") == "1":
+      try:
+          import sys as _sys
+          _here = os.path.dirname(os.path.abspath(__file__))
+          if _here not in _sys.path:
+              _sys.path.insert(0, _here)
+          import nz_buildings
+          _nzb_pts = nz_buildings.spawn(world_ctx)
+          if _nzb_pts:
+              road_excl_pts.extend(_nzb_pts)
+              hism_manifest = os.path.join(NZDATA_DIR, "__retired_urban_buildings_hism.json")
+      except Exception as _ex:
+          unreal.log_warning(f"[NZBuildings] spawn failed: {_ex}")
     if os.path.exists(hism_manifest):
         with open(hism_manifest, "r") as f:
             hdata = json.load(f)
@@ -3788,6 +3598,27 @@ def main():
             road_excl_pts.append(unreal.Vector(bx, by, bz))
         unreal.log(f"[NZDrive] Spawned {total_arch:,} Nanite Fab Southern NZ buildings on real-world OSM footprints!")
 
+    # @nz-hook landmarks building landmarks
+    # landmarks agent: individually modelled landmark buildings (nz_landmarks.py). Places imported assets only;
+    # a no-op unless NZ_LANDMARKS=1 until the hook is accepted for integration.
+    if os.environ.get("NZ_LANDMARKS", "0") == "1":
+        try:
+            import nz_landmarks
+            nz_landmarks.spawn(world_ctx)
+        except Exception as _lm_ex:
+            unreal.log_warning(f"[NZLandmarks] spawn failed: {_lm_ex}")
+
+    # @nz-hook lots prop,structure lots
+    # lots agent: fences, walls, driveways, letterboxes, bins, parked cars (nz_lots.py). Places existing assets only;
+    # a no-op unless NZ_LOTS=1 until the hook is accepted for integration.
+    if os.environ.get("NZ_LOTS", "0") == "1":
+        try:
+            import nz_lots
+            nz_lots.spawn(world_ctx)
+        except Exception as _lots_ex:
+            unreal.log_warning(f"[NZLots] spawn failed: {_lots_ex}")
+
+    # @nz-hook veg_setup global vegetation
     # 8. Populate Map-Wide Alpine Meadows, Roadside Grass, Otago Schist Boulders & REAL Quixel Megaplants Flora!
     spawns = manifest["spawn_points"]
     hero_sp = spawns[0]
@@ -3801,7 +3632,9 @@ def main():
     ):
         focus_centers.append(unreal.Vector(ux, uy, uz))
 
-    placed = unreal.NZLandscapeBuilder.populate_alpine_biome(
+    # @nz-hook biome vegetation vegetation
+    # vegetation agent: with NZ_VEG=1 the real-data vegetation (hook nzveg) replaces this scatter
+    placed = 0 if os.environ.get("NZ_VEG", "0") == "1" else unreal.NZLandscapeBuilder.populate_alpine_biome(
         world_ctx,
         focus_centers,
         road_excl_pts,
@@ -3813,6 +3646,7 @@ def main():
     )
     unreal.log(f"[NZDrive] Scattered {placed} pivot-centered Nanite photogrammetry HISM biome instances!")
 
+    # @nz-hook megaplants vegetation vegetation
     # 8b. Scatter ALL 7 Authentic Southern New Zealand Quixel Megaplants via UE5.9 UInstancedSkinnedMeshComponent!
     def load_mp(paths):
         out = []
@@ -3852,7 +3686,7 @@ def main():
         "/Game/Megaplant_Library/Shrub_Heather/Shrub_Heather_01/Shrub_Heather_01_A",
         "/Game/Megaplant_Library/Shrub_Heather/Shrub_Heather_01/Shrub_Heather_01_B",
     ])
-    if mp_conifers or mp_poplars or mp_deciduous or mp_understory:
+    if os.environ.get("NZ_VEG", "0") != "1" and (mp_conifers or mp_poplars or mp_deciduous or mp_understory):
         mp_placed = unreal.NZLandscapeBuilder.populate_megaplants_biome(
             world_ctx,
             focus_centers,
@@ -3868,6 +3702,13 @@ def main():
             f"(Conifers={len(mp_conifers)}, Poplars={len(mp_poplars)}, Deciduous={len(mp_deciduous)}, Understory={len(mp_understory)})!"
         )
 
+    # @nz-hook nzveg vegetation vegetation
+    # real-data trees, shrubs, hedges and ground material (nz_vegetation.py); a no-op unless NZ_VEG=1
+    if os.environ.get("NZ_VEG", "0") == "1":
+        import nz_vegetation
+        nz_vegetation.spawn_all(world_ctx)
+
+    # @nz-hook player_start global streaming
     # 9. Spawn PlayerStart on Frankton Rd Lakeside facing Lake Wakatipu & The Remarkables!
     loc = hero_sp["location_cm"]
     ps = actor_sys.spawn_actor_from_class(
@@ -3877,12 +3718,17 @@ def main():
     )
     ps.set_actor_label(f"PlayerStart_{hero_sp['name']}")
 
+    # @nz-hook finalize global streaming
     try:
         unreal.NZLandscapeBuilder.bake_reflection_captures(world_ctx)
     except Exception as ex:
         unreal.log_warning(f"[NZDrive] BakeReflectionCaptures skipped: {ex}")
 
-    saved = unreal.EditorLoadingAndSavingUtils.save_map(world_ctx, level_path)
+    if _nz_wp:  # world streaming: legacy actors onto the grids, contract check, save level + actor packages
+        _nzs.finalize_world()
+        saved = _nzs.save_world()
+    else:
+        saved = unreal.EditorLoadingAndSavingUtils.save_map(world_ctx, level_path)
     unreal.log(f"[NZDrive] SAVED COMPLETE 4K PHOTOGRAMMETRY HIGH-FPS LEVEL {level_path}.umap (ok={saved})!")
 
 

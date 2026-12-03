@@ -1,0 +1,58 @@
+{
+  "doc": "Hooks (sections of the level phase in setup_nz_world.py, marked '# @nz-hook <name> <kinds> <owner>') that the INTEGRATION run executes. Controlled by the world-streaming agent and the coordinator; agents test new or changed hooks on scratch levels (NZ_SCRATCH) and ask for them to be listed here. Hooks of kind 'global' always run. See NZ_STREAMING.md section 12.",
+  "runner_for_integration": true,
+  "require_integration_flag": true,
+  "integration": [
+    "assets",
+    "level",
+    "lighting",
+    "terrain",
+    "water",
+    "far_terrain",
+    "cliffs",
+    "road_assets",
+    "roads",
+    "civil",
+    "buildings",
+    "veg_setup",
+    "biome",
+    "megaplants",
+    "player_start",
+    "finalize"
+  ],
+  "data_files_doc": "Per hook: the data products (repo-relative paths) it reads. Before a build, every product of every hook that will run must carry the manifest's frame_version (top-level \"frame_version\" in JSON objects, or a sidecar <file>.frame.json / <dir>/FRAME.json with {\"frame_version\": N}); unstamped = frame 1 (v54). A mismatch stops the build and names the file. Hook owners keep their list complete.",
+  "data_files": {
+    "terrain": [
+      "ue5/NZDrive/Content/NZData/map_manifest.json"
+    ],
+    "water": [
+      "data/work/geography/water_meshes",
+      "ue5/NZDrive/Content/NZData/water_surface_4m.json"
+    ],
+    "far_terrain": [
+      "data/work/geography/far_meshes"
+    ],
+    "cliffs": [
+      "data/work/geography/cliff_meshes"
+    ],
+    "roads": [
+      "ue5/NZDrive/Content/NZData/roads_engineered.json",
+      "ue5/NZDrive/Content/NZData/roadnet_stages.json",
+      "ue5/NZDrive/Content/NZData/road_edges.json"
+    ],
+    "civil": [
+      "ue5/NZDrive/Content/NZData/civil_signs.json",
+      "ue5/NZDrive/Content/NZData/civil_roadside.json",
+      "ue5/NZDrive/Content/NZData/civil_bridges.json",
+      "ue5/NZDrive/Content/NZData/qldc_streetlights.json"
+    ],
+    "buildings": [
+      "ue5/NZDrive/Content/NZData/buildings_tiles.json",
+      "ue5/NZDrive/Content/NZData/urban_buildings_hism.json"
+    ],
+    "lots": [],
+    "biome": [],
+    "megaplants": [],
+    "nzveg": []
+  }
+}

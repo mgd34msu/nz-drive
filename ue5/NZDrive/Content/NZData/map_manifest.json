@@ -17,7 +17,7 @@
   "lake_hayes_z_cm": 33000.0,
   "spawn_points": [
     {
-      "name": "Frankton Rd — Lake Wakatipu & The Remarkables",
+      "name": "Frankton Rd \u2014 Lake Wakatipu & The Remarkables",
       "description": "Iconic lakeside highway sweeping straight toward Lake Wakatipu & The Remarkables",
       "location_cm": [
         -510468.0,
@@ -27,7 +27,7 @@
       "yaw_deg": -3.9
     },
     {
-      "name": "Crown Range Valley — Remarkables Vista",
+      "name": "Crown Range Valley \u2014 Remarkables Vista",
       "description": "High alpine valley highway looking straight at the 2,039m Remarkables wall",
       "location_cm": [
         656442.0,
@@ -37,7 +37,7 @@
       "yaw_deg": 110.7
     },
     {
-      "name": "McDonnell Rd — Arrowtown to Remarkables",
+      "name": "McDonnell Rd \u2014 Arrowtown to Remarkables",
       "description": "Sweeping Arrowtown-Lake Hayes alpine road facing straight at The Remarkables",
       "location_cm": [
         605693.0,
@@ -92247,5 +92247,425 @@
       "yaw_deg": 341.9361,
       "species": 1
     }
-  ]
+  ],
+  "terrain_base": {
+    "file": "Queenstown_TerrainBase_2m.png",
+    "width": 9399,
+    "height": 6097,
+    "landscape_scale_x": 201.04119174292404,
+    "landscape_scale_y": 200.87177952755906,
+    "landscape_scale_z": 361.3336385137713,
+    "landscape_origin_z_cm": 117500.0,
+    "components": [
+      37,
+      24
+    ],
+    "section_quads": 127,
+    "subsections": 2,
+    "extent_cm": [
+      -944692.56,
+      -612257.184,
+      944692.56,
+      612257.184
+    ],
+    "georef": "vertex (i,j) at X_cm = -HX + i*landscape_scale_x, Y_cm = -HY + j*landscape_scale_y (same extent and projection as the 2017 heightmap); Z_cm = landscape_origin_z_cm + (u16 - 32768) * landscape_scale_z / 128",
+    "roads_carved": false,
+    "water_beds_lowered": true,
+    "cliff_sink_applied": true,
+    "z_min_m": 254.33901977539062,
+    "z_max_m": 2034.544921875,
+    "lidar_coverage_pct": 94.15,
+    "despiked_vertices": 736,
+    "seam": {
+      "lidar_minus_far_on_overlap_m": {
+        "mean": -0.023052146658301353,
+        "rms": 4.560955047607422,
+        "p95_abs": 0.8284942507743835
+      }
+    },
+    "summits_raised_in_lidar_holes": [
+      {
+        "name": "Mount Dewar",
+        "dem_m": 1299.62,
+        "official_m": 1310.0,
+        "raised_m": 10.38
+      }
+    ],
+    "sources": [
+      "LINZ LiDAR 1m DEM Queenstown 2021 / Queenstown 2016 / Otago 2016 (CC BY 4.0)",
+      "LINZ NZ LiDAR 1m DEM mosaic, 8 m overview (CC BY 4.0)",
+      "LINZ/Geographx NZ contour-interpolated 8m DEM (CC BY 4.0), LiDAR holes only"
+    ],
+    "built": "2026-12-02 22:46:55"
+  },
+  "streaming": {
+    "version": 1,
+    "doc": "ue5/NZDrive/Content/Python/NZ_STREAMING.md (contract), helper ue5/NZDrive/Content/Python/nz_streaming.py",
+    "units": "centimetres, UE world space (same frame as roads_engineered.json and terrain_base)",
+    "map_extent_cm": [
+      -944692.56,
+      -612257.184,
+      944692.56,
+      612257.184
+    ],
+    "runtime_hash": "WorldPartitionRuntimeSpatialHash (aligned grid levels, small actors placed by bounds centre)",
+    "cell_index": "ix = floor((x_cm - origin_cm[0]) / cell_cm), iy = floor((y_cm - origin_cm[1]) / cell_cm)",
+    "cell_key": "{grid}_x{ix}_y{iy}  e.g. Main_x-3_y12 (signed integers, no padding)",
+    "grids": {
+      "Main": {
+        "origin_cm": [
+          0.0,
+          0.0
+        ],
+        "cell_cm": 20000,
+        "loading_range_cm": 60000,
+        "block_on_slow_streaming": false,
+        "ix_range": [
+          -48,
+          47
+        ],
+        "iy_range": [
+          -31,
+          30
+        ],
+        "max_actor_extent_cm": 20000,
+        "use": "everything that is not terrain, water or global: roads, kerbs, footpaths, bridges, structures, signs, barriers, fences, poles, buildings, lots, props, parked cars, trees, shrubs, rocks, scattered grass"
+      },
+      "Terrain": {
+        "origin_cm": [
+          -944692.56,
+          -612257.184
+        ],
+        "cell_cm": 204250,
+        "loading_range_cm": 300000,
+        "block_on_slow_streaming": true,
+        "ix_range": [
+          0,
+          9
+        ],
+        "iy_range": [
+          0,
+          5
+        ],
+        "max_actor_extent_cm": 204250,
+        "use": "landscape streaming proxies (2x2 components of 254 quads, 1021 m), near water meshes split on this grid"
+      }
+    },
+    "always_loaded": "kinds 'global' (sky, sun, fog, post process, reflection captures, player start, game-mode helpers) and 'far' (far-terrain proxy tiles, far lake surface) only",
+    "hlod_layers": {
+      "terrain": "/Game/Streaming/HLOD/HL_NZ_Terrain (landscape HLOD builder, always loaded)",
+      "water": "/Game/Streaming/HLOD/HL_NZ_Water (Instancing, always loaded)",
+      "built": "/Game/Streaming/HLOD/HL_NZ_Built (Instancing of the Nanite meshes, 1.6 km HLOD cells, 8 km range)",
+      "vegetation": "/Game/Streaming/HLOD/HL_NZ_Vegetation (Instancing, 1.6 km HLOD cells, 6 km range)",
+      "far": "reserved: /Game/Streaming/HLOD/HL_NZ_Far (merged skyline layer, not built yet)",
+      "none": "props, signs, grass, small furniture: no stand-in beyond the Main loading range"
+    },
+    "test_areas": {
+      "qt_centre": {
+        "bounds_cm": [
+          -922000.0,
+          378000.0,
+          -822000.0,
+          478000.0
+        ],
+        "description": "Queenstown town centre: Shotover, Beach, Camp, Stanley, Rees Streets, Marine Parade",
+        "cameras": [
+          {
+            "teleport": [
+              -871614,
+              427740,
+              31419,
+              -135.1
+            ],
+            "road": "Camp Street"
+          },
+          {
+            "teleport": [
+              -886608,
+              430178,
+              31553,
+              135.0
+            ],
+            "road": "Shotover Street"
+          },
+          {
+            "teleport": [
+              -860933,
+              438456,
+              31607,
+              45.5
+            ],
+            "road": "Camp Street"
+          }
+        ]
+      },
+      "qt_hill": {
+        "bounds_cm": [
+          -872000.0,
+          390000.0,
+          -772000.0,
+          490000.0
+        ],
+        "description": "Queenstown Hill: Hallenstein, Dublin, Melbourne Streets",
+        "cameras": [
+          {
+            "teleport": [
+              -818709,
+              436730,
+              35592,
+              45.6
+            ],
+            "road": "Hallenstein Street"
+          },
+          {
+            "teleport": [
+              -833750,
+              436019,
+              34374,
+              -134.6
+            ],
+            "road": "Melbourne Street"
+          },
+          {
+            "teleport": [
+              -817757,
+              451849,
+              34356,
+              42.4
+            ],
+            "road": "Melbourne Street"
+          }
+        ]
+      },
+      "frankton_roundabout": {
+        "bounds_cm": [
+          -368500.0,
+          202700.0,
+          -268500.0,
+          302700.0
+        ],
+        "description": "Frankton roundabout (SH6 / SH6A / Kawarau Road)",
+        "cameras": [
+          {
+            "teleport": [
+              -319420,
+              252005,
+              35498,
+              -53.2
+            ],
+            "road": "Frankton Roundabout"
+          },
+          {
+            "teleport": [
+              -314556,
+              266244,
+              34966,
+              72.4
+            ],
+            "road": "Kawarau Road"
+          },
+          {
+            "teleport": [
+              -304333,
+              248995,
+              35513,
+              -26.9
+            ],
+            "road": "Frankton Ladies Mile Highway"
+          }
+        ]
+      },
+      "kawarau_bridge": {
+        "bounds_cm": [
+          -352300.0,
+          350900.0,
+          -252300.0,
+          450900.0
+        ],
+        "description": "Kawarau Falls bridge (SH6) and approaches",
+        "cameras": [
+          {
+            "teleport": [
+              -304231,
+              400845,
+              31856,
+              94.7
+            ],
+            "road": "Kawarau Falls Bridge"
+          },
+          {
+            "teleport": [
+              -300087,
+              386328,
+              32133,
+              103.9
+            ],
+            "road": "Kawarau Road"
+          },
+          {
+            "teleport": [
+              -299051,
+              371046,
+              32948,
+              90.1
+            ],
+            "road": "Kawarau Road"
+          }
+        ]
+      },
+      "arrowtown": {
+        "bounds_cm": [
+          449700.0,
+          -648000.0,
+          549700.0,
+          -548000.0
+        ],
+        "description": "Arrowtown, Buckingham Street",
+        "cameras": [
+          {
+            "teleport": [
+              499589,
+              -598081,
+              40604,
+              20.3
+            ],
+            "road": "Buckingham Street"
+          },
+          {
+            "teleport": [
+              512311,
+              -590065,
+              40461,
+              62.6
+            ],
+            "road": "Bedford Street"
+          },
+          {
+            "teleport": [
+              490560,
+              -585968,
+              41306,
+              -71.3
+            ],
+            "road": "Merioneth Street"
+          }
+        ]
+      },
+      "rural_speargrass": {
+        "bounds_cm": [
+          61503.0,
+          -390295.0,
+          161503.0,
+          -290295.0
+        ],
+        "description": "Speargrass Flat Road rural stretch",
+        "cameras": [
+          {
+            "teleport": [
+              111503,
+              -340295,
+              37923,
+              6.0
+            ],
+            "road": "Speargrass Flat Road"
+          },
+          {
+            "teleport": [
+              126726,
+              -339369,
+              37499,
+              -7.9
+            ],
+            "road": "Speargrass Flat Road"
+          },
+          {
+            "teleport": [
+              96291,
+              -341844,
+              37921,
+              3.5
+            ],
+            "road": "Speargrass Flat Road"
+          }
+        ]
+      },
+      "crown_zigzag": {
+        "bounds_cm": [
+          649495.0,
+          -222387.0,
+          749495.0,
+          -122387.0
+        ],
+        "description": "Crown Range Road zigzag",
+        "cameras": [
+          {
+            "teleport": [
+              699495,
+              -172387,
+              49509,
+              108.7
+            ],
+            "road": "Crown Range Road"
+          },
+          {
+            "teleport": [
+              685214,
+              -167740,
+              44158,
+              127.5
+            ],
+            "road": "Crown Range Road"
+          },
+          {
+            "teleport": [
+              705659,
+              -186199,
+              50611,
+              99.4
+            ],
+            "road": "Crown Range Road"
+          }
+        ]
+      },
+      "arthurs_point": {
+        "bounds_cm": [
+          -838000.0,
+          -102500.0,
+          -738000.0,
+          -2500.0
+        ],
+        "description": "Arthurs Point, Edith Cavell bridge over the Shotover",
+        "cameras": [
+          {
+            "teleport": [
+              -788174,
+              -52361,
+              36300,
+              -41.4
+            ],
+            "road": "Arthurs Point Road"
+          },
+          {
+            "teleport": [
+              -773957,
+              -57763,
+              38783,
+              -51.5
+            ],
+            "road": "Arthurs Point Road"
+          },
+          {
+            "teleport": [
+              -771801,
+              -72645,
+              39955,
+              -56.4
+            ],
+            "road": "Arthurs Point Road"
+          }
+        ]
+      }
+    },
+    "test_areas_doc": "1 x 1 km scratch areas (NZ_AREA=<name>); cameras: [x, y, z, yaw] on real roads; see NZ_STREAMING.md section 11"
+  }
 }

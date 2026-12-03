@@ -23,3 +23,14 @@ __pycache__/
 # Verification screenshots & logs
 screenshots/
 *.log
+
+# Large generated data products (over 5 MB each; rebuilt by the scripts under
+# scripts/vegetation, scripts/lots, scripts/nzbld and generate_nz_civil_assets.py)
+ue5/*/Content/NZData/Vegetation/*.bin
+ue5/*/Content/NZData/Vegetation/*.png
+ue5/*/Content/NZData/lots_planting.geojson
+ue5/*/Content/NZData/lots/lots_fences.json
+ue5/*/Content/NZData/civil_roadside.json
+ue5/*/Content/NZData/building_access.json
+ue5/*/Content/NZData/lot_grading.json
+ue5/*/Content/NZData/*_bak

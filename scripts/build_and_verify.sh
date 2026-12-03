@@ -9,7 +9,7 @@ INCLUDE_PLAYABLE="${4:-1}"
 UE=/home/buzzkill/UnrealEngine-5.9
 PROJ=/home/buzzkill/Projects/nz-drive/ue5/NZDrive/NZDrive.uproject
 SCRIPT=/home/buzzkill/Projects/nz-drive/ue5/NZDrive/Content/Python/setup_nz_world.py
-SHOTS=/home/buzzkill/Projects/nz-drive/screenshots
+SHOTS=/home/buzzkill/Projects/nz-drive/screenshots/versions/$VER   # version capture sets live in screenshots/versions/vNN/ (screenshots/README.md)
 VENV_PY=/home/buzzkill/Projects/nz-drive/.venv/bin/python3
 BATCH_DIR="/tmp/nz_${VER}_batches"
 mkdir -p "$SHOTS" "$BATCH_DIR"
@@ -24,9 +24,27 @@ fi
 echo "=== [1] Compiling NZDrive C++ ($VER) ==="
 "$UE/Engine/Build/BatchFiles/Linux/Build.sh" NZDriveEditor Linux Development -Project="$PROJ" -WaitMutex -FromMsBuild | tail -n 15
 
+# World streaming (World Partition): NZ_WORLD_PARTITION=1 builds the level as a partitioned world and the
+# "hlod" phase (added automatically after "level") builds the HLOD stand-ins. See Content/Python/NZ_STREAMING.md.
+NZ_WORLD_PARTITION="${NZ_WORLD_PARTITION:-0}"
+export NZ_WORLD_PARTITION
+export NZ_INTEGRATION=1   # deliberate main-level assembly (nz_assembly.py refuses it otherwise once required)
+MAP_PATH="${NZ_LEVEL_PATH:-/Game/Maps/Queenstown_CrownRange}"
+export NZ_LEVEL_PATH="$MAP_PATH"
+if [[ "$NZ_WORLD_PARTITION" == "1" && " $PHASES " == *" level "* && " $PHASES " != *" hlod "* ]]; then
+  PHASES="$PHASES hlod"
+fi
+
 for ph in $PHASES; do
   LOG="/tmp/nz_${VER}_${ph}.log"
-  if [[ "$ph" == "level" ]]; then
+  if [[ "$ph" == "hlod" ]]; then
+    echo "=== [2] Phase: hlod ($VER, World Partition HLOD builder, offscreen rendering for texture baking) ==="
+    "$UE/Engine/Binaries/Linux/UnrealEditor-Cmd" "$PROJ" "$MAP_PATH" -run=WorldPartitionBuilderCommandlet \
+      -Builder=WorldPartitionHLODsBuilder -AllowCommandletRendering -RenderOffscreen -SCCProvider=None \
+      -unattended -nop4 -nosplash -stdout >"$LOG" 2>&1 || true
+    grep -E "LogWorldPartitionHLODsBuilder|Error:" "$LOG" | tail -n 20 || true
+    continue
+  elif [[ "$ph" == "level" ]]; then
     echo "=== [2] Phase: $ph ($VER, Vulkan Offscreen -> bakes GPU LandscapeGrass + ReflectionCaptures) ==="
     NZ_NULL_RHI=0 NZ_BUILD_PHASE="$ph" "$UE/Engine/Binaries/Linux/UnrealEditor-Cmd" "$PROJ" \
       -ExecutePythonScript="$SCRIPT" -RenderOffscreen -unattended -nop4 -nosplash -stdout >"$LOG" 2>&1 || true
@@ -43,7 +61,7 @@ for ph in $PHASES; do
   fi
 done
 
-ls -lh /home/buzzkill/Projects/nz-drive/ue5/NZDrive/Content/Maps/Queenstown_CrownRange.umap
+ls -lh /home/buzzkill/Projects/nz-drive/ue5/NZDrive/Content/Maps/*.umap
 
 echo "=== [3] Generating Section 3 (a-g) Capture Batches ($VER) ==="
 PLAY_FLAG=""
@@ -58,7 +76,7 @@ for bfile in "$BATCH_DIR"/batch*.json; do
   bname="$(basename "$bfile" .json)"
   BLOG="/tmp/nz_${VER}_${bname}.log"
   echo "--- Running $bname ---"
-  "$UE/Engine/Binaries/Linux/UnrealEditor" "$PROJ" /Game/Maps/Queenstown_CrownRange \
+  "$UE/Engine/Binaries/Linux/UnrealEditor" "$PROJ" "$MAP_PATH" \
     -game -RenderOffscreen -ResX=1920 -ResY=1080 -vulkan -NoSound \
     -NZBatchShots="$bfile" -stdout >"$BLOG" 2>&1 || true
   sync
