@@ -138,7 +138,20 @@ private:
 		FRotator FreeCamRot = FRotator::ZeroRotator;
 		float FreeCamFov = 58.0f;
 		bool bHideHud = false;
+		bool bMirrors = true;
 		bool bUseShowcase = true;
+		FString CarId;
+		float LeadM = 160.0f;
+		FVector2D BeamFlip = FVector2D(-1.0f, -1.0f);
+	};
+
+	/** Any OSM road polyline (all kinds), for the capture autopilot and road-name logging. */
+	struct FNZRoadPoly
+	{
+		FString Name;
+		TArray<FVector> Pts;
+		float WidthCm = 700.0f;
+		bool bOneway = false;
 	};
 
 	struct FNZTrafficRoad
@@ -165,6 +178,16 @@ private:
 	void TickAITraffic(float DeltaSeconds);
 	void LoadBatchShots(const FString& JsonPath);
 	void BeginNextBatchShot();
+
+	// Capture autopilot: builds a connected path along the real road network and drives the car along it with
+	// pure-pursuit steering and speed control (real Chaos physics, left lane, NZ left-hand traffic).
+	void LoadAllRoads();
+	bool BuildDrivePath(const FVector& Loc, float YawDeg, float BackCm, float AheadCm, float& OutS0);
+	FVector DrivePathAt(float S, FVector* OutDir) const;
+	float DrivePathProject(const FVector& Loc, float& OutLateralCm);
+	float DrivePathMaxCurvature(float S0, float S1) const;
+	void TickAutopilot(class ANZChaosVehiclePawn* Car, float DeltaSeconds, float CruiseKph);
+	FString NearestRoadName(const FVector& Loc, float* OutDistCm = nullptr) const;
 
 	float ChainBankTimer = 0.0f;
 	float ZoneCooldown = 0.0f;
@@ -195,6 +218,17 @@ private:
 	float BatchShotTimer = 0.0f;
 	bool bBatchCaptureSent = false;
 	int32 BatchPostCaptureFrames = 0;
+
+	TArray<FNZRoadPoly> AllRoads;
+	bool bAllRoadsLoaded = false;
+	TArray<FVector> DrivePath;
+	TArray<float> DriveCum;
+	float DriveLaneOffCm = 180.0f;
+	int32 DriveNearIdx = 0;
+	float DrivePrevYaw = 0.0f;
+	float SteerGainDegPerInput = 22.0f;
+	float AutopilotLatErrCm = 0.0f;
+	bool bAutopilotActive = false;
 
 	// Live left-hand NZ AI traffic & dusk streetlamp lights
 	TArray<FNZTrafficRoad> TrafficRoads;

@@ -1,5 +1,6 @@
 #include "Gameplay/NZHorizonGameMode.h"
 #include "Vehicles/NZChaosVehiclePawn.h"
+#include "Vehicles/NZVehicleData.h"
 #include "UI/NZHorizonHUD.h"
 #include "Engine/DirectionalLight.h"
 #include "Components/DirectionalLightComponent.h"
@@ -71,12 +72,13 @@ void ANZHorizonGameMode::BeginPlay()
 		}
 	}
 
-	int32 CarOverride = -1;
+	FString CarOverride;
 	if (FParse::Value(FCommandLine::Get(), TEXT("NZCar="), CarOverride))
 	{
 		if (ANZChaosVehiclePawn* Car = Cast<ANZChaosVehiclePawn>(UGameplayStatics::GetPlayerPawn(this, 0)))
 		{
-			Car->SelectCarByIndex(CarOverride);
+			const int32 ById = FNZCarCatalog::FindIndexById(CarOverride);
+			Car->SelectCarByIndex(ById != INDEX_NONE ? ById : FCString::Atoi(*CarOverride));
 		}
 	}
 
@@ -89,6 +91,10 @@ void ANZHorizonGameMode::BeginPlay()
 			BeginNextBatchShot();
 			return;
 		}
+		// A capture run must never idle forever: no shots loaded -> exit non-zero immediately.
+		UE_LOG(LogTemp, Error, TEXT("[NZDrive] BATCH FAILED: no shots loaded from '%s' (use an absolute path). Exiting with code 3."), *BatchJsonPath);
+		FPlatformMisc::RequestExitWithStatus(false, 3);
+		return;
 	}
 
 	FParse::Value(FCommandLine::Get(), TEXT("NZScreenshot="), AutoCapturePath);
@@ -149,7 +155,7 @@ void ANZHorizonGameMode::BeginPlay()
 		RefreshDuskStreetlights(Car->GetActorLocation());
 		if (TimeOfDayHours >= 18.2f || TimeOfDayHours <= 6.8f)
 		{
-			if (!Car->bHeadlightsOn) Car->ToggleHeadlights();
+			Car->SetHeadlights(true);
 		}
 	}
 	if (AutoCapturePath.IsEmpty())
@@ -237,33 +243,27 @@ void ANZHorizonGameMode::Tick(float DeltaSeconds)
 		const FNZBatchShot& Shot = BatchShots[BatchIndex];
 		ANZChaosVehiclePawn* Car = Cast<ANZChaosVehiclePawn>(UGameplayStatics::GetPlayerPawn(this, 0));
 		++BatchFrames;
+		// Per-shot watchdog: a shot that has not captured (or whose screenshot never completed) ends the run non-zero.
+		if ((!bBatchCaptureSent && BatchFrames > 700) || (bBatchCaptureSent && BatchPostCaptureFrames > 240))
+		{
+			UE_LOG(LogTemp, Error, TEXT("[NZDrive] BATCH SHOT TIMEOUT on shot %d (%s) after %d frames (capture sent=%d). Exiting with code 5."),
+				BatchIndex, *Shot.OutputPath, BatchFrames, bBatchCaptureSent ? 1 : 0);
+			FPlatformMisc::RequestExitWithStatus(false, 5);
+			BatchShots.Reset();
+			return;
+		}
 		const float ClampedDt = FMath::Min(DeltaSeconds, 0.05f);
 		BatchShotTimer += ClampedDt;
 
-		// Motion shot mode (>= 120 km/h real driving along road heading with live speed & motion blur!)
-		if (Shot.CruiseKph > 1.0f && Car && !bBatchCaptureSent)
+		// Motion shot: the car is driven by the autopilot along the real road (real Chaos physics, no velocity forcing)
+		if (Shot.CruiseKph > 1.0f && Car && !bBatchCaptureSent && bAutopilotActive)
 		{
-			const float CurKph = Car->GetSpeedKph();
-			const float TargetYaw = Shot.bHasTeleport ? Shot.TeleportYaw : (SpawnSpots.IsValidIndex(Shot.SpawnIdx) ? SpawnSpots[Shot.SpawnIdx].YawDeg : Car->GetActorRotation().Yaw);
-			if (BatchFrames < 32 || (BatchFrames < 52 && CurKph < 126.0f))
-			{
-				// Clean rolling cruise along exact road tangent so all 3 motion shots exceed 125 km/h cleanly in-lane!
-				if (UPrimitiveComponent* RootP = Cast<UPrimitiveComponent>(Car->GetRootComponent()))
-				{
-					const float YawRad = FMath::DegreesToRadians(TargetYaw);
-					const FVector Fwd(FMath::Cos(YawRad), FMath::Sin(YawRad), 0.0f);
-					RootP->SetPhysicsLinearVelocity(Fwd * ((Shot.CruiseKph * 1.02f) / 0.036f));
-				}
-			}
-			const float YawErr = FMath::FindDeltaAngleDegrees(Car->GetActorRotation().Yaw, TargetYaw);
-			const float SteerHold = FMath::Clamp(YawErr * 0.07f, -0.35f, 0.35f);
-			const float Throt = (CurKph < Shot.CruiseKph) ? 1.0f : 0.45f;
-			Car->SetAutomatedControls(Throt, 0.0f, SteerHold, false);
+			TickAutopilot(Car, DeltaSeconds, Shot.CruiseKph);
 		}
 		else if (Car && !bBatchCaptureSent)
 		{
-			// Keep brake & handbrake OFF when stationary so rear brake lights NEVER wash out the rear bumper!
-			Car->SetAutomatedControls(0.0f, 0.0f, 0.0f, false);
+			// Stationary shots: parked on the handbrake (no roll-away on slopes); no foot brake -> every lamp off in daylight.
+			Car->SetAutomatedControls(0.0f, 0.0f, 0.0f, true);
 		}
 
 		// Sample steady-state FPS after streaming & TSR warmup
@@ -275,9 +275,13 @@ void ANZHorizonGameMode::Tick(float DeltaSeconds)
 			BatchSampleSec += DeltaSeconds;
 		}
 
-		const bool bMotionReady = (Shot.CruiseKph <= 1.0f)
-			|| (Car && Car->GetSpeedKph() >= 122.0f && BatchFrames >= 52)
-			|| (BatchFrames >= 95);
+		bool bMotionReady = (Shot.CruiseKph <= 1.0f);
+		if (!bMotionReady && Car)
+		{
+			const FRotator R = Car->GetActorRotation();
+			const bool bOnLane = FMath::Abs(AutopilotLatErrCm) < 70.0f && FMath::Abs(R.Roll) < 5.0f && FMath::Abs(R.Pitch) < 9.0f && Car->GetWheelsOnGround() >= 3;
+			bMotionReady = (bOnLane && Car->GetSpeedKph() >= FMath::Min(120.0f, Shot.CruiseKph * 0.95f)) || BatchFrames >= 420;
+		}
 
 		if (!bBatchCaptureSent && BatchFrames >= ReadyFrames && bMotionReady)
 		{
@@ -288,6 +292,16 @@ void ANZHorizonGameMode::Tick(float DeltaSeconds)
 			UE_LOG(LogTemp, Display, TEXT("[NZDrive] PERF BENCHMARK [%s]: %.1f FPS avg (%.2f ms/frame over %d frames, Speed=%.1f kph) -> %s"),
 				Shot.bUseShowcase ? TEXT("Showcase") : TEXT("Playable"),
 				AvgFps, (AvgFps > 0.0) ? (1000.0 / AvgFps) : 0.0, BatchSampleFrames, LiveKph, *Shot.OutputPath);
+			if (Car)
+			{
+				float RoadDist = 0.0f;
+				const FString RoadName = NearestRoadName(Car->GetActorLocation(), &RoadDist);
+				const FRotator R = Car->GetActorRotation();
+				UE_LOG(LogTemp, Display, TEXT("[NZDrive] CAPTURE STATE rpm=%.0f gear=%d car=%s road='%s' (%.1f m) loc=(%.0f,%.0f,%.0f) yaw=%.1f roll=%.1f pitch=%.1f wheelsOnGround=%d laneErr=%.0fcm frames=%d headlights=%d"),
+					Car->GetEngineRPM(), Car->GetCurrentGear(),
+					*Car->GetActiveCarSpec().Id, *RoadName, RoadDist * 0.01f, Car->GetActorLocation().X, Car->GetActorLocation().Y, Car->GetActorLocation().Z,
+					R.Yaw, R.Roll, R.Pitch, Car->GetWheelsOnGround(), Shot.CruiseKph > 1.0f ? AutopilotLatErrCm : 0.0f, BatchFrames, Car->bHeadlightsOn ? 1 : 0);
+			}
 			FScreenshotRequest::RequestScreenshot(Shot.OutputPath, true, false);
 		}
 		else if (bBatchCaptureSent)
@@ -439,7 +453,8 @@ void ANZHorizonGameMode::Tick(float DeltaSeconds)
 				UE_LOG(LogTemp, Log, TEXT("[NZDrive] WATER PHYSICS LIVE: CarZ=%.1f cm | WaterDepth=%.1f cm | Speed=%.1f kph -> Capturing %s"),
 					Car->GetActorLocation().Z, WDepth, Kph, *WaterShotPath);
 			}
-			if (TestMaxWaterDepthCm > 85.0f && !Car->IsInWater() && Car->GetActorLocation().Z > 31250.0f)
+			float WZ = 0.0f;
+			if (TestMaxWaterDepthCm > 85.0f && !Car->IsInWater() && !(ANZChaosVehiclePawn::GetWaterSurfaceZ(Car->GetActorLocation(), WZ) && Car->GetActorLocation().Z < WZ + 200.0f))
 			{
 				bTestWaterRecovered = true;
 			}
@@ -735,6 +750,12 @@ void ANZHorizonGameMode::UpdateSunForTimeOfDay()
 		if (USkyLightComponent* SLC = SkyIt->GetLightComponent())
 		{
 			SLC->SetIntensity(SkyIntensity);
+			if (bShowcaseQualityActive)
+			{
+				SLC->SetMobility(EComponentMobility::Movable);
+				SLC->SetRealTimeCapture(true);
+				SLC->SetRealTimeCaptureEnabled(true);
+			}
 			SLC->RecaptureSky();
 		}
 	}
@@ -1024,10 +1045,24 @@ void ANZHorizonGameMode::LoadBatchShots(const FString& JsonPath)
 		}
 		if (Obj->HasField(TEXT("lane_offset"))) S.LaneOffsetCm = static_cast<float>(Obj->GetNumberField(TEXT("lane_offset")));
 		if (Obj->HasField(TEXT("cam"))) S.CamMode = FMath::RoundToInt(Obj->GetNumberField(TEXT("cam")));
-		if (Obj->HasField(TEXT("car"))) S.CarIdx = FMath::RoundToInt(Obj->GetNumberField(TEXT("car")));
+		if (Obj->HasField(TEXT("car")))
+		{
+			FString CarStr;
+			double CarNum = 0.0;
+			if (Obj->TryGetNumberField(TEXT("car"), CarNum)) S.CarIdx = FMath::RoundToInt(CarNum);
+			else if (Obj->TryGetStringField(TEXT("car"), CarStr)) S.CarId = CarStr;
+		}
+		if (Obj->HasField(TEXT("car_id"))) S.CarId = Obj->GetStringField(TEXT("car_id"));
+		if (Obj->HasField(TEXT("lead_m"))) S.LeadM = static_cast<float>(Obj->GetNumberField(TEXT("lead_m")));
+		if (Obj->HasField(TEXT("beam_flip")))
+		{
+			const auto& BF = Obj->GetArrayField(TEXT("beam_flip"));
+			if (BF.Num() >= 2) S.BeamFlip = FVector2D(BF[0]->AsNumber(), BF[1]->AsNumber());
+		}
 		if (Obj->HasField(TEXT("time"))) S.TimeHours = static_cast<float>(Obj->GetNumberField(TEXT("time")));
 		if (Obj->HasField(TEXT("cruise_kph"))) S.CruiseKph = static_cast<float>(Obj->GetNumberField(TEXT("cruise_kph")));
 		if (Obj->HasField(TEXT("hide_hud"))) S.bHideHud = Obj->GetBoolField(TEXT("hide_hud"));
+		if (Obj->HasField(TEXT("mirrors"))) S.bMirrors = Obj->GetBoolField(TEXT("mirrors"));
 		if (Obj->HasField(TEXT("quality")))
 		{
 			S.bUseShowcase = Obj->GetStringField(TEXT("quality")).Equals(TEXT("Showcase"), ESearchCase::IgnoreCase);
@@ -1058,6 +1093,7 @@ void ANZHorizonGameMode::BeginNextBatchShot()
 		return;
 	}
 	const FNZBatchShot& S = BatchShots[BatchIndex];
+	LoadAllRoads(); // for road-name logging of every capture
 	BatchFrames = 0;
 	BatchSampleFrames = 0;
 	BatchSampleSec = 0.0;
@@ -1065,6 +1101,7 @@ void ANZHorizonGameMode::BeginNextBatchShot()
 	bBatchCaptureSent = false;
 	BatchPostCaptureFrames = 0;
 	bPhotoModeActive = S.bHideHud;
+	if (ANZChaosVehiclePawn* MCar = Cast<ANZChaosVehiclePawn>(UGameplayStatics::GetPlayerPawn(this, 0))) MCar->bMirrorsEnabled = S.bMirrors;
 
 	if (S.bUseShowcase != bShowcaseQualityActive)
 	{
@@ -1075,11 +1112,51 @@ void ANZHorizonGameMode::BeginNextBatchShot()
 
 	if (ANZChaosVehiclePawn* Car = Cast<ANZChaosVehiclePawn>(UGameplayStatics::GetPlayerPawn(this, 0)))
 	{
-		if (Car->ActiveCarIndex != S.CarIdx)
+		int32 WantCar = S.CarIdx;
+		if (!S.CarId.IsEmpty())
 		{
-			Car->SelectCarByIndex(S.CarIdx);
+			const int32 ById = FNZCarCatalog::FindIndexById(S.CarId);
+			if (ById == INDEX_NONE) UE_LOG(LogTemp, Warning, TEXT("[NZDrive] Batch car id '%s' not in garage"), *S.CarId);
+			WantCar = (ById != INDEX_NONE) ? ById : 0;
 		}
-		if (S.bHasTeleport)
+		if (Car->ActiveCarIndex != WantCar)
+		{
+			Car->SelectCarByIndex(WantCar);
+		}
+		bAutopilotActive = false;
+		AutopilotLatErrCm = 0.0f;
+		if (S.CruiseKph > 1.0f)
+		{
+			// Motion shot: rolling start LeadM metres before the nominal spot, on the same road, then drive it.
+			FVector NomLoc = S.TeleportLoc;
+			float NomYaw = S.TeleportYaw;
+			if (!S.bHasTeleport && SpawnSpots.IsValidIndex(S.SpawnIdx))
+			{
+				NomLoc = SpawnSpots[S.SpawnIdx].LocationCm;
+				NomYaw = SpawnSpots[S.SpawnIdx].YawDeg;
+			}
+			float S0 = 0.0f;
+			if (BuildDrivePath(NomLoc, NomYaw, S.LeadM * 100.0f + 2000.0f, 90000.0f, S0))
+			{
+				const float SStart = FMath::Max(0.0f, S0 - S.LeadM * 100.0f);
+				FVector Dir;
+				const FVector P = DrivePathAt(SStart, &Dir);
+				const FVector Left(Dir.Y, -Dir.X, 0.0f);
+				const float Yaw = FMath::RadiansToDegrees(FMath::Atan2(Dir.Y, Dir.X));
+				Car->TeleportRolling(P + Left * DriveLaneOffCm, Yaw, S.CruiseKph);
+				DriveNearIdx = 0;
+				DrivePrevYaw = Yaw;
+				bAutopilotActive = true;
+				UE_LOG(LogTemp, Display, TEXT("[NZDrive] Autopilot path: %d pts, %.0f m, start s=%.0f m, lane offset %.0f cm, road '%s'"),
+					DrivePath.Num(), DriveCum.Num() ? DriveCum.Last() * 0.01f : 0.0f, SStart * 0.01f, DriveLaneOffCm, *NearestRoadName(P));
+			}
+			else
+			{
+				UE_LOG(LogTemp, Warning, TEXT("[NZDrive] Autopilot: no road near (%.0f, %.0f)"), NomLoc.X, NomLoc.Y);
+				Car->TeleportToLocation(NomLoc, NomYaw);
+			}
+		}
+		else if (S.bHasTeleport)
 		{
 			const float YawRad = FMath::DegreesToRadians(S.TeleportYaw);
 			const FVector LeftOffset(FMath::Sin(YawRad) * S.LaneOffsetCm, -FMath::Cos(YawRad) * S.LaneOffsetCm, 0.0f);
@@ -1100,7 +1177,9 @@ void ANZHorizonGameMode::BeginNextBatchShot()
 			Car->SnapCameraInstant();
 		}
 		const bool bNeedHeadlights = (S.TimeHours >= 18.2f || S.TimeHours <= 6.8f);
-		if (Car->bHeadlightsOn != bNeedHeadlights) Car->ToggleHeadlights();
+		if (S.BeamFlip.X >= 0.0f) Car->SetBeamFlip(S.BeamFlip.X, S.BeamFlip.Y);
+		Car->SetHeadlights(bNeedHeadlights);
+		Car->SetAutomatedControls(0.0f, 0.0f, 0.0f, true);
 		ChainPoints = 0.0f;
 		ChainMultiplier = 1.0f;
 		ChainLabel.Empty();
@@ -1122,5 +1201,297 @@ void ANZHorizonGameMode::FastTravelToSpot(int32 SpotIndex)
 		Car->TeleportToLocation(Spot.LocationCm + LeftOffset, Spot.YawDeg);
 		PushBanner(FString::Printf(TEXT("ARRIVED: %s"), *Spot.Name), Spot.Description);
 		bFastTravelOpen = false;
+	}
+}
+
+// ============================================================================================ capture autopilot
+void ANZHorizonGameMode::LoadAllRoads()
+{
+	if (bAllRoadsLoaded) return;
+	bAllRoadsLoaded = true;
+	const FString RoadsPath = FPaths::ProjectContentDir() / TEXT("NZData/roads_ue5.json");
+	FString JsonText;
+	if (!FFileHelper::LoadFileToString(JsonText, *RoadsPath)) return;
+	TArray<TSharedPtr<FJsonValue>> RootArr;
+	if (!FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(JsonText), RootArr)) return;
+	for (const auto& Val : RootArr)
+	{
+		auto Obj = Val->AsObject();
+		if (!Obj.IsValid()) continue;
+		const TArray<TSharedPtr<FJsonValue>>* PtsJson = nullptr;
+		if (!Obj->TryGetArrayField(TEXT("points_cm"), PtsJson) || !PtsJson || PtsJson->Num() < 2) continue;
+		FNZRoadPoly R;
+		Obj->TryGetStringField(TEXT("name"), R.Name);
+		double W = 700.0;
+		Obj->TryGetNumberField(TEXT("width_cm"), W);
+		R.WidthCm = static_cast<float>(W);
+		Obj->TryGetBoolField(TEXT("oneway"), R.bOneway);
+		double Lanes = 2.0;
+		Obj->TryGetNumberField(TEXT("lanes"), Lanes);
+		if (R.bOneway && Lanes < 2.0) R.WidthCm = 0.0f; // single-lane one-way: drive the centre line
+		for (const auto& PV : *PtsJson)
+		{
+			const auto& P = PV->AsArray();
+			if (P.Num() >= 3) R.Pts.Add(FVector(P[0]->AsNumber(), P[1]->AsNumber(), P[2]->AsNumber()));
+		}
+		if (R.Pts.Num() >= 2) AllRoads.Add(MoveTemp(R));
+	}
+	UE_LOG(LogTemp, Display, TEXT("[NZDrive] Autopilot road network: %d polylines"), AllRoads.Num());
+}
+
+FString ANZHorizonGameMode::NearestRoadName(const FVector& Loc, float* OutDistCm) const
+{
+	float Best = TNumericLimits<float>::Max();
+	FString Name = TEXT("(none)");
+	for (const FNZRoadPoly& R : AllRoads)
+	{
+		for (int32 i = 0; i + 1 < R.Pts.Num(); ++i)
+		{
+			const FVector A(R.Pts[i].X, R.Pts[i].Y, 0.0f), B(R.Pts[i + 1].X, R.Pts[i + 1].Y, 0.0f);
+			const float D = FMath::PointDistToSegment(FVector(Loc.X, Loc.Y, 0.0f), A, B);
+			if (D < Best)
+			{
+				Best = D;
+				Name = R.Name.IsEmpty() ? TEXT("(unnamed)") : R.Name;
+			}
+		}
+	}
+	if (OutDistCm) *OutDistCm = Best;
+	return Name;
+}
+
+bool ANZHorizonGameMode::BuildDrivePath(const FVector& Loc, float YawDeg, float BackCm, float AheadCm, float& OutS0)
+{
+	LoadAllRoads();
+	DrivePath.Reset();
+	DriveCum.Reset();
+	const FVector2D L2(Loc.X, Loc.Y);
+	const FVector2D YawDir(FMath::Cos(FMath::DegreesToRadians(YawDeg)), FMath::Sin(FMath::DegreesToRadians(YawDeg)));
+	int32 BestR = -1, BestSeg = -1;
+	float BestScore = 6000.0f, BestT = 0.0f, BestSign = 1.0f;
+	for (int32 r = 0; r < AllRoads.Num(); ++r)
+	{
+		const TArray<FVector>& P = AllRoads[r].Pts;
+		for (int32 i = 0; i + 1 < P.Num(); ++i)
+		{
+			const FVector2D A(P[i].X, P[i].Y), B(P[i + 1].X, P[i + 1].Y);
+			const FVector2D AB = B - A;
+			const float Len2 = AB.SizeSquared();
+			if (Len2 < 1.0f) continue;
+			const float T = FMath::Clamp(FVector2D::DotProduct(L2 - A, AB) / Len2, 0.0f, 1.0f);
+			const float D = FVector2D::Distance(L2, A + AB * T);
+			const float C = FVector2D::DotProduct(AB.GetSafeNormal(), YawDir);
+			const float Score = D + 2500.0f * (1.0f - FMath::Abs(C));
+			if (Score < BestScore)
+			{
+				BestScore = Score; BestR = r; BestSeg = i; BestT = T; BestSign = (C >= 0.0f) ? 1.0f : -1.0f;
+			}
+		}
+	}
+	if (BestR < 0) return false;
+	{
+		const FNZRoadPoly& R = AllRoads[BestR];
+		DriveLaneOffCm = (R.WidthCm > 0.0f) ? FMath::Clamp(R.WidthCm * 0.25f, 0.0f, 260.0f) : 0.0f;
+	}
+
+	// Walk the network from the projection point in one direction, hopping onto connected polylines at their ends.
+	auto Walk = [this](int32 RoadIdx, int32 Seg, float T, float Sign, float Length) -> TArray<FVector>
+	{
+		TArray<FVector> Out;
+		const TArray<FVector>* P = &AllRoads[RoadIdx].Pts;
+		FVector Prev = FMath::Lerp((*P)[Seg], (*P)[Seg + 1], T);
+		int32 Idx = (Sign > 0.0f) ? Seg + 1 : Seg;
+		float Acc = 0.0f;
+		TSet<int32> Visited;
+		Visited.Add(RoadIdx);
+		int32 Hops = 0;
+		while (Acc < Length && Hops < 40)
+		{
+			if (Idx >= 0 && Idx < P->Num())
+			{
+				const FVector Q = (*P)[Idx];
+				Acc += FVector::Dist2D(Prev, Q);
+				if (FVector::Dist2D(Prev, Q) > 1.0f) Out.Add(Q);
+				Prev = Q;
+				Idx += (Sign > 0.0f) ? 1 : -1;
+				continue;
+			}
+			// end of this polyline: continue on the best-aligned connected road
+			const FVector2D Dir = Out.Num() >= 2 ? FVector2D(Out.Last() - Out[Out.Num() - 2]).GetSafeNormal() : FVector2D(1, 0);
+			int32 NextR = -1; int32 NextIdx = 0; float NextSign = 1.0f; float BestDot = 0.35f;
+			for (int32 r = 0; r < AllRoads.Num(); ++r)
+			{
+				if (Visited.Contains(r)) continue;
+				const TArray<FVector>& RP = AllRoads[r].Pts;
+				const int32 N = RP.Num();
+				if (FVector::Dist2D(RP[0], Prev) < 700.0f)
+				{
+					const float Dt = FVector2D::DotProduct(FVector2D(RP[1] - RP[0]).GetSafeNormal(), Dir);
+					if (Dt > BestDot) { BestDot = Dt; NextR = r; NextIdx = 1; NextSign = 1.0f; }
+				}
+				if (FVector::Dist2D(RP[N - 1], Prev) < 700.0f)
+				{
+					const float Dt = FVector2D::DotProduct(FVector2D(RP[N - 2] - RP[N - 1]).GetSafeNormal(), Dir);
+					if (Dt > BestDot) { BestDot = Dt; NextR = r; NextIdx = N - 2; NextSign = -1.0f; }
+				}
+			}
+			if (NextR < 0) break;
+			Visited.Add(NextR);
+			P = &AllRoads[NextR].Pts;
+			Idx = NextIdx;
+			Sign = NextSign;
+			++Hops;
+		}
+		return Out;
+	};
+
+	const TArray<FVector>& P0 = AllRoads[BestR].Pts;
+	const FVector Proj = FMath::Lerp(P0[BestSeg], P0[BestSeg + 1], BestT);
+	TArray<FVector> Back = Walk(BestR, BestSeg, BestT, -BestSign, BackCm);
+	TArray<FVector> Ahead = Walk(BestR, BestSeg, BestT, BestSign, AheadCm);
+	for (int32 i = Back.Num() - 1; i >= 0; --i) DrivePath.Add(Back[i]);
+	const int32 ProjIdx = DrivePath.Num();
+	DrivePath.Add(Proj);
+	DrivePath.Append(Ahead);
+	if (DrivePath.Num() < 3) return false;
+	float Cum = 0.0f;
+	DriveCum.Add(0.0f);
+	for (int32 i = 1; i < DrivePath.Num(); ++i)
+	{
+		Cum += FVector::Dist2D(DrivePath[i - 1], DrivePath[i]);
+		DriveCum.Add(Cum);
+	}
+	OutS0 = DriveCum[ProjIdx];
+	return true;
+}
+
+FVector ANZHorizonGameMode::DrivePathAt(float S, FVector* OutDir) const
+{
+	if (DrivePath.Num() < 2) { if (OutDir) *OutDir = FVector::ForwardVector; return FVector::ZeroVector; }
+	S = FMath::Clamp(S, 0.0f, DriveCum.Last());
+	int32 Lo = 0, Hi = DriveCum.Num() - 1;
+	while (Hi - Lo > 1)
+	{
+		const int32 Mid = (Lo + Hi) / 2;
+		if (DriveCum[Mid] <= S) Lo = Mid; else Hi = Mid;
+	}
+	const float SegLen = FMath::Max(1.0f, DriveCum[Hi] - DriveCum[Lo]);
+	const float A = FMath::Clamp((S - DriveCum[Lo]) / SegLen, 0.0f, 1.0f);
+	if (OutDir)
+	{
+		// smooth the direction over ~6 m so polyline kinks do not jerk the steering
+		const FVector D0 = (DrivePath[Hi] - DrivePath[Lo]);
+		*OutDir = FVector(D0.X, D0.Y, 0.0f).GetSafeNormal();
+	}
+	return FMath::Lerp(DrivePath[Lo], DrivePath[Hi], A);
+}
+
+float ANZHorizonGameMode::DrivePathProject(const FVector& Loc, float& OutLateralCm)
+{
+	const int32 N = DrivePath.Num();
+	float BestD = TNumericLimits<float>::Max();
+	float BestS = 0.0f;
+	int32 BestI = DriveNearIdx;
+	const int32 I0 = FMath::Max(0, DriveNearIdx - 15), I1 = FMath::Min(N - 2, DriveNearIdx + 80);
+	const FVector2D L2(Loc.X, Loc.Y);
+	for (int32 i = I0; i <= I1; ++i)
+	{
+		const FVector2D A(DrivePath[i].X, DrivePath[i].Y), B(DrivePath[i + 1].X, DrivePath[i + 1].Y);
+		const FVector2D AB = B - A;
+		const float Len2 = FMath::Max(AB.SizeSquared(), 1.0f);
+		const float T = FMath::Clamp(FVector2D::DotProduct(L2 - A, AB) / Len2, 0.0f, 1.0f);
+		const float D = FVector2D::Distance(L2, A + AB * T);
+		if (D < BestD)
+		{
+			BestD = D; BestI = i; BestS = DriveCum[i] + T * FMath::Sqrt(Len2);
+		}
+	}
+	DriveNearIdx = BestI;
+	FVector Dir;
+	const FVector P = DrivePathAt(BestS, &Dir);
+	const FVector Left(Dir.Y, -Dir.X, 0.0f);
+	const FVector RightV(-Dir.Y, Dir.X, 0.0f);
+	const FVector LaneC = P + Left * DriveLaneOffCm;
+	OutLateralCm = FVector::DotProduct(FVector(Loc.X - LaneC.X, Loc.Y - LaneC.Y, 0.0f), RightV);
+	return BestS;
+}
+
+float ANZHorizonGameMode::DrivePathMaxCurvature(float S0, float S1) const
+{
+	float MaxK = 0.0f;
+	const float Step = 600.0f;
+	FVector DPrev;
+	DrivePathAt(S0, &DPrev);
+	for (float S = S0 + Step; S <= S1; S += Step)
+	{
+		FVector D;
+		DrivePathAt(S, &D);
+		const float Ang = FMath::Acos(FMath::Clamp(FVector::DotProduct(D, DPrev), -1.0f, 1.0f));
+		MaxK = FMath::Max(MaxK, Ang / Step);
+		DPrev = D;
+	}
+	return MaxK; // 1/cm
+}
+
+void ANZHorizonGameMode::TickAutopilot(ANZChaosVehiclePawn* Car, float DeltaSeconds, float CruiseKph)
+{
+	if (!Car || DrivePath.Num() < 3) return;
+	const FVector Loc = Car->GetActorLocation();
+	const float Yaw = Car->GetActorRotation().Yaw;
+	const float YawRad = FMath::DegreesToRadians(Yaw);
+	const FVector Fwd(FMath::Cos(YawRad), FMath::Sin(YawRad), 0.0f);
+	const FVector RightV(-FMath::Sin(YawRad), FMath::Cos(YawRad), 0.0f);
+	const float Kph = Car->GetSpeedKph();
+	const float Vcm = Kph / 0.036f;
+
+	float Lat = 0.0f;
+	const float S = DrivePathProject(Loc, Lat);
+	AutopilotLatErrCm = Lat;
+
+	// Pure pursuit on the lane centre line
+	const float Look = FMath::Clamp(Vcm * 0.75f, 1000.0f, 3600.0f);
+	FVector Dir;
+	const FVector Pt = DrivePathAt(S + Look, &Dir);
+	const FVector Target = Pt + FVector(Dir.Y, -Dir.X, 0.0f) * DriveLaneOffCm;
+	const FVector D = FVector(Target.X - Loc.X, Target.Y - Loc.Y, 0.0f);
+	const float Lx = FVector::DotProduct(D, Fwd);
+	const float Ly = FVector::DotProduct(D, RightV);
+	const float Kappa = 2.0f * Ly / FMath::Max(Lx * Lx + Ly * Ly, 1.0f);         // 1/cm, + = turn right
+	const float WB = Car->GetWheelbaseCm();
+	float DeltaDeg = FMath::RadiansToDegrees(FMath::Atan(Kappa * WB));
+
+	// Curvature feedback (measured from yaw change per distance travelled, independent of physics time scaling)
+	static FVector PrevLoc = FVector::ZeroVector;
+	const float Ds = FVector::Dist2D(PrevLoc, Loc);
+	if (Ds > 5.0f && Ds < 5000.0f)
+	{
+		const float KMeas = FMath::DegreesToRadians(FMath::FindDeltaAngleDegrees(DrivePrevYaw, Yaw)) / Ds;
+		DeltaDeg += FMath::RadiansToDegrees(FMath::Atan((Kappa - KMeas) * WB)) * 0.6f;
+	}
+	PrevLoc = Loc;
+	DrivePrevYaw = Yaw;
+
+	// Online estimate of front-wheel degrees per unit steering input (speed-sensitive steering curve)
+	const float In = Car->GetSmoothedSteerInput();
+	if (FMath::Abs(In) > 0.06f)
+	{
+		const float G = FMath::Abs(Car->GetFrontSteerAngleDeg() / In);
+		if (G > 2.0f && G < 60.0f) SteerGainDegPerInput = FMath::Lerp(SteerGainDegPerInput, G, 0.25f);
+	}
+	const float SteerIn = FMath::Clamp(DeltaDeg / FMath::Max(SteerGainDegPerInput, 4.0f), -1.0f, 1.0f);
+
+	// Speed: cruise, but never faster than the grip allows for the bends ahead (lateral accel limit ~0.85 g)
+	const float KAhead = DrivePathMaxCurvature(S, S + FMath::Max(6000.0f, Vcm * 3.0f));
+	const float VMaxKph = (KAhead > 1e-7f) ? FMath::Sqrt(830.0f / KAhead) * 0.036f : 999.0f;
+	const float TargetKph = FMath::Min(CruiseKph, VMaxKph);
+	const float Throttle = FMath::Clamp((TargetKph - Kph) / 12.0f + 0.35f, 0.0f, 1.0f);
+	const float Brake = (Kph > TargetKph + 6.0f) ? FMath::Clamp((Kph - TargetKph) / 25.0f, 0.0f, 1.0f) : 0.0f;
+	Car->SetAutomatedControls(Brake > 0.0f ? 0.0f : Throttle, Brake, SteerIn, false);
+
+	static int32 LogCounter = 0;
+	if ((++LogCounter % 10) == 0)
+	{
+		UE_LOG(LogTemp, Display, TEXT("[NZDrive] Autopilot s=%.0fm v=%.0f/%.0fkph lat=%.0fcm steer=%.2f gain=%.1f roll=%.1f wheels=%d"),
+			S * 0.01f, Kph, TargetKph, Lat, SteerIn, SteerGainDegPerInput, Car->GetActorRotation().Roll, Car->GetWheelsOnGround());
 	}
 }

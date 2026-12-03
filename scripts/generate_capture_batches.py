@@ -13,12 +13,44 @@ import random
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ROADS_JSON = os.path.join(ROOT, "ue5/NZDrive/Content/NZData/roads_ue5.json")
+GARAGE_JSON = os.path.join(ROOT, "ue5/NZDrive/Content/NZData/garage_cars.json")
+HERO_CAR = "ferrari_458_spider"
 
-TOWN_ZONES = [
-    ("Queenstown", -855000.0,  435000.0, 95000.0),
-    ("Frankton",   -305000.0,  260000.0, 75000.0),
-    ("Arrowtown",   510000.0, -565000.0, 75000.0),
-]
+# Queenstown town centre: Shotover Street ~45 m above the Camp Street junction, heading south-west down Shotover St
+# towards Beach Street / Rees Street and the lakefront (v54 used a point on the Lake Esplanade continuation).
+POSITIONS_JSON = os.path.join(ROOT, "ue5/NZDrive/Content/NZData/capture_positions.json")
+with open(POSITIONS_JSON) as _f:
+    POS = json.load(_f)  # every game-frame position lives here (convertible at the frame-v2 switch)
+QT_CENTRE = POS["fixed"]["queenstown_centre"]["teleport"]
+
+
+def garage_cars():
+    try:
+        with open(GARAGE_JSON) as f:
+            return json.load(f).get("cars", [])
+    except (OSError, ValueError):
+        return [{"id": HERO_CAR, "make": "Ferrari", "model": "458 Spider"}]
+
+
+def pick_showcase_cars(version_num):
+    """Group d: the 458 plus two other garage cars chosen by the version seed; at least one Porsche once any exist."""
+    cars = garage_cars()
+    others = [c for c in cars if c["id"] != HERO_CAR]
+    rng = random.Random(version_num * 7 + 3)
+    porsches = [c for c in others if c.get("make", "").lower() == "porsche"]
+    chosen = []
+    if porsches:
+        chosen.append(rng.choice(porsches))
+    rest = [c for c in others if c not in chosen]
+    rng.shuffle(rest)
+    chosen += rest[: max(0, 2 - len(chosen))]
+    return [HERO_CAR] + [c["id"] for c in chosen]
+
+
+def car_tag(car_id):
+    return "ferrari" if car_id == HERO_CAR else car_id
+
+TOWN_ZONES = [tuple(z) for z in POS["town_zones_cm"]]
 
 
 def in_town(x, y):
@@ -116,18 +148,13 @@ def main():
         return os.path.join(args.shots_dir, f"ue5_{ver}_{tag}.png")
 
     # Section 3(a): 9 unchanged fixed cameras + 10th fixed camera queenstown_centre (Camp Street, central Queenstown CBD)
-    fixed_9_specs = [
-        ("frankton_lake",       {"spawn": 0, "cam": 0}),
-        ("crown_range",         {"spawn": 1, "cam": 0}),
-        ("mcdonnell_alps",      {"spawn": 2, "cam": 0}),
-        ("showcase_34",         {"spawn": 2, "cam": 3}),
-        ("frankton_ysplit",     {"teleport": [-327500, 253300, 35520, -6.0],   "lane_offset": 110,  "cam": 0}),
-        ("frankton_roundabout", {"teleport": [-322400, 252500, 35540, -12.0],  "lane_offset": -155, "cam": 0}),
-        ("kawarau_bridge",      {"teleport": [-300820, 389600, 32120, 89.0],   "lane_offset": 110,  "cam": 0}),
-        ("queenstown_city",     {"teleport": [-812292, 452037, 34588, -50.3],  "lane_offset": 110,  "cam": 0}),
-        ("arrowtown_village",   {"teleport": [533244, -535760, 40733, -102.7], "lane_offset": 110,  "cam": 0}),
-    ]
-    qt_centre_spec = ("queenstown_centre", {"teleport": [-885975, 429540, 31556, 134.7], "lane_offset": 110, "cam": 0})
+    def fixed_spec(name):
+        e = {k: v for k, v in POS["fixed"][name].items() if not k.startswith("_")}
+        e.setdefault("cam", 0)
+        return (name, e)
+    fixed_9_specs = [fixed_spec(n) for n in ("frankton_lake", "crown_range", "mcdonnell_alps", "showcase_34", "frankton_ysplit",
+                                             "frankton_roundabout", "kawarau_bridge", "queenstown_city", "arrowtown_village")]
+    qt_centre_spec = fixed_spec("queenstown_centre")
     fixed_10_specs = fixed_9_specs + [qt_centre_spec]
 
     batches = {}
@@ -143,15 +170,23 @@ def main():
             b0.append(e)
         batches["batch0_playable_9.json"] = b0
 
-    # Batch 1: 10 fixed cameras in Showcase
+    def seat_then_chase(tag, entry):
+        """GOAL 5: every group a/b position twice, driver's seat (cockpit camera) first, then chase; same place and time."""
+        seat = dict(entry)
+        seat["cam"] = 4
+        seat["output"] = shot_path(f"{tag}_seat")
+        chase = dict(entry)
+        chase["output"] = shot_path(tag)
+        return [seat, chase]
+
+    # Batch 1: 10 fixed cameras in Showcase (driver's seat + chase)
     b1 = []
     for tag, spec in fixed_10_specs:
         e = dict(spec)
-        e["output"] = shot_path(tag)
         e["quality"] = "Showcase"
         e["time"] = 16.55
         e["car"] = 0
-        b1.append(e)
+        b1 += seat_then_chase(tag, e)
     batches["batch1_fixed_10.json"] = b1
 
     # Batch 2: 12 version-seeded random road-network chase shots in Showcase
@@ -159,8 +194,7 @@ def main():
     b2 = []
     for idx, rp in enumerate(rand_picks, 1):
         tag = f"rand_{idx:02d}"
-        b2.append({
-            "output": shot_path(tag),
+        b2 += seat_then_chase(tag, {
             "teleport": rp["teleport"],
             "lane_offset": 110,
             "cam": 0,
@@ -173,34 +207,33 @@ def main():
     # Batch 3: 3 motion shots (>=120 km/h) + 4 golden/dusk + 1 Kawarau off-bridge + 1 lake chase (9 shots)
     b3 = [
         # (c) 3 shots in motion >= 120 km/h
-        {"output": shot_path("motion_highway"),  "spawn": 3, "cam": 0, "car": 0, "time": 16.55, "cruise_kph": 144.0, "quality": "Showcase"},
-        {"output": shot_path("motion_town"),     "teleport": [-535000, 315000, 32600, -14.0], "lane_offset": 110, "cam": 0, "car": 0, "time": 16.55, "cruise_kph": 140.0, "quality": "Showcase"},
-        {"output": shot_path("motion_mountain"), "spawn": 1, "cam": 0, "car": 0, "time": 16.55, "cruise_kph": 144.0, "quality": "Showcase"},
+        # Driven by the in-game capture autopilot along the real road (rolling start lead_m before the point, left lane).
+        dict(POS["motion"]["motion_highway"], output=shot_path("motion_highway"), cam=0, car=0, time=16.55, quality="Showcase"),
+        dict(POS["motion"]["motion_town"], output=shot_path("motion_town"), cam=0, car=0, time=16.55, quality="Showcase"),
+        # Crown Range Road summit sweepers (R 170-180 m): bends taken at >= 120 km/h
+        dict(POS["motion"]["motion_mountain"], output=shot_path("motion_mountain"), cam=0, car=0, time=16.55, quality="Showcase"),
         # (e) frankton_lake & queenstown_centre at golden hour (17.4h) & dusk (19.8h)
         {"output": shot_path("frankton_lake_golden"),     "spawn": 0, "cam": 0, "car": 0, "time": 17.45, "quality": "Showcase"},
         {"output": shot_path("frankton_lake_dusk"),       "spawn": 0, "cam": 0, "car": 0, "time": 19.65, "quality": "Showcase"},
-        {"output": shot_path("queenstown_centre_golden"), "teleport": [-885975, 429540, 31556, 134.7], "lane_offset": 110, "cam": 0, "car": 0, "time": 17.45, "quality": "Showcase"},
-        {"output": shot_path("queenstown_centre_dusk"),   "teleport": [-885975, 429540, 31556, 134.7], "lane_offset": 110, "cam": 0, "car": 0, "time": 19.65, "quality": "Showcase"},
+        {"output": shot_path("queenstown_centre_golden"), "teleport": QT_CENTRE, "lane_offset": 110, "cam": 0, "car": 0, "time": 17.45, "quality": "Showcase"},
+        {"output": shot_path("queenstown_centre_dusk"),   "teleport": QT_CENTRE, "lane_offset": 110, "cam": 0, "car": 0, "time": 19.65, "quality": "Showcase"},
         # (f) Kawarau Falls Bridge seen from off the bridge (east riverbank looking across river at piers, girders & deck, car parked cleanly on bridge deck!)
-        {"output": shot_path("kawarau_bridge_side"),      "teleport": [-304263, 401340, 32120, 89.0], "lane_offset": 110, "cam": 0, "car": 0, "time": 16.55,
-         "free_cam": [-294800, 397200, 31820, -2.5, 168.0, 56.0], "hide_hud": True, "quality": "Showcase"},
+        dict(POS["kawarau_bridge_side"], output=shot_path("kawarau_bridge_side"), cam=0, car=0, time=16.55, hide_hud=True, quality="Showcase"),
         # (g) Car partly in Lake Wakatipu, chase camera (clean shallow Frankton foreshore!)
-        {"output": shot_path("lake_submerged"),           "teleport": [-510468, 309160, 31020, 25.0], "lane_offset": 0, "cam": 0, "car": 0, "time": 16.55, "quality": "Showcase"},
+        dict(POS["lake_submerged"], output=shot_path("lake_submerged"), cam=0, car=0, time=16.55, quality="Showcase"),
     ]
     batches["batch3_motion_tod_bridge_lake.json"] = b3
 
-    # Batch 4: Section 3(d) — 458 Spider + Lamborghini Aventador LP700-4 (front 3/4, side, wheel close-up, cockpit)
-    b4 = [
-        {"output": shot_path("ferrari_front34"),   "spawn": 2, "cam": 5, "car": 0, "time": 16.55, "quality": "Showcase"},
-        {"output": shot_path("ferrari_side"),      "spawn": 2, "cam": 6, "car": 0, "time": 16.55, "quality": "Showcase"},
-        {"output": shot_path("ferrari_wheel"),     "spawn": 2, "cam": 7, "car": 0, "time": 16.55, "quality": "Showcase"},
-        {"output": shot_path("ferrari_cockpit"),   "spawn": 2, "cam": 4, "car": 0, "time": 16.55, "quality": "Showcase"},
-        {"output": shot_path("aventador_front34"), "spawn": 2, "cam": 5, "car": 1, "time": 16.55, "quality": "Showcase"},
-        {"output": shot_path("aventador_side"),    "spawn": 2, "cam": 6, "car": 1, "time": 16.55, "quality": "Showcase"},
-        {"output": shot_path("aventador_wheel"),   "spawn": 2, "cam": 7, "car": 1, "time": 16.55, "quality": "Showcase"},
-        {"output": shot_path("aventador_cockpit"), "spawn": 2, "cam": 4, "car": 1, "time": 16.55, "quality": "Showcase"},
-    ]
-    batches["batch4_cars_8.json"] = b4
+    # Batch 4: Section 3(d) - 458 Spider + two seeded garage cars (front 3/4, side, wheel close-up, cockpit)
+    show_cars = pick_showcase_cars(ver_num)
+    b4 = []
+    car_tags = []
+    for cid in show_cars:
+        for view, cam in (("front34", 5), ("side", 6), ("wheel", 7), ("cockpit", 4)):
+            tag = f"{car_tag(cid)}_{view}"
+            car_tags.append(tag)
+            b4.append({"output": shot_path(tag), "spawn": 2, "cam": cam, "car_id": cid, "time": 16.55, "quality": "Showcase"})
+    batches["batch4_cars.json"] = b4
 
     for bname, items in batches.items():
         with open(os.path.join(args.out_dir, bname), "w") as f:
@@ -210,8 +243,7 @@ def main():
     bg_tags = (
         [f"rand_{i:02d}" for i in range(1, 13)]
         + ["motion_highway", "motion_town", "motion_mountain"]
-        + ["ferrari_front34", "ferrari_side", "ferrari_wheel", "ferrari_cockpit",
-           "aventador_front34", "aventador_side", "aventador_wheel", "aventador_cockpit"]
+        + car_tags
         + ["frankton_lake_golden", "frankton_lake_dusk", "queenstown_centre_golden", "queenstown_centre_dusk"]
         + ["kawarau_bridge_side", "lake_submerged"]
     )
@@ -223,7 +255,9 @@ def main():
         "seed": ver_num,
         "random_12": rand_picks,
         "review_fixed_10": [t for t, _ in fixed_10_specs],
+        "review_fixed_10_seat": [f"{t}_seat" for t, _ in fixed_10_specs],
         "review_seeded_6_from_bg": review_6,
+        "showcase_cars": show_cars,
         "batches": list(batches.keys()),
     }
     man_path = os.path.join(args.shots_dir, f"ue5_{ver}_capture_manifest.json")

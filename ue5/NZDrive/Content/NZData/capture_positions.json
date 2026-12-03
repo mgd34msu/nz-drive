@@ -1,0 +1,147 @@
+{
+ "_doc": "All game-frame (Unreal cm) positions used by scripts/generate_capture_batches.py. teleport=[x,y,z,yaw]; free_cam=[x,y,z,pitch,yaw,fov]. Run the frame-v2 converter (scripts/nz_frame.py) over every x,y,z here at the frame switch. Spawn-point captures reference map_manifest.json spawn_points by index.",
+ "frame": "v1",
+ "fixed": {
+  "frankton_lake": {
+   "spawn": 0
+  },
+  "crown_range": {
+   "spawn": 1
+  },
+  "mcdonnell_alps": {
+   "spawn": 2
+  },
+  "showcase_34": {
+   "spawn": 2,
+   "cam": 3
+  },
+  "frankton_ysplit": {
+   "teleport": [
+    -327500,
+    253300,
+    35520,
+    -6.0
+   ],
+   "lane_offset": 110
+  },
+  "frankton_roundabout": {
+   "teleport": [
+    -322400,
+    252500,
+    35540,
+    -12.0
+   ],
+   "lane_offset": -155
+  },
+  "kawarau_bridge": {
+   "teleport": [
+    -300820,
+    389600,
+    32120,
+    89.0
+   ],
+   "lane_offset": 110
+  },
+  "queenstown_city": {
+   "teleport": [
+    -812292,
+    452037,
+    34588,
+    -50.3
+   ],
+   "lane_offset": 110
+  },
+  "arrowtown_village": {
+   "teleport": [
+    533244,
+    -535760,
+    40733,
+    -102.7
+   ],
+   "lane_offset": 110
+  },
+  "queenstown_centre": {
+   "teleport": [
+    -874914,
+    418618,
+    31606,
+    135.7
+   ],
+   "lane_offset": 110,
+   "_note": "Shotover Street near Camp St, heading SW to Beach St / lakefront"
+  }
+ },
+ "motion": {
+  "motion_highway": {
+   "spawn": 3,
+   "cruise_kph": 144.0,
+   "lead_m": 160
+  },
+  "motion_town": {
+   "teleport": [
+    -535000,
+    315000,
+    32600,
+    -14.0
+   ],
+   "cruise_kph": 140.0,
+   "lead_m": 160
+  },
+  "motion_mountain": {
+   "teleport": [
+    841246,
+    -188202,
+    63969,
+    163.6
+   ],
+   "cruise_kph": 140.0,
+   "lead_m": 170
+  }
+ },
+ "kawarau_bridge_side": {
+  "teleport": [
+   -304263,
+   401340,
+   32120,
+   89.0
+  ],
+  "lane_offset": 110,
+  "free_cam": [
+   -294800,
+   397200,
+   31820,
+   -2.5,
+   168.0,
+   56.0
+  ]
+ },
+ "lake_submerged": {
+  "teleport": [
+   -510468,
+   309160,
+   31020,
+   25.0
+  ],
+  "lane_offset": 0
+ },
+ "town_zones_cm": [
+  [
+   "Queenstown",
+   -855000.0,
+   435000.0,
+   95000.0
+  ],
+  [
+   "Frankton",
+   -305000.0,
+   260000.0,
+   75000.0
+  ],
+  [
+   "Arrowtown",
+   510000.0,
+   -565000.0,
+   75000.0
+  ]
+ ]
+}

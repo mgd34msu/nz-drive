@@ -1,0 +1,1347 @@
+{
+ "version": 1,
+ "cars": [
+  {
+   "id": "porsche_991_2_carrera_s",
+   "year": 2017,
+   "make": "Porsche",
+   "model": "911 Carrera S (991.2)",
+   "generation": "991.2",
+   "category": "SPORTS CAR",
+   "pi": 820,
+   "body_mesh": "/Game/Vehicles/Cars/Porsche9912CarreraS/SM_Porsche9912CarreraS_Body.SM_Porsche9912CarreraS_Body",
+   "wheel_meshes": [
+    "/Game/Vehicles/Cars/Porsche9912CarreraS/SM_Porsche9912CarreraS_Wheel_FL.SM_Porsche9912CarreraS_Wheel_FL",
+    "/Game/Vehicles/Cars/Porsche9912CarreraS/SM_Porsche9912CarreraS_Wheel_FR.SM_Porsche9912CarreraS_Wheel_FR",
+    "/Game/Vehicles/Cars/Porsche9912CarreraS/SM_Porsche9912CarreraS_Wheel_RL.SM_Porsche9912CarreraS_Wheel_RL",
+    "/Game/Vehicles/Cars/Porsche9912CarreraS/SM_Porsche9912CarreraS_Wheel_RR.SM_Porsche9912CarreraS_Wheel_RR"
+   ],
+   "caliper_meshes": [
+    "/Game/Vehicles/Cars/Porsche9912CarreraS/SM_Porsche9912CarreraS_Caliper_FL.SM_Porsche9912CarreraS_Caliper_FL",
+    "/Game/Vehicles/Cars/Porsche9912CarreraS/SM_Porsche9912CarreraS_Caliper_FR.SM_Porsche9912CarreraS_Caliper_FR",
+    "/Game/Vehicles/Cars/Porsche9912CarreraS/SM_Porsche9912CarreraS_Caliper_RL.SM_Porsche9912CarreraS_Caliper_RL",
+    "/Game/Vehicles/Cars/Porsche9912CarreraS/SM_Porsche9912CarreraS_Caliper_RR.SM_Porsche9912CarreraS_Caliper_RR"
+   ],
+   "hubs_cm": [
+    [
+     122.5,
+     -76.9,
+     33.86
+    ],
+    [
+     122.5,
+     76.9,
+     33.86
+    ],
+    [
+     -122.5,
+     -74.25,
+     34.43
+    ],
+    [
+     -122.5,
+     74.25,
+     34.43
+    ]
+   ],
+   "tyre_radius_cm": [
+    33.82,
+    33.82,
+    34.48,
+    34.48
+   ],
+   "tyre_width_cm": [
+    24.85,
+    24.85,
+    32.57,
+    32.57
+   ],
+   "body_min_cm": [
+    -228.7,
+    -98.9,
+    9.3
+   ],
+   "body_max_cm": [
+    223.2,
+    98.9,
+    128.4
+   ],
+   "cockpit_eye_cm": [
+    -14.56,
+    33.38,
+    101.59
+   ],
+   "driver": {
+    "hip_cm": [
+     -18.3,
+     33.4,
+     31.6
+    ],
+    "recline_deg": 25.0,
+    "lhd": false,
+    "mesh": "/Game/Vehicles/Drivers/DriverPorsche9912CarreraS/SM_DriverPorsche9912CarreraS.SM_DriverPorsche9912CarreraS",
+    "fp_mesh": "/Game/Vehicles/Drivers/DriverPorsche9912CarreraS/SM_DriverPorsche9912CarreraS_FP.SM_DriverPorsche9912CarreraS_FP",
+    "seat_cm": [
+     -18.3,
+     33.4,
+     31.6
+    ],
+    "eye_cm": [
+     -14.56,
+     33.38,
+     101.59
+    ]
+   },
+   "steering": {
+    "centre_cm": [
+     36.68,
+     33.4,
+     76.64
+    ],
+    "normal": [
+     -0.9889,
+     -0.0694,
+     0.1315
+    ],
+    "radius_cm": 18.94
+   },
+   "cluster": null,
+   "needles": [
+    {
+     "mesh_key": "needle_0",
+     "kind": "temp",
+     "pivot_cm": [
+      45.5,
+      49.0,
+      79.8
+     ],
+     "axis": [
+      -0.93712,
+      -0.1085,
+      0.33171
+     ],
+     "min_value": 60,
+     "max_value": 120,
+     "min_angle_deg": 0.0,
+     "max_angle_deg": 90.0,
+     "mesh": "/Game/Vehicles/Cars/Porsche9912CarreraS/SM_Porsche9912CarreraS_Needle_0.SM_Porsche9912CarreraS_Needle_0"
+    },
+    {
+     "mesh_key": "needle_1",
+     "kind": "fuel",
+     "pivot_cm": [
+      45.0,
+      47.9,
+      78.0
+     ],
+     "axis": [
+      -0.93346,
+      -0.16129,
+      0.32038
+     ],
+     "min_value": 0,
+     "max_value": 1,
+     "min_angle_deg": 0.0,
+     "max_angle_deg": 90.0,
+     "mesh": "/Game/Vehicles/Cars/Porsche9912CarreraS/SM_Porsche9912CarreraS_Needle_1.SM_Porsche9912CarreraS_Needle_1"
+    },
+    {
+     "mesh_key": "needle_2",
+     "kind": "rpm",
+     "pivot_cm": [
+      47.6,
+      33.1,
+      82.7
+     ],
+     "axis": [
+      -0.96668,
+      -0.0026,
+      0.25599
+     ],
+     "min_value": 0,
+     "max_value": 8000,
+     "min_angle_deg": 0.0,
+     "max_angle_deg": 270.0,
+     "mesh": "/Game/Vehicles/Cars/Porsche9912CarreraS/SM_Porsche9912CarreraS_Needle_2.SM_Porsche9912CarreraS_Needle_2"
+    },
+    {
+     "mesh_key": "needle_3",
+     "kind": "speed",
+     "pivot_cm": [
+      47.6,
+      24.3,
+      80.4
+     ],
+     "axis": [
+      -0.96688,
+      -0.0034,
+      0.2552
+     ],
+     "min_value": 0,
+     "max_value": 330,
+     "min_angle_deg": 0.0,
+     "max_angle_deg": 165.0,
+     "mesh": "/Game/Vehicles/Cars/Porsche9912CarreraS/SM_Porsche9912CarreraS_Needle_3.SM_Porsche9912CarreraS_Needle_3"
+    },
+    {
+     "mesh_key": "needle_4",
+     "kind": "temp",
+     "pivot_cm": [
+      45.5,
+      17.7,
+      79.8
+     ],
+     "axis": [
+      -0.94507,
+      0.0761,
+      0.31789
+     ],
+     "min_value": 60,
+     "max_value": 150,
+     "min_angle_deg": 0.0,
+     "max_angle_deg": 90.0,
+     "mesh": "/Game/Vehicles/Cars/Porsche9912CarreraS/SM_Porsche9912CarreraS_Needle_4.SM_Porsche9912CarreraS_Needle_4"
+    },
+    {
+     "mesh_key": "needle_5",
+     "kind": "oil_pressure",
+     "pivot_cm": [
+      44.9,
+      18.4,
+      78.1
+     ],
+     "axis": [
+      -0.94593,
+      0.0769,
+      0.31511
+     ],
+     "min_value": 0,
+     "max_value": 5,
+     "min_angle_deg": 0.0,
+     "max_angle_deg": 90.0,
+     "mesh": "/Game/Vehicles/Cars/Porsche9912CarreraS/SM_Porsche9912CarreraS_Needle_5.SM_Porsche9912CarreraS_Needle_5"
+    },
+    {
+     "mesh_key": "needle_6",
+     "kind": "steer",
+     "pivot_cm": [
+      36.7,
+      33.4,
+      76.6
+     ],
+     "axis": [
+      -0.98766,
+      -0.0704,
+      0.13989
+     ],
+     "min_value": -1.0,
+     "max_value": 1.0,
+     "min_angle_deg": -420.0,
+     "max_angle_deg": 420.0,
+     "mesh": "/Game/Vehicles/Cars/Porsche9912CarreraS/SM_Porsche9912CarreraS_Needle_6.SM_Porsche9912CarreraS_Needle_6"
+    }
+   ],
+   "mirrors": [
+    {
+     "slot": "mirror_live_0",
+     "kind": "interior",
+     "centre_cm": [
+      22.96,
+      0.05,
+      112.08
+     ],
+     "normal": [
+      -0.9999,
+      -0.0,
+      -0.0169
+     ],
+     "width_cm": 22.93,
+     "height_cm": 5.37
+    },
+    {
+     "slot": "mirror_live_1",
+     "kind": "wing",
+     "centre_cm": [
+      25.71,
+      -89.52,
+      91.31
+     ],
+     "normal": [
+      -0.8465,
+      0.5319,
+      0.0224
+     ],
+     "width_cm": 16.54,
+     "height_cm": 12.99
+    },
+    {
+     "slot": "mirror_live_2",
+     "kind": "wing",
+     "centre_cm": [
+      25.71,
+      89.52,
+      91.31
+     ],
+     "normal": [
+      -0.8465,
+      -0.5319,
+      0.0224
+     ],
+     "width_cm": 16.54,
+     "height_cm": 12.99
+    }
+   ],
+   "readouts": [
+    "gear",
+    "speed"
+   ],
+   "head_lamps_cm": [
+    [
+     202.4,
+     -62.1,
+     47.6
+    ],
+    [
+     202.3,
+     62.4,
+     47.6
+    ]
+   ],
+   "tail_lamps_cm": [
+    [
+     -208.4,
+     -53.8,
+     63.0
+    ],
+    [
+     -208.4,
+     53.8,
+     63.0
+    ]
+   ],
+   "physics": {
+    "mass_kg": 1380,
+    "power_hp": 345.205,
+    "torque_nm": 390,
+    "redline_rpm": 7800,
+    "drivetrain": "RWD",
+    "engine_position": "rear",
+    "gear_ratios": [
+     3.91,
+     2.29,
+     1.55,
+     1.3,
+     1.08,
+     0.88,
+     0.71
+    ],
+    "final_drive": 3.44,
+    "top_speed_kph": 289,
+    "max_steer_deg": 33,
+    "tyre_grip": 1.0
+   },
+   "audio": {
+    "engine": "flat6_turbo",
+    "cylinders": 6
+   },
+   "paints": [
+    {
+     "name": "Racing Yellow",
+     "color": [
+      0.86,
+      0.56,
+      0.012
+     ],
+     "finish": "solid"
+    },
+    {
+     "name": "Guards Red",
+     "color": [
+      0.36,
+      0.0035,
+      0.006
+     ],
+     "finish": "solid"
+    },
+    {
+     "name": "Carrara White",
+     "color": [
+      0.8963,
+      0.8879,
+      0.8388
+     ],
+     "finish": "solid"
+    },
+    {
+     "name": "Black",
+     "color": [
+      0.0033,
+      0.0033,
+      0.0033
+     ],
+     "finish": "solid"
+    },
+    {
+     "name": "Platinum Silver Metallic",
+     "color": [
+      0.4851,
+      0.4969,
+      0.5089
+     ],
+     "finish": "metallic"
+    },
+    {
+     "name": "Aqua Blue Metallic",
+     "color": [
+      0.0482,
+      0.2122,
+      0.3813
+     ],
+     "finish": "metallic"
+    },
+    {
+     "name": "Dark Blue Metallic",
+     "color": [
+      0.0123,
+      0.0232,
+      0.063
+     ],
+     "finish": "metallic"
+    },
+    {
+     "name": "Ruby Red Metallic",
+     "color": [
+      0.1946,
+      0.0116,
+      0.0232
+     ],
+     "finish": "metallic"
+    },
+    {
+     "name": "Anthracite Brown Metallic",
+     "color": [
+      0.0437,
+      0.0296,
+      0.0242
+     ],
+     "finish": "metallic"
+    },
+    {
+     "name": "Agate Grey Metallic",
+     "color": [
+      0.1559,
+      0.159,
+      0.162
+     ],
+     "finish": "metallic"
+    },
+    {
+     "name": "Basalt Black Metallic",
+     "color": [
+      0.0116,
+      0.0123,
+      0.0137
+     ],
+     "finish": "metallic"
+    },
+    {
+     "name": "GT Silver Metallic",
+     "color": [
+      0.3968,
+      0.4125,
+      0.4233
+     ],
+     "finish": "metallic"
+    },
+    {
+     "name": "Lime Gold Metallic",
+     "color": [
+      0.4793,
+      0.3813,
+      0.1714
+     ],
+     "finish": "metallic"
+    },
+    {
+     "name": "Cognac Metallic",
+     "color": [
+      0.1946,
+      0.0685,
+      0.0232
+     ],
+     "finish": "metallic"
+    }
+   ],
+   "open_top": false,
+   "licence": "CC-BY-4.0 as published (provenance unverified: parent model page deleted; see 991_2/SOURCE.txt)"
+  },
+  {
+   "id": "porsche_992_turbo_s",
+   "year": 2021,
+   "make": "Porsche",
+   "model": "911 Turbo S (992)",
+   "generation": "992",
+   "category": "SPORTS CAR",
+   "pi": 900,
+   "body_mesh": "/Game/Vehicles/Cars/Porsche992TurboS/SM_Porsche992TurboS_Body.SM_Porsche992TurboS_Body",
+   "wheel_meshes": [
+    "/Game/Vehicles/Cars/Porsche992TurboS/SM_Porsche992TurboS_Wheel_FL.SM_Porsche992TurboS_Wheel_FL",
+    "/Game/Vehicles/Cars/Porsche992TurboS/SM_Porsche992TurboS_Wheel_FR.SM_Porsche992TurboS_Wheel_FR",
+    "/Game/Vehicles/Cars/Porsche992TurboS/SM_Porsche992TurboS_Wheel_RL.SM_Porsche992TurboS_Wheel_RL",
+    "/Game/Vehicles/Cars/Porsche992TurboS/SM_Porsche992TurboS_Wheel_RR.SM_Porsche992TurboS_Wheel_RR"
+   ],
+   "caliper_meshes": [
+    "/Game/Vehicles/Cars/Porsche992TurboS/SM_Porsche992TurboS_Caliper_FL.SM_Porsche992TurboS_Caliper_FL",
+    "/Game/Vehicles/Cars/Porsche992TurboS/SM_Porsche992TurboS_Caliper_FR.SM_Porsche992TurboS_Caliper_FR",
+    "/Game/Vehicles/Cars/Porsche992TurboS/SM_Porsche992TurboS_Caliper_RL.SM_Porsche992TurboS_Caliper_RL",
+    "/Game/Vehicles/Cars/Porsche992TurboS/SM_Porsche992TurboS_Caliper_RR.SM_Porsche992TurboS_Caliper_RR"
+   ],
+   "hubs_cm": [
+    [
+     122.5,
+     -77.81,
+     34.23
+    ],
+    [
+     122.5,
+     77.81,
+     34.23
+    ],
+    [
+     -122.5,
+     -78.44,
+     34.7
+    ],
+    [
+     -122.5,
+     78.44,
+     34.7
+    ]
+   ],
+   "tyre_radius_cm": [
+    33.6,
+    33.6,
+    35.33,
+    35.33
+   ],
+   "tyre_width_cm": [
+    27.62,
+    27.62,
+    33.88,
+    33.88
+   ],
+   "body_min_cm": [
+    -229.3,
+    -101.3,
+    8.2
+   ],
+   "body_max_cm": [
+    223.9,
+    101.3,
+    130.3
+   ],
+   "cockpit_eye_cm": [
+    -27.76,
+    33.98,
+    104.49
+   ],
+   "driver": {
+    "hip_cm": [
+     -31.5,
+     34.0,
+     34.5
+    ],
+    "recline_deg": 25.0,
+    "lhd": false,
+    "mesh": "/Game/Vehicles/Drivers/DriverPorsche992TurboS/SM_DriverPorsche992TurboS.SM_DriverPorsche992TurboS",
+    "fp_mesh": "/Game/Vehicles/Drivers/DriverPorsche992TurboS/SM_DriverPorsche992TurboS_FP.SM_DriverPorsche992TurboS_FP",
+    "seat_cm": [
+     -31.5,
+     34.0,
+     34.5
+    ],
+    "eye_cm": [
+     -27.76,
+     33.98,
+     104.49
+    ]
+   },
+   "steering": {
+    "centre_cm": [
+     23.49,
+     33.97,
+     79.45
+    ],
+    "normal": [
+     -0.9628,
+     -0.0494,
+     0.2657
+    ],
+    "radius_cm": 17.5
+   },
+   "cluster": null,
+   "needles": [
+    {
+     "mesh_key": "needle_0",
+     "kind": "rpm",
+     "pivot_cm": [
+      46.3,
+      34.0,
+      84.5
+     ],
+     "axis": [
+      -0.99494,
+      -0.0,
+      0.1005
+     ],
+     "min_value": 0,
+     "max_value": 8000,
+     "min_angle_deg": 0.0,
+     "max_angle_deg": 232.3,
+     "mesh": "/Game/Vehicles/Cars/Porsche992TurboS/SM_Porsche992TurboS_Needle_0.SM_Porsche992TurboS_Needle_0"
+    },
+    {
+     "mesh_key": "needle_1",
+     "kind": "steer",
+     "pivot_cm": [
+      23.5,
+      34.0,
+      79.5
+     ],
+     "axis": [
+      -0.96098,
+      -0.0529,
+      0.2715
+     ],
+     "min_value": -1.0,
+     "max_value": 1.0,
+     "min_angle_deg": -420.0,
+     "max_angle_deg": 420.0,
+     "mesh": "/Game/Vehicles/Cars/Porsche992TurboS/SM_Porsche992TurboS_Needle_1.SM_Porsche992TurboS_Needle_1"
+    }
+   ],
+   "mirrors": [
+    {
+     "slot": "mirror_live_0",
+     "kind": "interior",
+     "centre_cm": [
+      23.92,
+      0.0,
+      113.34
+     ],
+     "normal": [
+      -0.9991,
+      0.0,
+      -0.0418
+     ],
+     "width_cm": 21.1,
+     "height_cm": 5.47
+    },
+    {
+     "slot": "mirror_live_1",
+     "kind": "wing",
+     "centre_cm": [
+      25.96,
+      91.96,
+      93.61
+     ],
+     "normal": [
+      -0.9393,
+      -0.3362,
+      0.068
+     ],
+     "width_cm": 16.81,
+     "height_cm": 11.36
+    },
+    {
+     "slot": "mirror_live_2",
+     "kind": "wing",
+     "centre_cm": [
+      25.96,
+      -91.96,
+      93.61
+     ],
+     "normal": [
+      -0.9393,
+      0.3362,
+      0.068
+     ],
+     "width_cm": 16.81,
+     "height_cm": 11.36
+    }
+   ],
+   "readouts": [
+    "gear",
+    "speed"
+   ],
+   "head_lamps_cm": [
+    [
+     186.0,
+     -62.0,
+     68.0
+    ],
+    [
+     186.0,
+     62.0,
+     68.0
+    ]
+   ],
+   "tail_lamps_cm": [
+    [
+     -209.6,
+     -41.8,
+     77.5
+    ],
+    [
+     -209.6,
+     41.8,
+     77.5
+    ]
+   ],
+   "physics": {
+    "mass_kg": 1505,
+    "power_hp": 379.7255,
+    "torque_nm": 450,
+    "redline_rpm": 7020.000000000001,
+    "drivetrain": "RWD",
+    "engine_position": "rear",
+    "top_speed_kph": 293,
+    "max_steer_deg": 33,
+    "tyre_grip": 1.05
+   },
+   "audio": {
+    "engine": "flat6_turbo",
+    "cylinders": 6
+   },
+   "paints": [
+    {
+     "name": "GT Silver Metallic",
+     "color": [
+      0.3968,
+      0.4125,
+      0.4233
+     ],
+     "finish": "metallic"
+    },
+    {
+     "name": "White",
+     "color": [
+      0.8796,
+      0.8796,
+      0.855
+     ],
+     "finish": "solid"
+    },
+    {
+     "name": "Black",
+     "color": [
+      0.0033,
+      0.0033,
+      0.0033
+     ],
+     "finish": "solid"
+    },
+    {
+     "name": "Guards Red",
+     "color": [
+      0.5776,
+      0.0052,
+      0.0273
+     ],
+     "finish": "solid"
+    },
+    {
+     "name": "Racing Yellow",
+     "color": [
+      0.9301,
+      0.6376,
+      0.0
+     ],
+     "finish": "solid"
+    },
+    {
+     "name": "Carrara White Metallic",
+     "color": [
+      0.8469,
+      0.8469,
+      0.807
+     ],
+     "finish": "metallic"
+    },
+    {
+     "name": "Jet Black Metallic",
+     "color": [
+      0.007,
+      0.007,
+      0.008
+     ],
+     "finish": "metallic"
+    },
+    {
+     "name": "Agate Grey Metallic",
+     "color": [
+      0.1559,
+      0.159,
+      0.162
+     ],
+     "finish": "metallic"
+    },
+    {
+     "name": "Gentian Blue Metallic",
+     "color": [
+      0.013,
+      0.0497,
+      0.2542
+     ],
+     "finish": "metallic"
+    },
+    {
+     "name": "Night Blue Metallic",
+     "color": [
+      0.011,
+      0.0152,
+      0.0513
+     ],
+     "finish": "metallic"
+    },
+    {
+     "name": "Aventurine Green Metallic",
+     "color": [
+      0.0284,
+      0.0742,
+      0.0497
+     ],
+     "finish": "metallic"
+    },
+    {
+     "name": "Python Green",
+     "color": [
+      0.159,
+      0.3813,
+      0.0437
+     ],
+     "finish": "solid"
+    },
+    {
+     "name": "Chalk",
+     "color": [
+      0.5841,
+      0.5711,
+      0.5271
+     ],
+     "finish": "solid"
+    },
+    {
+     "name": "Miami Blue",
+     "color": [
+      0.0137,
+      0.3864,
+      0.6724
+     ],
+     "finish": "solid"
+    }
+   ],
+   "open_top": false,
+   "licence": "CC-BY-4.0"
+  },
+  {
+   "id": "ferrari_458_spider",
+   "year": 2011,
+   "make": "Ferrari",
+   "model": "458 Spider",
+   "generation": "458",
+   "category": "MODERN SUPERCAR",
+   "pi": 912,
+   "body_mesh": "/Game/Vehicles/Cars/Ferrari458Spider/SM_Ferrari458Spider_Body.SM_Ferrari458Spider_Body",
+   "wheel_meshes": [
+    "/Game/Vehicles/Cars/Ferrari458Spider/SM_Ferrari458Spider_Wheel_FL.SM_Ferrari458Spider_Wheel_FL",
+    "/Game/Vehicles/Cars/Ferrari458Spider/SM_Ferrari458Spider_Wheel_FR.SM_Ferrari458Spider_Wheel_FR",
+    "/Game/Vehicles/Cars/Ferrari458Spider/SM_Ferrari458Spider_Wheel_RL.SM_Ferrari458Spider_Wheel_RL",
+    "/Game/Vehicles/Cars/Ferrari458Spider/SM_Ferrari458Spider_Wheel_RR.SM_Ferrari458Spider_Wheel_RR"
+   ],
+   "caliper_meshes": [
+    "/Game/Vehicles/Cars/Ferrari458Spider/SM_Ferrari458Spider_Caliper_FL.SM_Ferrari458Spider_Caliper_FL",
+    "/Game/Vehicles/Cars/Ferrari458Spider/SM_Ferrari458Spider_Caliper_FR.SM_Ferrari458Spider_Caliper_FR",
+    "/Game/Vehicles/Cars/Ferrari458Spider/SM_Ferrari458Spider_Caliper_RL.SM_Ferrari458Spider_Caliper_RL",
+    "/Game/Vehicles/Cars/Ferrari458Spider/SM_Ferrari458Spider_Caliper_RR.SM_Ferrari458Spider_Caliper_RR"
+   ],
+   "hubs_cm": [
+    [
+     132.8,
+     -83.05,
+     35.74
+    ],
+    [
+     132.2,
+     83.04,
+     35.87
+    ],
+    [
+     -132.18,
+     -81.72,
+     35.87
+    ],
+    [
+     -132.82,
+     81.72,
+     35.74
+    ]
+   ],
+   "tyre_radius_cm": [
+    35.8,
+    35.8,
+    35.8,
+    35.8
+   ],
+   "tyre_width_cm": [
+    24.92,
+    24.92,
+    27.39,
+    27.39
+   ],
+   "body_min_cm": [
+    -209.6,
+    -112.3,
+    11.5
+   ],
+   "body_max_cm": [
+    243.7,
+    113.3,
+    123.5
+   ],
+   "cockpit_eye_cm": [
+    -3.6,
+    34.09,
+    102.87
+   ],
+   "driver": {
+    "hip_z_cm": 33.0,
+    "hip_to_wheel_cm": 60.0,
+    "recline_deg": 26.0,
+    "lhd": false,
+    "hip_to_pedal_cm": 80.0,
+    "pedal_drop_cm": 13.0,
+    "mesh": "/Game/Vehicles/Drivers/DriverFerrari458Spider/SM_DriverFerrari458Spider.SM_DriverFerrari458Spider",
+    "fp_mesh": "/Game/Vehicles/Drivers/DriverFerrari458Spider/SM_DriverFerrari458Spider_FP.SM_DriverFerrari458Spider_FP",
+    "seat_cm": [
+     -6.619999999999997,
+     34.11,
+     33.0
+    ],
+    "eye_cm": [
+     -3.6,
+     34.09,
+     102.87
+    ]
+   },
+   "steering": {
+    "centre_cm": [
+     53.38,
+     34.11,
+     79.85
+    ],
+    "normal": [
+     -0.941,
+     0.003,
+     0.3385
+    ],
+    "radius_cm": 18.46
+   },
+   "cluster": {
+    "aspect": 2.6666666666666665,
+    "needles": [
+     {
+      "kind": "rpm",
+      "c": [
+       0.5,
+       0.5
+      ],
+      "r": 0.4388020833333333,
+      "a0": 135.0,
+      "a1": 405.0,
+      "max": 10000,
+      "color": [
+       222,
+       28,
+       20
+      ]
+     }
+    ],
+    "arcs": [],
+    "speed_text": {
+     "x": 0.8168212890625,
+     "y": 0.3690104166666666,
+     "h": 0.26
+    },
+    "gear_text": {
+     "x": 0.83,
+     "y": 0.7,
+     "h": 0.16,
+     "color": [
+      255,
+      196,
+      40
+     ]
+    }
+   },
+   "needles": [],
+   "mirrors": [],
+   "readouts": [],
+   "head_lamps_cm": [
+    [
+     194.5,
+     -70.6,
+     65.1
+    ],
+    [
+     194.0,
+     72.1,
+     65.0
+    ]
+   ],
+   "tail_lamps_cm": [
+    [
+     -186.4,
+     -75.2,
+     87.0
+    ],
+    [
+     -186.8,
+     73.8,
+     86.9
+    ]
+   ],
+   "physics": {
+    "mass_kg": 1535,
+    "power_hp": 562,
+    "torque_nm": 540,
+    "redline_rpm": 9000,
+    "idle_rpm": 1000,
+    "top_speed_kph": 320,
+    "drivetrain": "RWD",
+    "front_torque_ratio": 0.0,
+    "engine_position": "mid",
+    "gear_ratios": [
+     3.08,
+     2.19,
+     1.63,
+     1.29,
+     1.03,
+     0.84,
+     0.69
+    ],
+    "final_drive": 4.44,
+    "max_steer_deg": 38,
+    "drag_coefficient": 0.33,
+    "tyre_grip": 1.0,
+    "body_z_offset_cm": -13.5
+   },
+   "audio": {
+    "engine": "V8_flat_plane",
+    "cylinders": 8
+   },
+   "paints": [
+    {
+     "name": "Rosso Corsa",
+     "color": [
+      0.36,
+      0.006,
+      0.008
+     ],
+     "finish": "solid"
+    },
+    {
+     "name": "Giallo Modena",
+     "color": [
+      0.8,
+      0.5,
+      0.015
+     ],
+     "finish": "solid"
+    },
+    {
+     "name": "Nero Daytona",
+     "color": [
+      0.012,
+      0.012,
+      0.014
+     ],
+     "finish": "metallic"
+    },
+    {
+     "name": "Blu Tour de France",
+     "color": [
+      0.018,
+      0.05,
+      0.25
+     ],
+     "finish": "metallic"
+    }
+   ],
+   "open_top": true,
+   "licence": "CC-BY-4.0 (three.js example model; see CREDITS.md)"
+  },
+  {
+   "id": "lamborghini_aventador",
+   "year": 2012,
+   "make": "Lamborghini",
+   "model": "Aventador LP700-4",
+   "generation": "LB834",
+   "category": "V12 SUPERCAR",
+   "pi": 945,
+   "body_mesh": "/Game/Vehicles/Cars/LamborghiniAventador/SM_LamborghiniAventador_Body.SM_LamborghiniAventador_Body",
+   "wheel_meshes": [
+    "/Game/Vehicles/Cars/LamborghiniAventador/SM_LamborghiniAventador_Wheel_FL.SM_LamborghiniAventador_Wheel_FL",
+    "/Game/Vehicles/Cars/LamborghiniAventador/SM_LamborghiniAventador_Wheel_FR.SM_LamborghiniAventador_Wheel_FR",
+    "/Game/Vehicles/Cars/LamborghiniAventador/SM_LamborghiniAventador_Wheel_RL.SM_LamborghiniAventador_Wheel_RL",
+    "/Game/Vehicles/Cars/LamborghiniAventador/SM_LamborghiniAventador_Wheel_RR.SM_LamborghiniAventador_Wheel_RR"
+   ],
+   "caliper_meshes": [
+    "/Game/Vehicles/Cars/LamborghiniAventador/SM_LamborghiniAventador_Caliper_FL.SM_LamborghiniAventador_Caliper_FL",
+    "/Game/Vehicles/Cars/LamborghiniAventador/SM_LamborghiniAventador_Caliper_FR.SM_LamborghiniAventador_Caliper_FR",
+    "/Game/Vehicles/Cars/LamborghiniAventador/SM_LamborghiniAventador_Caliper_RL.SM_LamborghiniAventador_Caliper_RL",
+    "/Game/Vehicles/Cars/LamborghiniAventador/SM_LamborghiniAventador_Caliper_RR.SM_LamborghiniAventador_Caliper_RR"
+   ],
+   "hubs_cm": [
+    [
+     135.0,
+     -87.42,
+     34.42
+    ],
+    [
+     135.0,
+     87.42,
+     34.42
+    ],
+    [
+     -135.0,
+     -84.6,
+     34.42
+    ],
+    [
+     -135.0,
+     84.6,
+     34.42
+    ]
+   ],
+   "tyre_radius_cm": [
+    34.42,
+    34.42,
+    34.42,
+    34.42
+   ],
+   "tyre_width_cm": [
+    22.04,
+    22.04,
+    22.04,
+    22.04
+   ],
+   "body_min_cm": [
+    -228.6,
+    -113.2,
+    13.1
+   ],
+   "body_max_cm": [
+    247.3,
+    113.2,
+    116.3
+   ],
+   "cockpit_eye_cm": [
+    -9.21,
+    37.57,
+    94.29
+   ],
+   "driver": {
+    "hip_z_cm": 25.0,
+    "hip_to_wheel_cm": 60.0,
+    "recline_deg": 30.0,
+    "lhd": false,
+    "hip_to_pedal_cm": 80.0,
+    "pedal_drop_cm": 13.0,
+    "mesh": "/Game/Vehicles/Drivers/DriverLamborghiniAventador/SM_DriverLamborghiniAventador.SM_DriverLamborghiniAventador",
+    "fp_mesh": "/Game/Vehicles/Drivers/DriverLamborghiniAventador/SM_DriverLamborghiniAventador_FP.SM_DriverLamborghiniAventador_FP",
+    "seat_cm": [
+     -9.329999999999998,
+     37.59,
+     25.0
+    ],
+    "eye_cm": [
+     -9.21,
+     37.57,
+     94.29
+    ]
+   },
+   "steering": {
+    "centre_cm": [
+     50.67,
+     37.59,
+     74.82
+    ],
+    "normal": [
+     -0.9609,
+     -0.0013,
+     0.277
+    ],
+    "radius_cm": 19.72
+   },
+   "cluster": {
+    "aspect": 2.6666666666666665,
+    "needles": [],
+    "arcs": [
+     {
+      "kind": "rpm",
+      "c": [
+       0.5,
+       0.5598958333333334
+      ],
+      "r0": 0.34377604166666664,
+      "r1": 0.3997395833333333,
+      "a0": 150.0,
+      "a1": 390.0,
+      "max": 9000,
+      "red": 8350,
+      "segments": 61,
+      "color": [
+       90,
+       200,
+       255
+      ],
+      "red_color": [
+       235,
+       70,
+       30
+      ]
+     }
+    ],
+    "speed_text": {
+     "x": 0.5,
+     "y": 0.5198958333333333,
+     "h": 0.2
+    },
+    "gear_text": {
+     "x": 0.8,
+     "y": 0.52,
+     "h": 0.2,
+     "color": [
+      240,
+      120,
+      20
+     ]
+    }
+   },
+   "needles": [],
+   "mirrors": [
+    {
+     "slot": "mirror_live_0",
+     "kind": "interior",
+     "centre_cm": [
+      60.82,
+      0.63,
+      101.69
+     ],
+     "normal": [
+      -0.9467,
+      0.322,
+      0.0048
+     ],
+     "width_cm": 18.62,
+     "height_cm": 5.32
+    }
+   ],
+   "readouts": [],
+   "head_lamps_cm": [
+    [
+     205.6,
+     -64.9,
+     58.3
+    ],
+    [
+     205.6,
+     64.9,
+     58.3
+    ]
+   ],
+   "tail_lamps_cm": [
+    [
+     -206.4,
+     -58.7,
+     79.4
+    ],
+    [
+     -206.3,
+     58.7,
+     79.4
+    ]
+   ],
+   "physics": {
+    "mass_kg": 1625,
+    "power_hp": 690,
+    "torque_nm": 690,
+    "redline_rpm": 8500,
+    "idle_rpm": 900,
+    "top_speed_kph": 350,
+    "drivetrain": "AWD",
+    "front_torque_ratio": 0.3,
+    "engine_position": "mid",
+    "gear_ratios": [
+     3.91,
+     2.44,
+     1.81,
+     1.46,
+     1.19,
+     0.97,
+     0.84
+    ],
+    "final_drive": 2.86,
+    "max_steer_deg": 36,
+    "drag_coefficient": 0.33,
+    "tyre_grip": 1.0,
+    "body_z_offset_cm": -12.0
+   },
+   "audio": {
+    "engine": "V12",
+    "cylinders": 12
+   },
+   "paints": [
+    {
+     "name": "Arancio Argos",
+     "color": [
+      0.78,
+      0.13,
+      0.01
+     ],
+     "finish": "pearl"
+    },
+    {
+     "name": "Giallo Orion",
+     "color": [
+      0.8,
+      0.52,
+      0.012
+     ],
+     "finish": "metallic"
+    },
+    {
+     "name": "Bianco Isis",
+     "color": [
+      0.74,
+      0.75,
+      0.76
+     ],
+     "finish": "solid"
+    },
+    {
+     "name": "Nero Aldebaran",
+     "color": [
+      0.01,
+      0.01,
+      0.012
+     ],
+     "finish": "metallic"
+    }
+   ],
+   "open_top": false,
+   "licence": "UNVERIFIED (repository asset, origin not recorded; see report)"
+  }
+ ]
+}
