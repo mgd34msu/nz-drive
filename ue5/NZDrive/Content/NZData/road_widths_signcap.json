@@ -1,0 +1,16 @@
+{
+ "source": "council sign posts (data/real/corridor/signs.geojson) standing inside the modelled seal, mid-block, excluding island/junction/culvert signs; cap = median post offset - 0.6 m, floor 2.5 m; roads with a council kerb-survey width are not capped (kerbs are the better evidence)",
+ "seal_half_cap_m": {
+  "30471412": 5.28,
+  "392525537": 6.02,
+  "169549597": 2.5,
+  "150597678": 2.5,
+  "153510029": 2.5,
+  "169549593": 2.5,
+  "16952579": 2.78,
+  "190024132": 2.5,
+  "150597692": 2.5,
+  "971099294": 3.63,
+  "24868858": 2.5
+ }
+}

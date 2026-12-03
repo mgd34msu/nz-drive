@@ -117,6 +117,14 @@ def write_png_8(path, w, h, grid):
         f.write(png_chunk(b"IEND", b""))
 
 
+def _frame_xy(lat, lon):
+    """The single lat/lon -> game-frame conversion (nz_road_xsection.latlon_to_game_cm)."""
+    import sys
+    sys.path.insert(0, os.path.join(os.path.dirname(NZDATA), "Python"))
+    import nz_road_xsection as _xs
+    return _xs.latlon_to_game_cm(lat, lon)
+
+
 def dist2d(a, b):
     return math.hypot(a[0] - b[0], a[1] - b[1])
 
@@ -939,8 +947,7 @@ def main():
             hw = el.get("tags", {}).get("highway", "")
             if hw not in ("stop", "crossing"):
                 continue
-            nx = math.radians(el["lon"] - c_lon) * EARTH_R * math.cos(math.radians(c_lat)) * 100.0
-            ny = -math.radians(el["lat"] - c_lat) * EARTH_R * 100.0
+            nx, ny = _frame_xy(el["lat"], el["lon"])
             # Match nearest non-bridge, non-roundabout road segment
             best_d = 750.0
             best_hit = None
@@ -1020,5 +1027,639 @@ def main():
     print(f"[NZEng] Saved {ROADS_ENG} ({len(all_roads)} roads, {len(aprons)} junction aprons, {len(islands)} roundabout islands)!")
 
 
+def load_network_roads():
+    """Roads added by scripts/build_road_network.py (enabled stages in NZData/roadnet_stages.json)."""
+    reg_p = os.path.join(NZDATA, "roadnet_stages.json")
+    if not os.path.exists(reg_p):
+        return []
+    root = os.path.dirname(os.path.dirname(os.path.dirname(NZDATA)))
+    root = os.path.dirname(root)
+    out = []
+    for stage, info in json.load(open(reg_p)).get("stages", {}).items():
+        if not info.get("enabled", True):
+            continue
+        f = os.path.join(root, info["dir"], "network_roads.json")
+        if os.path.exists(f):
+            out += json.load(open(f))["roads"]
+    return out
+
+
+def postprocess_v55():
+    """v55 post-process that leaves the DEM untouched (other agents now own terrain):
+      1. road_mask.png (landscape grass density) rebuilt from the distance to each road's CLEAR edge
+         (seal + kerb + berm + footpath, from nz_road_xsection) instead of a fixed distance from the centreline,
+         with a low-frequency varying offset so the GPU grass boundary is not a constant-width ribbon.
+         NOTE: UE landscape grass maps are evaluated once per landscape vertex (9.4 m x 6.1 m on this map), so the
+         boundary cannot be finer than that; the near verge is filled by the corridor-aware HISM verge grass.
+      2. Zebra crossings kept only where the road has kerbs and footpaths, and stretched kerb to kerb."""
+    import sys
+    import numpy as np
+    from PIL import Image
+    sys.path.insert(0, os.path.join(os.path.dirname(NZDATA), "Python"))
+    import nz_road_xsection as xsec
+
+    with open(MANIFEST) as f:
+        m = json.load(f)
+    with open(ROADS_ENG) as f:
+        eng = json.load(f)
+    sx, sy, sz = m["landscape_scale_x"], m["landscape_scale_y"], m["landscape_scale_z"]
+    orig_z = m["landscape_origin_z_cm"]
+    lake_z = m["lake_wakatipu_z_cm"]
+    hm = np.asarray(Image.open(OUT_HEIGHT), dtype=np.float64)
+    h, w = hm.shape
+    half_x = (w - 1) * sx * 0.5
+    half_y = (h - 1) * sy * 0.5
+    zf = orig_z + (hm - 32768.0) * (sz / 128.0)
+    gx = np.arange(w) * sx - half_x
+    gy = np.arange(h) * sy - half_y
+
+    d_edge = np.full((h, w), 1e9, dtype=np.float64)
+    pad = 2400.0
+
+    def apply_segment(x0, y0, x1, y1, clear_cm):
+        ix0 = max(0, int((min(x0, x1) - pad + half_x) / sx))
+        ix1 = min(w - 1, int((max(x0, x1) + pad + half_x) / sx) + 1)
+        iy0 = max(0, int((min(y0, y1) - pad + half_y) / sy))
+        iy1 = min(h - 1, int((max(y0, y1) + pad + half_y) / sy) + 1)
+        if ix1 < ix0 or iy1 < iy0:
+            return
+        X = gx[ix0:ix1 + 1][None, :]
+        Y = gy[iy0:iy1 + 1][:, None]
+        dx, dy = x1 - x0, y1 - y0
+        l2 = max(dx * dx + dy * dy, 1.0)
+        t = np.clip(((X - x0) * dx + (Y - y0) * dy) / l2, 0.0, 1.0)
+        d = np.hypot(X - (x0 + dx * t), Y - (y0 + dy * t)) - clear_cm
+        sub = d_edge[iy0:iy1 + 1, ix0:ix1 + 1]
+        np.minimum(sub, d, out=sub)
+
+    for r in eng["roads"]:
+        xs = xsec.cross_section(r)
+        clear = xsec.clear_half_width_m(r, xs) * 100.0
+        pts = r["points_cm"]
+        n = len(pts)
+        segs = n if r.get("closed_loop") else n - 1
+        for i in range(segs):
+            a, b = pts[i], pts[(i + 1) % n]
+            apply_segment(a[0], a[1], b[0], b[1], clear)
+    for ap in eng.get("aprons", []):
+        apply_segment(ap["x"], ap["y"], ap["x"] + 1.0, ap["y"], ap["radius_cm"] + 60.0)
+    for nr in load_network_roads():
+        pts = nr["centreline"]
+        n = len(pts)
+        for i in range(n if nr.get("closed_loop") else n - 1):
+            a_, b_ = pts[i], pts[(i + 1) % n]
+            apply_segment(a_[0], a_[1], b_[0], b_[1], float(nr["clear_half_cm"]))
+
+    # low-frequency variation of where the grass starts (+-1.5 m over ~30-60 m)
+    rng = np.random.default_rng(55)
+    coarse = rng.random((h // 4 + 2, w // 4 + 2))
+    var = np.asarray(Image.fromarray((coarse * 255).astype(np.uint8)).resize((w, h), Image.BICUBIC), dtype=np.float64) / 255.0
+    d_var = d_edge + (var - 0.5) * 300.0
+    mask = np.clip((d_var - 350.0) / 550.0, 0.0, 1.0)
+    mask[(zf < lake_z + 90.0) | (zf > 118000.0)] = 0.0
+    Image.fromarray(np.round(mask * 255.0).astype(np.uint8), "L").save(OUT_ROAD_MASK)
+    print(f"[NZEng55] road_mask.png rebuilt from clear-edge distance ({w}x{h})")
+
+    # Pedestrian crossings from the OSM highway=crossing nodes, classified by their tags (real features are never
+    # dropped to hide a defect; only nodes the source says are not marked zebra crossings get no zebra paint):
+    #   zebra  : crossing=zebra / crossing:markings=zebra / crossing_ref=zebra / crossing=uncontrolled|marked with
+    #            markings yes|surface  (NZ marked uncontrolled crossings are zebra crossings)
+    #   signal : crossing=traffic_signals (two transverse limit lines, not zebra paint: not yet modelled)
+    #   none   : crossing=unmarked or crossing:markings=no, or no crossing tags at all
+    osm_signs_cache = "/home/buzzkill/Projects/nz-drive/data/cache/osm/queenstown_signs.json"
+    c_lat, c_lon = m["center_lat"], m["center_lon"]
+    EARTH_R = 6_378_137.0
+    stats = {"zebra": 0, "signal": 0, "none": 0}
+    zebras = []
+    if os.path.exists(osm_signs_cache):
+        with open(osm_signs_cache) as f:
+            osm_s = json.load(f)
+        for el in osm_s.get("elements", []):
+            t = el.get("tags", {})
+            if el.get("type") != "node" or t.get("highway") != "crossing":
+                continue
+            cr = str(t.get("crossing", "")).lower()
+            mk = str(t.get("crossing:markings", "")).lower()
+            ref = str(t.get("crossing_ref", "")).lower()
+            if "zebra" in (cr + mk + ref) or (any(k in cr for k in ("uncontrolled", "marked")) and mk in ("yes", "surface", "")):
+                cls = "zebra"
+            elif "traffic_signals" in cr:
+                cls = "signal"
+            else:
+                cls = "none"
+            nx, ny = _frame_xy(el["lat"], el["lon"])
+            best_d, best = 750.0, None
+            for r in eng["roads"]:
+                if r.get("closed_loop") or r.get("bridge"):
+                    continue
+                pts = r["points_cm"]
+                for i in range(len(pts) - 1):
+                    ax, ay = pts[i][0], pts[i][1]
+                    bx, by = pts[i + 1][0], pts[i + 1][1]
+                    vx, vy = bx - ax, by - ay
+                    l2 = vx * vx + vy * vy
+                    if l2 < 10.0:
+                        continue
+                    tt = max(0.0, min(1.0, ((nx - ax) * vx + (ny - ay) * vy) / l2))
+                    px, py = ax + vx * tt, ay + vy * tt
+                    d = math.hypot(nx - px, ny - py)
+                    if d < best_d:
+                        sl = math.sqrt(l2)
+                        best_d = d
+                        best = (px, py, vx / sl, vy / sl, r, pts[i][2] + (pts[i + 1][2] - pts[i][2]) * tt)
+            if best is None:
+                continue
+            stats[cls] += 1
+            if cls != "zebra":
+                continue
+            px, py, ux, uy, r, pz = best
+            if all(math.hypot(px - z["x"], py - z["y"]) > 2800.0 for z in zebras):
+                xs = xsec.cross_section(r)
+                zebras.append({
+                    "kind": "ZEBRA", "x": round(px, 1), "y": round(py, 1), "z": round(pz, 1),
+                    "yaw_deg": round(math.degrees(math.atan2(uy, ux)), 1),
+                    "scale_x": 1.0, "scale_y": round(2.0 * float(xs["seal_half_m"]) * 100.0 / 720.0, 3), "pitch_deg": 0.0,
+                })
+    # Give-way limit lines where a minor road meets a major one (TCD Part 5: give-way limit line + triangle),
+    # unless the junction already has a real OSM stop control or is a roundabout approach.
+    rank = {"Highway": 3, "Secondary": 2, "Tertiary": 1}
+    existing_ctrl = [mk for mk in eng.get("pavement_markings", []) if mk.get("kind") in ("STOP_BAR", "GIVE_WAY_BAR") and not mk.get("gw55")]
+    gw_added = []
+    isl = eng.get("roundabout_islands", [])
+    for ap in eng.get("aprons", []):
+        if ap.get("kind") == "roundabout_throat":
+            continue
+        if any(math.hypot(ap["x"] - i["x"], ap["y"] - i["y"]) < i["radius_cm"] + 3000.0 for i in isl):
+            continue
+        ends = []
+        through = []
+        for r in eng["roads"]:
+            if r.get("closed_loop") or r.get("bridge"):
+                continue
+            pts = r["points_cm"]
+            for side in (0, -1):
+                if math.hypot(pts[side][0] - ap["x"], pts[side][1] - ap["y"]) < 150.0:
+                    ends.append((r, side))
+            if ap.get("kind") == "t_junction" and all(math.hypot(pts[sd][0] - ap["x"], pts[sd][1] - ap["y"]) >= 150.0 for sd in (0, -1)):
+                if any(math.hypot(p[0] - ap["x"], p[1] - ap["y"]) < 700.0 for p in pts):
+                    through.append(r)
+        if len(ends) + 2 * len(through) < 3:
+            continue
+        top = max([rank.get(r["kind"], 1) for r, _ in ends] + [rank.get(r["kind"], 1) for r in through])
+        majors = [r for r in through]
+        if not majors:
+            # the two ends of the top-ranked class that are most nearly opposite continue through the junction
+            cands = [(r, sd) for r, sd in ends if rank.get(r["kind"], 1) == top]
+            def outdir(r, sd):
+                pts = r["points_cm"]
+                a, b = (pts[0], pts[1]) if sd == 0 else (pts[-1], pts[-2])
+                l = math.hypot(b[0] - a[0], b[1] - a[1]) or 1.0
+                return ((b[0] - a[0]) / l, (b[1] - a[1]) / l)
+            best, bd = None, 0.5
+            for i in range(len(cands)):
+                for j in range(i + 1, len(cands)):
+                    u, v = outdir(*cands[i]), outdir(*cands[j])
+                    d = u[0] * v[0] + u[1] * v[1]
+                    if d < -bd:
+                        bd, best = -d, (cands[i], cands[j])
+            if best is None:
+                continue
+            majors = [best[0][0], best[1][0]]
+        major_half = max(float(xsec.cross_section(r)["seal_half_m"]) for r in majors) * 100.0
+        for r, sd in ends:
+            if any(r is m_ for m_ in majors):
+                continue
+            pts = r["points_cm"] if sd == -1 else list(reversed(r["points_cm"]))
+            # walk back from the junction centre to the give-way bar centre
+            want = major_half + 50.0 + 240.0
+            acc = 0.0
+            hit = None
+            for i in range(len(pts) - 1, 0, -1):
+                a, b = pts[i], pts[i - 1]
+                sl = math.hypot(b[0] - a[0], b[1] - a[1])
+                if acc + sl >= want and sl > 1.0:
+                    t = (want - acc) / sl
+                    hit = (a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t, (a[0] - b[0]) / sl, (a[1] - b[1]) / sl)
+                    break
+                acc += sl
+            if hit is None:
+                continue
+            px, py, pz, tdx, tdy = hit
+            if any(math.hypot(px - c["x"], py - c["y"]) < 1500.0 for c in existing_ctrl + gw_added):
+                continue
+            rw = float(r.get("width_cm", 720.0))
+            is_ow = bool(r.get("oneway"))
+            lx, ly = tdy, -tdx
+            lat = 0.0 if is_ow else rw * 0.24
+            gw_added.append({"kind": "GIVE_WAY_BAR", "x": round(px + lx * lat, 1), "y": round(py + ly * lat, 1), "z": round(pz, 1),
+                             "yaw_deg": round(math.degrees(math.atan2(tdy, tdx)), 1), "scale_x": 1.0,
+                             "scale_y": round(min(1.15, max(0.8, rw * (0.86 if is_ow else 0.46) / 380.0)), 2), "pitch_deg": 0.0})
+    eng["pavement_markings"] = [mk for mk in eng.get("pavement_markings", []) if not mk.get("gw55")]
+    for g in gw_added:
+        g["gw55"] = True
+    zebras = zebras + gw_added
+    print(f"[NZEng55] give-way limit lines added at minor-road junction approaches: {len(gw_added)}")
+    eng["pavement_markings"] = [mk for mk in eng.get("pavement_markings", []) if mk.get("kind") != "ZEBRA" and not mk.get("gw55")] + zebras
+    with open(ROADS_ENG, "w") as f:
+        json.dump(eng, f)
+    print(f"[NZEng55] OSM crossing nodes on roads by class: {stats}; zebra markings written: {len(zebras)}")
+
+
+def publish_road_edges():
+    """Interface for the civil-structures agent: ue5/NZDrive/Content/NZData/road_edges.json.
+    For every road: centreline (engineered points, cm), left/right seal-edge lines, kerb face and back-of-footpath
+    lines where kerbed; for every bridge: deck alignment, deck width and chainage range. Left/right are relative to
+    the order of the centreline points. In game the carriageway surface is draped at landscape + 16 cm (crown +2 cm)
+    except bridges, which keep the engineered z (+23 cm)."""
+    import sys
+    sys.path.insert(0, os.path.join(os.path.dirname(NZDATA), "Python"))
+    import nz_road_xsection as xsec
+    with open(ROADS_ENG) as f:
+        eng = json.load(f)
+
+    def offset_line(pts, closed, off_cm):
+        out = []
+        n = len(pts)
+        for i in range(n):
+            a = pts[(i - 1) % n] if (closed or i > 0) else pts[i]
+            b = pts[(i + 1) % n] if (closed or i < n - 1) else pts[i]
+            dx, dy = b[0] - a[0], b[1] - a[1]
+            l = math.hypot(dx, dy) or 1.0
+            # UE: X forward, Y right, Z up -> left normal = (dy, -dx)
+            lx, ly = dy / l, -dx / l
+            out.append([round(pts[i][0] + lx * off_cm, 1), round(pts[i][1] + ly * off_cm, 1), round(pts[i][2], 1)])
+        return out
+
+    roads_out, bridges_out = [], []
+    for r in eng["roads"]:
+        xs = xsec.cross_section(r)
+        pts = r["points_cm"]
+        closed = bool(r.get("closed_loop"))
+        sh = float(xs["seal_half_m"]) * 100.0
+        rec = {
+            "id": r["id"], "name": r["name"], "kind": r["kind"], "closed_loop": closed, "bridge": bool(r.get("bridge")),
+            "oneway": bool(r.get("oneway")), "lanes": int(r.get("lanes", 2)), "speed_limit_kph": int(r.get("speed_limit_kph", 100)),
+            "seal_half_cm": round(sh, 1), "edge_line_offset_cm": round(float(xs["edge_line_m"]) * 100.0, 1),
+            "surface": "asphalt" if xs["asphalt"] else "chipseal", "gravel_shoulder": bool(xs["gravel_shoulder"]),
+            "centreline": [[round(p[0], 1), round(p[1], 1), round(p[2], 1)] for p in pts],
+            "seal_left": offset_line(pts, closed, sh), "seal_right": offset_line(pts, closed, -sh),
+        }
+        for side, sg in (("left", 1.0), ("right", -1.0)):
+            if xs[f"kerb_{side}"]:
+                back = sh + 45.0 + float(xs[f"berm_{side}_m"]) * 100.0 + float(xs[f"footpath_{side}_m"]) * 100.0
+                rec[f"kerb_{side}"] = {"berm_cm": round(float(xs[f"berm_{side}_m"]) * 100.0), "footpath_cm": round(float(xs[f"footpath_{side}_m"]) * 100.0),
+                                       "kerb_face_line": offset_line(pts, closed, sg * (sh + 30.0)),
+                                       "back_of_footpath_line": offset_line(pts, closed, sg * back)}
+        roads_out.append(rec)
+        if r.get("bridge"):
+            L = sum(math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]) for i in range(len(pts) - 1))
+            bridges_out.append({"road_id": r["id"], "name": r["name"], "deck_alignment": rec["centreline"],
+                                "chainage_start_cm": 0.0, "chainage_end_cm": round(L, 1),
+                                "carriageway_width_cm": round(2.0 * sh, 1),
+                                "deck_surface_by": "roads agent (NZRoadSplineActor)",
+                                "structure_switch": "set road record build_bridge_structure=false in roads_engineered.json to suppress the roads agent's edge beams, footpath, girders, rails, posts and piers"})
+    for nr in load_network_roads():
+        pts = nr["centreline"]
+        closed = bool(nr.get("closed_loop"))
+        sh = float(nr["half_cm"])
+        rec = {"id": nr["id"], "name": nr["name"], "kind": nr["class"], "closed_loop": closed, "bridge": False,
+               "oneway": bool(nr.get("oneway")), "source": "osm+council (build_road_network.py)",
+               "seal_half_cm": round(sh, 1), "edge_line_offset_cm": 0.0, "surface": nr.get("surface", "chipseal"),
+               "gravel_shoulder": bool(nr.get("shoulder")), "council_width_m": nr.get("council_width_m"),
+               "centreline": pts, "seal_left": offset_line(pts, closed, sh), "seal_right": offset_line(pts, closed, -sh)}
+        for side, sg in (("left", 1.0), ("right", -1.0)):
+            if nr.get(f"kerb_{side}"):
+                rec[f"kerb_{side}"] = {"kerb_face_line": offset_line(pts, closed, sg * sh), "footpath": "council polygons (footpaths_game.geojson)"}
+        roads_out.append(rec)
+        if nr.get("bridge"):
+            bridges_out.append({"road_id": nr["id"], "name": nr["name"], "deck_alignment": pts,
+                                "chainage_start_cm": float(nr.get("chainage_cm", [0, 0])[0]),
+                                "chainage_end_cm": float(nr.get("chainage_cm", [0, 0])[1]),
+                                "carriageway_width_cm": round(2.0 * sh, 1),
+                                "deck_surface_by": "roads agent (road-network tile; straight deck profile between abutments)",
+                                "structure_switch": "none: no structure is built by the roads agent for network bridges"})
+    out = {"version": 2, "units": "cm (UE world)", "left_right": "relative to centreline point order",
+           "note": "v2: adds the road-network roads (source field); the network's merged outline with kerb returns is in road_corridor.geojson band=network_seal",
+           "roads": roads_out, "bridges": bridges_out}
+    with open(os.path.join(NZDATA, "road_edges.json"), "w") as f:
+        json.dump(out, f)
+    print(f"[NZEng55] road_edges.json: {len(roads_out)} roads, {len(bridges_out)} bridges")
+    publish_corridor_polygons(eng, xsec)
+
+
+def publish_corridor_polygons(eng, xsec):
+    """Ground-cover / terrain interface: ue5/NZDrive/Content/NZData/road_corridor.geojson (UE world cm, x/y).
+    One Feature per road and band: band = seal | shoulder | kerb_channel | berm | footpath, plus a final
+    "no_growth_union" MultiPolygon = everything on which nothing may grow (seal, kerb, footpath, the inner 0.35 m of
+    gravel shoulders, junction aprons). Berms are lawn: grass allowed. Shoulders beyond 0.35 m: sparse grass allowed."""
+    from shapely.geometry import LineString, Point, mapping
+    from shapely.ops import unary_union
+    feats = []
+    nogrow = []
+
+    def side_band(ls, a, b, side):
+        # one-sided band between offsets a..b (cm). UE's top view is left-handed (X forward, Y right), so shapely's
+        # positive single-sided buffer (left in a y-up frame) is the traveller's RIGHT in UE: left uses -distance.
+        sg = -1.0 if side == "left" else 1.0
+        outer = ls.buffer(sg * b, cap_style="flat", single_sided=True)
+        inner = ls.buffer(sg * a, cap_style="flat", single_sided=True)
+        return outer.difference(inner) if a > 0 else outer
+
+    for r in eng["roads"]:
+        xs = xsec.cross_section(r)
+        pts = [(p[0], p[1]) for p in r["points_cm"]]
+        if r.get("closed_loop"):
+            pts = pts + [pts[0]]
+        if len(pts) < 2:
+            continue
+        ls = LineString(pts)
+        sh = float(xs["seal_half_m"]) * 100.0
+        seal = ls.buffer(sh, cap_style="flat", join_style="round")
+        bands = [("seal", seal)]
+        nogrow.append(seal)
+        if xs["gravel_shoulder"]:
+            sho = ls.buffer(sh + 145.0, cap_style="flat").difference(seal)
+            bands.append(("shoulder", sho))
+            nogrow.append(ls.buffer(sh + 35.0, cap_style="flat"))
+        for side in ("left", "right"):
+            if not xs[f"kerb_{side}"]:
+                continue
+            b = float(xs[f"berm_{side}_m"]) * 100.0
+            f = float(xs[f"footpath_{side}_m"]) * 100.0
+            kc = side_band(ls, sh, sh + 45.0, side)
+            bands.append(("kerb_channel", kc)); nogrow.append(kc)
+            if b > 0:
+                bands.append(("berm", side_band(ls, sh + 45.0, sh + 45.0 + b, side)))
+            if f > 0:
+                fp = side_band(ls, sh + 45.0 + b, sh + 45.0 + b + f, side)
+                bands.append(("footpath", fp)); nogrow.append(fp)
+        for band, g in bands:
+            if g.is_empty:
+                continue
+            feats.append({"type": "Feature", "properties": {"road_id": r["id"], "name": r["name"], "band": band},
+                          "geometry": mapping(g.simplify(5.0))})
+    for ap in eng.get("aprons", []):
+        nogrow.append(Point(ap["x"], ap["y"]).buffer(ap["radius_cm"] + 60.0))
+    for nr in load_network_roads():
+        pts = [(p[0], p[1]) for p in nr["centreline"]]
+        if nr.get("closed_loop"):
+            pts.append(pts[0])
+        if len(pts) < 2:
+            continue
+        ls = LineString(pts)
+        seal = ls.buffer(float(nr["half_cm"]), cap_style="flat", join_style="round")
+        feats.append({"type": "Feature", "properties": {"road_id": nr["id"], "name": nr["name"], "band": "seal"},
+                      "geometry": mapping(seal.simplify(5.0))})
+        nogrow.append(ls.buffer(float(nr["clear_half_cm"]), cap_style="flat"))
+    u = unary_union(nogrow).simplify(5.0)
+    feats.append({"type": "Feature", "properties": {"band": "no_growth_union"}, "geometry": mapping(u)})
+    out = {"type": "FeatureCollection", "crs_note": "UE world coordinates in cm (x east, y south); not geographic",
+           "features": feats}
+    with open(os.path.join(NZDATA, "road_corridor.geojson"), "w") as f:
+        json.dump(out, f)
+    print(f"[NZEng55] road_corridor.geojson: {len(feats)} features")
+
+
+def bridge_decks_from_dsm():
+    """Set every bridge deck level from the real deck in the LiDAR 1 m surface model: DSM sampled along the deck
+    centreline (25-75 % of the span, 1 m steps), robust straight-line fit, written as the deck z of the bridge
+    record (NZRoadSplineActor adds its 23 cm deck offset back). Approach grades then follow from the real levels."""
+    import numpy as np
+    dsm = np.load(os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(NZDATA)))),
+                               "data", "real", "cache", "lidar", "lidar_dsm_1m.npy"), mmap_mode="r")
+    X0, Y0, DX, DY = -944692.56, -612257.184, 99.999212, 100.001173
+    eng = json.load(open(ROADS_ENG))
+    rep = []
+    for r in eng["roads"]:
+        if not r.get("bridge"):
+            continue
+        P = np.array(r["points_cm"], dtype=np.float64)
+        S = np.concatenate([[0.0], np.cumsum(np.hypot(np.diff(P[:, 0]), np.diff(P[:, 1])))])
+        L = S[-1]
+        sd = np.arange(0.25 * L, 0.75 * L + 1.0, 100.0)
+        xs, ys = np.interp(sd, S, P[:, 0]), np.interp(sd, S, P[:, 1])
+        c = np.clip(((xs - X0) / DX - 0.5).round().astype(int), 0, dsm.shape[1] - 1)
+        rr = np.clip(((ys - Y0) / DY - 0.5).round().astype(int), 0, dsm.shape[0] - 1)
+        z = np.array([float(dsm[a, b]) for a, b in zip(rr, c)]) * 100.0
+        ok = np.isfinite(z)
+        if ok.sum() < 3:
+            continue
+        med = np.median(z[ok])
+        keep = ok & (np.abs(z - med) < 150.0)          # drop vehicles, rails, posts
+        k, b = np.polyfit(sd[keep], z[keep], 1) if keep.sum() >= 3 else (0.0, med)
+        old = P[:, 2].copy()
+        for i in range(len(P)):
+            r["points_cm"][i][2] = round(float(k * S[i] + b) - 23.0, 1)
+        rep.append({"name": r["name"], "id": r["id"], "span_m": round(L / 100.0, 1),
+                    "deck_level_m": [round((k * 0 + b) / 100.0, 2), round((k * L + b) / 100.0, 2)],
+                    "change_m": round(float(np.mean(np.array([p[2] for p in r["points_cm"]]) - old)) / 100.0, 2)})
+    json.dump(eng, open(ROADS_ENG, "w"))
+    for q in rep:
+        print(f"[NZEng55] bridge {q['name']} ({q['id']}): deck {q['deck_level_m'][0]}..{q['deck_level_m'][1]} m from LiDAR DSM, change {q['change_m']:+.2f} m")
+    return rep
+
+
+def publish_refit(corrected_dir):
+    """Publish the refit design into roads_engineered.json (the uncorrected v54 geometry stays in
+    roads_engineered_original.json; switch back with --restore-original):
+      * centreline XY with the narrow centreline corrections (build_road_network.py --stage all, engineered_centrelines.json);
+      * z = formation level fitted to the LiDAR base terrain (12 m Gaussian vertical curves; 6 m on roads < 150 m);
+        bridge decks keep their LiDAR DSM levels (deck z - 23 cm, as NZRoadSplineActor expects);
+      * seal_half_cm / measured_kerb_width_m from the council kerb survey (nz_road_xsection)."""
+    import shutil
+    import sys
+    import numpy as np
+    from PIL import Image
+    sys.path.insert(0, os.path.join(os.path.dirname(NZDATA), "Python"))
+    import nz_road_xsection as xsec
+    orig = os.path.join(NZDATA, "roads_engineered_original.json")
+    if not os.path.exists(orig):
+        shutil.copy2(ROADS_ENG, orig)
+    eng = json.load(open(ROADS_ENG))
+    src = json.load(open(orig))
+    src_by = {r["id"]: r for r in src["roads"]}
+    corr = json.load(open(os.path.join(corrected_dir, "engineered_centrelines.json"))) if corrected_dir else {}
+    tm = json.load(open(os.path.join(NZDATA, "map_manifest_terrain2m.json")))
+    a = np.array(Image.open(os.path.join(NZDATA, tm["heightmap_file"])), dtype=np.float64)
+    h, w = a.shape
+    sx, sy = tm["landscape_scale_x"], tm["landscape_scale_y"]
+    Z = tm["landscape_origin_z_cm"] + (a - 32768.0) * tm["landscape_scale_z"] / 128.0
+    hx, hy = (w - 1) * sx / 2, (h - 1) * sy / 2
+
+    def T(x, y):
+        fx = np.clip((x + hx) / sx, 0, w - 1.001)
+        fy = np.clip((y + hy) / sy, 0, h - 1.001)
+        ix, iy = fx.astype(int), fy.astype(int)
+        tx, ty = fx - ix, fy - iy
+        return (Z[iy, ix] * (1 - tx) + Z[iy, ix + 1] * tx) * (1 - ty) + (Z[iy + 1, ix] * (1 - tx) + Z[iy + 1, ix + 1] * tx) * ty
+
+    mw = xsec._measured_widths()
+    n_xy = 0
+    for r in eng["roads"]:
+        o = src_by.get(r["id"])
+        pts = [list(p) for p in (o or r)["points_cm"]]
+        c = corr.get(str(r["id"]))
+        if c and len(c) == len(pts):
+            moved = max(math.hypot(c[i][0] - pts[i][0], c[i][1] - pts[i][1]) for i in range(len(pts)))
+            if moved > 5.0:
+                n_xy += 1
+            for i in range(len(pts)):
+                pts[i][0], pts[i][1] = c[i][0], c[i][1]
+        if r.get("bridge"):
+            for i in range(len(pts)):
+                pts[i][2] = r["points_cm"][i][2]       # LiDAR DSM deck level (bridge_decks_from_dsm)
+        else:
+            P = np.array(pts, dtype=np.float64)
+            S = np.concatenate([[0.0], np.cumsum(np.hypot(np.diff(P[:, 0]), np.diff(P[:, 1])))])
+            Sd = np.arange(0.0, S[-1] + 1.0, 200.0)
+            Td = T(np.interp(Sd, S, P[:, 0]), np.interp(Sd, S, P[:, 1]))
+            sig = 1200.0 if S[-1] >= 15000.0 else 600.0
+            k = np.arange(-30, 31) * 200.0
+            g = np.exp(-0.5 * (k / sig) ** 2)
+            g /= g.sum()
+            Zd = np.convolve(np.pad(Td, 30, mode="edge"), g, mode="same")[30:-30]
+            zv = np.interp(S, Sd, Zd)
+            for i in range(len(pts)):
+                pts[i][2] = round(float(zv[i]), 1)
+        r["points_cm"] = [[round(p[0], 1), round(p[1], 1), round(p[2], 1)] for p in pts]
+        xs = xsec.cross_section(r)
+        r["seal_half_cm"] = round(float(xs["seal_half_m"]) * 100.0, 1)
+        if str(r["id"]) in mw:
+            r["measured_kerb_width_m"] = mw[str(r["id"])]
+        r["z_source"] = "LiDAR DSM deck" if r.get("bridge") else "LiDAR base terrain 2 m, fitted"
+    eng["design_note"] = ("refit " + __import__("time").strftime("%Y-%m-%d %H:%M") + ": z from LiDAR, narrow centreline "
+                          "corrections applied (uncorrected: roads_engineered_original.json), widths from the council kerb survey")
+    json.dump(eng, open(ROADS_ENG, "w"))
+    print(f"[NZEng55] roads_engineered.json refit: {len(eng['roads'])} roads, {n_xy} with corrected centrelines")
+
+
+ONE_LANE_BRIDGES = {
+    # bridge road id: {approach road id: [structure chainage cm from, to] (civil agent), ...}, give-way approach id
+    24869147: {"approaches": {1419052222: [158.7, 3158.7], 1419052223: [0.0, 3000.0]}, "give_way": 1419052222},   # Edith Cavell
+    1393511381: {"approaches": {}, "give_way": None},                                                               # Speargrass Flat Rd (OSM lanes=1)
+}
+ONE_LANE_HALF_CM = 195.0
+TAPER_CM = 3000.0
+
+
+def apply_one_lane_bridges():
+    """One-lane bridges (OSM lanes=1 on the bridge way; council single-lane-bridge signs): the bridge and its approach
+    structures get a one-lane seal (half-width 1.95 m, no centre line), approach structures carry the road level at the
+    deck ends and are flagged as structure (no carve; the civil agent builds them), the adjoining roads taper from two
+    lanes to one over 30 m, and the approach that the council signs show giving way gets a give-way limit line."""
+    eng = json.load(open(ROADS_ENG))
+    by = {r["id"]: r for r in eng["roads"]}
+
+    def ends(r):
+        return r["points_cm"][0], r["points_cm"][-1]
+
+    def chain(r):
+        pts = r["points_cm"]
+        s = [0.0]
+        for i in range(1, len(pts)):
+            s.append(s[-1] + math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]))
+        return s
+
+    log = []
+    for bid, spec in ONE_LANE_BRIDGES.items():
+        br = by.get(bid)
+        if not br:
+            continue
+        one_lane = [bid] + list(spec["approaches"].keys())
+        deck_ends = ends(br)
+        for rid in one_lane:
+            r = by.get(rid)
+            if not r:
+                continue
+            r["lanes"] = 1
+            xs = r.setdefault("cross_section", {})
+            xs.update({"seal_half_m": ONE_LANE_HALF_CM / 100.0, "edge_line_m": (ONE_LANE_HALF_CM - 30.0) / 100.0,
+                       "rrpm": False, "gravel_shoulder": False})
+            if rid != bid:
+                # approach structure: level at the adjacent deck end, flagged as bridge, structure by the civil agent
+                a_, b_ = ends(r)
+                dz = min(deck_ends, key=lambda q: math.hypot(q[0] - a_[0], q[1] - a_[1]) + math.hypot(q[0] - b_[0], q[1] - b_[1]))[2]
+                for q in r["points_cm"]:
+                    q[2] = dz
+                r["bridge"] = True
+                r["build_bridge_structure"] = False
+                r["structure_chainage_cm"] = spec["approaches"][rid]
+                r["structure_by"] = "civil agent (approach structure)"
+        # adjoining two-lane roads: taper to one lane over the last 30 m before each one-lane end
+        one_ends = [p for rid in one_lane if rid in by for p in ends(by[rid])]
+        for r in eng["roads"]:
+            if r["id"] in one_lane or r.get("closed_loop"):
+                continue
+            s = chain(r)
+            prof = []
+            h2 = float(r.get("seal_half_cm") or r.get("width_cm", 720.0) * 0.5 + 40.0)
+            a_, b_ = ends(r)
+            if any(math.hypot(a_[0] - q[0], a_[1] - q[1]) < 100.0 for q in one_ends):
+                prof += [[0.0, ONE_LANE_HALF_CM], [min(TAPER_CM, s[-1]), h2]]
+            if any(math.hypot(b_[0] - q[0], b_[1] - q[1]) < 100.0 for q in one_ends):
+                prof += [[max(0.0, s[-1] - TAPER_CM), h2], [s[-1], ONE_LANE_HALF_CM]]
+            if prof:
+                prof.sort()
+                r["width_profile"] = [[round(x, 1), round(y, 1)] for x, y in prof]
+                log.append(f"taper {r['name']} ({r['id']})")
+        # give-way limit line on the approach the council signs give way on, at the start of its structure
+        gw = spec.get("give_way")
+        if gw and gw in by:
+            r = by[gw]
+            pts = r["points_cm"]
+            s = chain(r)
+            # travel direction: towards the bridge end of this road
+            a_, b_ = ends(r)
+            toward_end = min(math.hypot(b_[0] - q[0], b_[1] - q[1]) for q in deck_ends) < min(math.hypot(a_[0] - q[0], a_[1] - q[1]) for q in deck_ends)
+            c0 = spec["approaches"][gw][0] if toward_end else spec["approaches"][gw][1]
+            sp_ = max(0.0, c0 - 250.0) if toward_end else c0 + 250.0
+            i = max(1, min(len(pts) - 1, next((k for k in range(len(s)) if s[k] >= sp_), len(s) - 1)))
+            t = (sp_ - s[i - 1]) / max(1.0, s[i] - s[i - 1])
+            x = pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * t
+            y = pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * t
+            dx, dy = (pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]) if toward_end else (pts[i - 1][0] - pts[i][0], pts[i - 1][1] - pts[i][1])
+            eng["pavement_markings"] = [m for m in eng.get("pavement_markings", []) if not m.get("one_lane_bridge")]
+            eng["pavement_markings"].append({"kind": "GIVE_WAY_BAR", "x": round(x, 1), "y": round(y, 1), "z": round(pts[i][2], 1),
+                                             "yaw_deg": round(math.degrees(math.atan2(dy, dx)), 1), "scale_x": 1.0,
+                                             "scale_y": round(ONE_LANE_HALF_CM * 1.7 / 380.0, 2), "pitch_deg": 0.0,
+                                             "one_lane_bridge": True})
+            log.append(f"give way on {r['name']} ({gw}) for the one-lane bridge {br['name']} ({bid})")
+    json.dump(eng, open(ROADS_ENG, "w"))
+    for l in log:
+        print("[NZEng55]", l)
+
+
+def restore_original():
+    import shutil
+    orig = os.path.join(NZDATA, "roads_engineered_original.json")
+    if os.path.exists(orig):
+        shutil.copy2(orig, ROADS_ENG)
+        print("[NZEng55] restored the uncorrected roads_engineered.json")
+
+
 if __name__ == "__main__":
-    main()
+    import sys as _sys
+    if "--v55-postprocess" in _sys.argv:
+        postprocess_v55()
+        publish_road_edges()
+    elif "--publish-edges" in _sys.argv:
+        publish_road_edges()
+    elif "--publish-refit" in _sys.argv:
+        publish_refit(os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(NZDATA)))), "data", "work", "roads", "net", "all"))
+        publish_road_edges()
+    elif "--one-lane-bridges" in _sys.argv:
+        apply_one_lane_bridges()
+        publish_road_edges()
+    elif "--restore-original" in _sys.argv:
+        restore_original()
+        publish_road_edges()
+    elif "--bridge-decks-from-dsm" in _sys.argv:
+        bridge_decks_from_dsm()
+        publish_road_edges()
+    elif "--legacy-full-rebuild" in _sys.argv:
+        # v54 pipeline: re-carves the old Terrarium DEM into Queenstown_Height_16bit.png. Retired: the terrain is the
+        # geography agent's LiDAR base now (data/work/geography/INTEGRATION.md); kept only for reference.
+        main()
+    else:
+        print("engineer_nz_roads.py: use --v55-postprocess, --publish-edges or --bridge-decks-from-dsm. "
+              "The old DEM rebuild (--legacy-full-rebuild) no longer writes the game terrain by default.")

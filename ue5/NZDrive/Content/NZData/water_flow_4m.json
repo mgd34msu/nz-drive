@@ -1,0 +1,10 @@
+{
+ "width": 4700,
+ "height": 3049,
+ "x0_cm": -944692.56,
+ "y0_cm": -612257.184,
+ "dx_cm": 402.0823834858481,
+ "dy_cm": 401.7435590551181,
+ "encoding": "RGBA8: R,G = 0.5 + 0.5*flow (X east, Y south, |flow| <= 1 = speed), B = white water 0..1, A = depth / 16 m",
+ "source": "scripts/geography/build_water.py"
+}

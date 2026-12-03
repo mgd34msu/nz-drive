@@ -1,0 +1,16 @@
+{
+ "stages": {
+  "qtown": {
+   "boxes_cm": [
+    [
+     -944000.0,
+     330000.0,
+     -735000.0,
+     520000.0
+    ]
+   ],
+   "dir": "data/work/roads/net/qtown",
+   "enabled": true
+  }
+ }
+}

@@ -1,0 +1,10 @@
+{
+ "width": 4700,
+ "height": 3049,
+ "x0_cm": -944692.56,
+ "y0_cm": -612257.184,
+ "dx_cm": 402.0823834858481,
+ "dy_cm": 401.7435590551181,
+ "encoding": "u16 0 = dry; Z_cm = 25000 + u16 (i.e. metres = 250 + u16/100); sample (i,j) at X = x0 + i*dx, Y = y0 + j*dy",
+ "source": "scripts/geography/build_water.py"
+}

@@ -118,6 +118,101 @@ ALandscape* UNZLandscapeBuilder::ImportHeightmap16Bit(
 #endif
 }
 
+ALandscape* UNZLandscapeBuilder::ImportHeightmap16BitEx(
+	UObject* WorldContextObject,
+	const FString& HeightmapPngPath,
+	FVector LocationCm,
+	FVector Scale,
+	UMaterialInterface* LandscapeMaterial,
+	int32 SectionQuads,
+	int32 NumSubsections,
+	int32 CollisionMipLevel,
+	bool bBuildGrassMaps,
+	float LOD0ScreenSize,
+	float LODDistributionSetting)
+{
+#if WITH_EDITOR
+	if (!WorldContextObject) return nullptr;
+	UWorld* World = WorldContextObject->GetWorld();
+	if (!World) return nullptr;
+
+	TArray<uint8> CompressedBytes;
+	if (!FFileHelper::LoadFileToArray(CompressedBytes, *HeightmapPngPath))
+	{
+		UE_LOG(LogTemp, Error, TEXT("[NZLandscapeBuilder] Failed to read heightmap file: %s"), *HeightmapPngPath);
+		return nullptr;
+	}
+	IImageWrapperModule& ImgMod = FModuleManager::LoadModuleChecked<IImageWrapperModule>(FName("ImageWrapper"));
+	TSharedPtr<IImageWrapper> Wrapper = ImgMod.CreateImageWrapper(EImageFormat::PNG);
+	if (!Wrapper.IsValid() || !Wrapper->SetCompressed(CompressedBytes.GetData(), CompressedBytes.Num()))
+	{
+		UE_LOG(LogTemp, Error, TEXT("[NZLandscapeBuilder] Invalid PNG heightmap: %s"), *HeightmapPngPath);
+		return nullptr;
+	}
+	CompressedBytes.Empty();
+	const int32 Width = Wrapper->GetWidth();
+	const int32 Height = Wrapper->GetHeight();
+	const int32 CompQuads = SectionQuads * NumSubsections;
+	if (CompQuads <= 0 || (Width - 1) % CompQuads != 0 || (Height - 1) % CompQuads != 0)
+	{
+		UE_LOG(LogTemp, Error, TEXT("[NZLandscapeBuilder] %dx%d is not (N*%d+1) on both axes"), Width, Height, CompQuads);
+		return nullptr;
+	}
+	TArray64<uint8> RawBytes;
+	if (!Wrapper->GetRaw(ERGBFormat::Gray, 16, RawBytes) || RawBytes.Num() != static_cast<int64>(Width) * Height * 2)
+	{
+		UE_LOG(LogTemp, Error, TEXT("[NZLandscapeBuilder] Failed to decode 16-bit grayscale PNG (%dx%d)"), Width, Height);
+		return nullptr;
+	}
+	Wrapper.Reset();
+	TArray<uint16> Heights;
+	Heights.SetNumUninitialized(Width * Height);
+	FMemory::Memcpy(Heights.GetData(), RawBytes.GetData(), Heights.Num() * sizeof(uint16));
+	RawBytes.Empty();
+
+	const double HalfX = (Width - 1) * Scale.X * 0.5;
+	const double HalfY = (Height - 1) * Scale.Y * 0.5;
+	ALandscape* Landscape = World->SpawnActor<ALandscape>(ALandscape::StaticClass(), FVector::ZeroVector, FRotator::ZeroRotator);
+	if (!Landscape) return nullptr;
+	Landscape->SetActorLabel(TEXT("Landscape_Queenstown_LiDAR2m"));
+	Landscape->SetActorLocationAndRotation(FVector(LocationCm.X - HalfX, LocationCm.Y - HalfY, LocationCm.Z), FRotator::ZeroRotator);
+	Landscape->SetActorScale3D(Scale);
+	if (LandscapeMaterial)
+	{
+		Landscape->LandscapeMaterial = LandscapeMaterial;
+	}
+	Landscape->CollisionMipLevel = FMath::Clamp(CollisionMipLevel, 0, 5);
+	Landscape->SimpleCollisionMipLevel = FMath::Clamp(CollisionMipLevel, 0, 5);
+	Landscape->LOD0ScreenSize = LOD0ScreenSize;
+	Landscape->LODDistributionSetting = LODDistributionSetting;
+
+	TMap<FGuid, TArray<uint16>> ImportHeightData;
+	ImportHeightData.Add(FGuid(), MoveTemp(Heights));
+	TMap<FGuid, TArray<FLandscapeImportLayerInfo>> ImportLayers;
+	ImportLayers.Add(FGuid(), TArray<FLandscapeImportLayerInfo>());
+	Landscape->Import(FGuid::NewGuid(), 0, 0, Width - 1, Height - 1, NumSubsections, SectionQuads, ImportHeightData,
+		*HeightmapPngPath, ImportLayers, ELandscapeImportAlphamapType::Additive, TArrayView<const FLandscapeLayer>());
+	Landscape->SetActorLocationAndRotation(FVector(LocationCm.X - HalfX, LocationCm.Y - HalfY, LocationCm.Z), FRotator::ZeroRotator);
+	Landscape->SetActorScale3D(Scale);
+	Landscape->StaticLightingLOD = 0;
+	Landscape->PostEditChange();
+
+	if (bBuildGrassMaps)
+	{
+		FAssetCompilingManager::Get().FinishAllCompilation();
+		if (ULandscapeSubsystem* LSub = World->GetSubsystem<ULandscapeSubsystem>())
+		{
+			LSub->BuildGrassMaps(UE::Landscape::EBuildFlags::ForceRebuild | UE::Landscape::EBuildFlags::WriteFinalLog);
+		}
+	}
+	UE_LOG(LogTemp, Log, TEXT("[NZLandscapeBuilder] SUCCESS (Ex) %dx%d comps=%d quads/comp=%d scale=(%.3f, %.3f, %.4f)"),
+		Width, Height, Landscape->LandscapeComponents.Num(), CompQuads, Scale.X, Scale.Y, Scale.Z);
+	return Landscape;
+#else
+	return nullptr;
+#endif
+}
+
 void UNZLandscapeBuilder::ConfigureAlpineGrassType(
 	ULandscapeGrassType* GrassType,
 	const TArray<UStaticMesh*>& GrassMeshes,
@@ -196,6 +291,26 @@ void UNZLandscapeBuilder::WireGrassOutput(
 	Input.Input.Connect(0, DensityExpr);
 	GrassOutput->GrassTypes.Add(Input);
 #endif
+}
+
+// ---- Roads agent (v55): road corridor registry for the roadside verge ----
+namespace NZRoadCorridor55
+{
+	static TArray<FVector2D> Pts;
+	static TArray<float> Clear;
+}
+
+void UNZLandscapeBuilder::SetRoadCorridor(const TArray<FVector>& CentrePointsCm, const TArray<float>& ClearHalfWidthsCm)
+{
+	NZRoadCorridor55::Pts.Reset();
+	NZRoadCorridor55::Clear.Reset();
+	const int32 N = FMath::Min(CentrePointsCm.Num(), ClearHalfWidthsCm.Num());
+	for (int32 i = 0; i < N; ++i)
+	{
+		NZRoadCorridor55::Pts.Add(FVector2D(CentrePointsCm[i].X, CentrePointsCm[i].Y));
+		NZRoadCorridor55::Clear.Add(ClearHalfWidthsCm[i]);
+	}
+	UE_LOG(LogTemp, Log, TEXT("[NZLandscapeBuilder] Road corridor registered: %d samples"), N);
 }
 
 int32 UNZLandscapeBuilder::PopulateAlpineBiome(
@@ -457,6 +572,74 @@ int32 UNZLandscapeBuilder::PopulateAlpineBiome(
 		}
 	}
 
+	// 2a. Roads agent (v55): corridor-aware roadside verge. Grass starts a varying 0.25-1.2 m beyond each road's clear
+	// edge (seal edge on rural roads, back of footpath in town) and fills the band the GPU landscape grass cannot
+	// resolve (landscape grass maps are one sample per landscape vertex, 9.4 m x 6.1 m here).
+	if (NZRoadCorridor55::Pts.Num() > 0 && GrassHISMs.Num() > 0)
+	{
+		const TArray<FVector2D>& CP = NZRoadCorridor55::Pts;
+		const TArray<float>& CC = NZRoadCorridor55::Clear;
+		constexpr float CCell = 1500.0f;
+		TMap<FIntPoint, TArray<int32>> CGrid;
+		for (int32 i = 0; i < CP.Num(); ++i)
+		{
+			CGrid.FindOrAdd(FIntPoint(FMath::FloorToInt(CP[i].X / CCell), FMath::FloorToInt(CP[i].Y / CCell))).Add(i);
+		}
+		auto EdgeDist = [&](float X, float Y) -> float
+		{
+			float Best = 1e9f;
+			const int32 CX = FMath::FloorToInt(X / CCell), CY = FMath::FloorToInt(Y / CCell);
+			for (int32 DY = -1; DY <= 1; ++DY)
+				for (int32 DX = -1; DX <= 1; ++DX)
+					if (const TArray<int32>* B = CGrid.Find(FIntPoint(CX + DX, CY + DY)))
+						for (int32 Idx : *B)
+							Best = FMath::Min(Best, FVector2D::Distance(FVector2D(X, Y), CP[Idx]) - CC[Idx]);
+			return Best;
+		};
+		for (int32 i = 0; i < CP.Num(); ++i)
+		{
+			const FVector2D P = CP[i];
+			FVector2D Dir(1.0f, 0.0f);
+			if (i > 0 && i + 1 < CP.Num() && FVector2D::Distance(CP[i - 1], P) < 700.0f && FVector2D::Distance(CP[i + 1], P) < 700.0f)
+				Dir = (CP[i + 1] - CP[i - 1]).GetSafeNormal();
+			else if (i + 1 < CP.Num() && FVector2D::Distance(CP[i + 1], P) < 700.0f)
+				Dir = (CP[i + 1] - P).GetSafeNormal();
+			const FVector2D Perp(-Dir.Y, Dir.X);
+			const float EdgeN = 0.5f + 0.5f * FMath::Sin(P.X * 0.0011f + P.Y * 0.0007f) * FMath::Cos(P.Y * 0.0013f - P.X * 0.0004f);
+			for (int32 g = 0; g < 16; ++g)
+			{
+				const float Side = Rng.FRand() < 0.5f ? -1.0f : 1.0f;
+				const float Off = (g < 10) ? Rng.FRandRange(25.0f + 95.0f * EdgeN, 330.0f) : Rng.FRandRange(300.0f, 1000.0f);
+				const float Along = Rng.FRandRange(-150.0f, 150.0f);
+				const float X = P.X + Perp.X * Side * (CC[i] + Off) + Dir.X * Along;
+				const float Y = P.Y + Perp.Y * Side * (CC[i] + Off) + Dir.Y * Along;
+				if (EdgeDist(X, Y) < 25.0f + 30.0f * EdgeN) continue;
+				FVector Loc, Norm;
+				if (!TraceGround(X, Y, Loc, Norm)) continue;
+				if (Loc.Z < LakeElevCm + 50.0f || Loc.Z > 110000.0f || Norm.Z < 0.48f) continue;
+				const float TussockWave = FMath::Sin(X * 0.00018f) * FMath::Cos(Y * 0.00017f) + 0.5f * FMath::Sin((X - Y) * 0.00036f);
+				const float RPick = Rng.FRand();
+				int32 GIdx = 0;
+				if (GrassHISMs.Num() >= 3)
+				{
+					if (Off < 160.0f) GIdx = (RPick < 0.78f) ? 0 : ((RPick < 0.92f) ? 2 : 1);
+					else if (TussockWave > 0.34f) GIdx = (RPick < 0.52f) ? 1 : 0;
+					else GIdx = (RPick < 0.86f) ? 0 : 2;
+				}
+				else
+				{
+					GIdx = Rng.RandRange(0, GrassHISMs.Num() - 1);
+				}
+				auto* HISM = GrassHISMs[GIdx];
+				const float EdgeT = FMath::Clamp(Off / 300.0f, 0.0f, 1.0f);
+				const float S = FMath::Lerp(0.62f, 1.0f, EdgeT) * ((GIdx == 0) ? Rng.FRandRange(1.05f, 1.5f) : Rng.FRandRange(0.8f, 1.15f));
+				const float ZScale = S * FMath::Lerp(0.6f, 1.05f, EdgeT) * Rng.FRandRange(0.85f, 1.15f);
+				PlaceCentered(HISM, Loc, FRotator(Rng.FRandRange(-5.f, 5.f), Rng.FRandRange(0.f, 360.f), Rng.FRandRange(-5.f, 5.f)), FVector(S, S, ZScale), 6.0f);
+				++TotalPlaced;
+			}
+		}
+	}
+
 	// 2. Dense Continuous Roadside Meadow Carpet Ribbon (4.70m..14.5m rural/Frankton, 6.20m..14.5m urban kerb streets!)
 	auto IsInUrbanKerbZone = [](float TX, float TY) -> bool
 	{
@@ -489,7 +672,7 @@ int32 UNZLandscapeBuilder::PopulateAlpineBiome(
 		const bool bUrbanRoad = IsInUrbanKerbZone(RP.X, RP.Y);
 		const float MinRoadClear = bUrbanRoad ? 620.0f : 465.0f;
 
-		for (int32 g = 0; g < 22 && GrassHISMs.Num() > 0; ++g)
+		for (int32 g = 0; g < (NZRoadCorridor55::Pts.Num() > 0 ? 0 : 22) && GrassHISMs.Num() > 0; ++g)
 		{
 			const float Ang = Rng.FRandRange(0.0f, TWO_PI);
 			const float Off = (g < 13) ? Rng.FRandRange(MinRoadClear + 15.0f, MinRoadClear + 360.0f) : Rng.FRandRange(MinRoadClear + 340.0f, 1480.0f);

@@ -33,6 +33,26 @@ public:
 		UMaterialInterface* LandscapeMaterial
 	);
 
+	/** Geography (v55): import a 16-bit PNG of any W x H (non-square allowed) with an explicit component layout.
+	 *  (W-1) and (H-1) must be multiples of SectionQuads * NumSubsections (e.g. 127 * 2 = 254 for the 2 m terrain).
+	 *  LocationCm is the CENTRE of the landscape (as ImportHeightmap16Bit). CollisionMipLevel 0 = full-res collision.
+	 *  bBuildGrassMaps=false skips the synchronous grass-map bake (it is very slow on large landscapes; the runtime
+	 *  builds grass maps on demand). */
+	UFUNCTION(BlueprintCallable, Category="NZDrive|WorldBuilder")
+	static ALandscape* ImportHeightmap16BitEx(
+		UObject* WorldContextObject,
+		const FString& HeightmapPngPath,
+		FVector LocationCm,
+		FVector Scale,
+		UMaterialInterface* LandscapeMaterial,
+		int32 SectionQuads = 127,
+		int32 NumSubsections = 2,
+		int32 CollisionMipLevel = 0,
+		bool bBuildGrassMaps = false,
+		float LOD0ScreenSize = 0.5f,
+		float LODDistributionSetting = 1.25f
+	);
+
 	UFUNCTION(BlueprintCallable, Category="NZDrive|WorldBuilder")
 	static void ConfigureAlpineGrassType(
 		ULandscapeGrassType* GrassType,
@@ -47,6 +67,11 @@ public:
 		ULandscapeGrassType* GrassType,
 		UMaterialExpression* DensityExpr
 	);
+
+	/** Roads agent (v55): register road corridor samples (centreline points + clear half-width = seal + kerb + berm + footpath)
+	 *  so PopulateAlpineBiome places the roadside verge relative to each road's real edge. Call before PopulateAlpineBiome. */
+	UFUNCTION(BlueprintCallable, Category="NZDrive|WorldBuilder")
+	static void SetRoadCorridor(const TArray<FVector>& CentrePointsCm, const TArray<float>& ClearHalfWidthsCm);
 
 	UFUNCTION(BlueprintCallable, Category="NZDrive|WorldBuilder")
 	static int32 PopulateAlpineBiome(
